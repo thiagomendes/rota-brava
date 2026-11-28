@@ -1,0 +1,281 @@
+extends RefCounted
+## RB-M1 M1-P1: niveis de qualidade (autoload Quality). Mapeamento GPU -> nivel, valores de cada nivel no Viewport,
+## no Engine e nos nos (ambiente, luzes, folhagem) da vila e do palco da intro (Farol7Base), `alto` igual ao visual
+## atual (nada muda em relacao ao que a cena e o projeto definem), volta de `baixo` para `alto` restaura tudo, descida
+## automatica simulada e formato da linha RB_PERF. Nao mede desempenho (headless).
+
+const WORLD := "res://worlds/village_v3/village_world.tscn"
+const STAGE := "res://worlds/farol7_base/farol7_base.tscn"
+
+var r
+var q: QualityService
+
+
+func run(runner) -> void:
+	r = runner
+	q = r.tree.root.get_node(^"Quality") as QualityService
+	var saved_level := q.level
+	var saved_source := q.source
+	var saved_save := q.save_enabled
+	q.save_enabled = false
+	_test_detect()
+	_test_perf_format()
+	await _test_levels_on_scenes()
+	_test_auto_down()
+	_test_foliage_density()
+	q.source = saved_source
+	q.set_level(saved_level, false, false)
+	q.save_enabled = saved_save
+
+
+func _hw(os_name: String, gpu: String, cores: int = 8, screen := Vector2i(2560, 1600)) -> Dictionary:
+	return {"os": os_name, "gpu": gpu, "vendor": "", "cores": cores, "screen": screen}
+
+
+func _test_detect() -> void:
+	var p := q.profiles
+	var cases := [
+		[_hw("Android", "Mali-G57 MC2"), "baixo", "Redmi Pad 2 (Mali-G57 MC2)"],
+		[_hw("Android", "Mali-G57"), "baixo", "Mali-G57 sem contagem"],
+		[_hw("Android", "Mali-G68 MC4"), "baixo", "Mali-G68 MC4"],
+		[_hw("Android", "Mali-G68 MC6"), "medio", "Mali-G68 MC6"],
+		[_hw("Android", "Mali-G52 MC2"), "baixo", "Mali-G52"],
+		[_hw("Android", "PowerVR Rogue GE8320"), "baixo", "PowerVR"],
+		[_hw("Android", "Adreno (TM) 610"), "baixo", "Adreno 610"],
+		[_hw("Android", "Adreno (TM) 506"), "baixo", "Adreno 506"],
+		[_hw("Android", "Adreno (TM) 650"), "medio", "Adreno 650"],
+		[_hw("Android", "Adreno (TM) 740"), "alto", "Adreno 740"],
+		[_hw("Android", "Samsung Xclipse 540"), "alto", "Galaxy Tab S10 FE (Xclipse 540)"],
+		[_hw("iOS", "Apple A15 GPU", 6, Vector2i(1170, 2532)), "alto", "iPhone"],
+		[_hw("Android", "Samsung Xclipse 540", 4), "medio", "GPU boa com 4 nucleos desce um"],
+		[_hw("Android", "Mali-G57 MC2", 4), "baixo", "nunca abaixo de baixo"],
+		[_hw("Android", "Adreno (TM) 740", 8, Vector2i(3000, 2000)), "medio", "tela acima de 4,5 Mpx desce um"],
+		[_hw("Android", "Adreno (TM) 642L"), "medio", "Adreno 642L (letra depois do numero)"],
+		[_hw("Android", "PowerVR B-Series BXM-8-256"), "baixo", "PowerVR B-Series"],
+		[_hw("Android", "Mali-G610 MC6"), "medio", "Mali-G610 MC6"],
+		[_hw("Android", "Mali-G615 MC2"), "baixo", "Mali-G615 MC2"],
+		[_hw("Windows", "Mali-G57 MC2", 2), "alto", "desktop e sempre alto"],
+		[_hw("Linux", "llvmpipe (LLVM 15.0.7, 256 bits)", 4), "alto", "Linux desktop"],
+	]
+	for c: Array in cases:
+		var got: Array = QualityService.detect(c[0], p)
+		r.check(got[0] == c[1], "M1-P1 deteccao: %s -> %s (veio %s: %s)" % [c[2], c[1], got[0], got[1]])
+
+
+func _test_perf_format() -> void:
+	var line := QualityService.format_perf_line(35.4, 29.86, 24.1, 38.26, "baixo", 0.5, "Game Intro")
+	r.check(line == "RB_PERF t=35 fps_avg=29.9 fps_min=24.1 p95_ms=38.3 level=baixo scale=0.50 scene=Game_Intro",
+		"M1-P1 formato RB_PERF: " + line)
+	var re := RegEx.create_from_string(
+		"^RB_PERF t=\\d+ fps_avg=[\\d.]+ fps_min=[\\d.]+ p95_ms=[\\d.]+ level=(alto|medio|baixo) scale=[\\d.]+ scene=\\S+$")
+	r.check(re.search(line) != null, "M1-P1 RB_PERF casa o regex do leitor (android-install.ps1 -Perf)")
+	var frames := PackedFloat32Array()
+	for i in 19:
+		frames.append(1.0 / 30.0)
+	frames.append(0.1)
+	var s: Array = QualityService.frame_stats(frames)
+	r.check(absf(float(s[1]) - 10.0) < 0.01, "M1-P1 fps_min = pior quadro (100 ms -> 10 fps): %.2f" % s[1])
+	r.check(absf(float(s[2]) - 33.33) < 0.1, "M1-P1 p95 de 20 quadros ignora 1 pico: %.2f ms" % s[2])
+	r.check(absf(float(s[0]) - 20.0 / (19.0 / 30.0 + 0.1)) < 0.01, "M1-P1 fps medio = quadros / tempo")
+
+
+## Snapshot de tudo que o nivel pode mexer.
+func _snap(root: Node) -> Dictionary:
+	var vp: Window = r.tree.root
+	var out := {"vp": [vp.scaling_3d_scale, vp.scaling_3d_mode, vp.msaa_3d, vp.mesh_lod_threshold, Engine.max_fps]}
+	for n: Node in root.find_children("*", "", true, false):
+		var k := str(root.get_path_to(n))
+		if n is WorldEnvironment and (n as WorldEnvironment).environment != null:
+			var e := (n as WorldEnvironment).environment
+			out[k] = [e.glow_enabled, e.ssao_enabled, e.ssil_enabled, e.sky.radiance_size if e.sky != null else -1]
+		elif n is DirectionalLight3D:
+			var d := n as DirectionalLight3D
+			out[k] = [d.shadow_enabled, d.directional_shadow_max_distance, d.directional_shadow_mode, d.directional_shadow_blend_splits]
+		elif n is Light3D:
+			out[k] = [(n as Light3D).shadow_enabled, (n as Light3D).distance_fade_begin]
+		elif n is MultiMeshInstance3D:
+			out[k] = [(n as GeometryInstance3D).visibility_range_end]
+	return out
+
+
+func _test_levels_on_scenes() -> void:
+	var holder := Node3D.new()
+	holder.name = "QualityTest"
+	q.set_level("alto", false, false)
+	var vp_ref: Array = [r.tree.root.scaling_3d_scale, r.tree.root.scaling_3d_mode, r.tree.root.msaa_3d,
+		r.tree.root.mesh_lod_threshold, Engine.max_fps]
+	var g := q.original_global()
+	r.check(vp_ref == [g["scale_3d"], g["scaling_mode"], g["msaa_3d"], g["lod_threshold"], g["max_fps"]],
+		"M1-P1 alto: viewport e max_fps iguais aos do projeto %s" % [vp_ref])
+	r.check(is_equal_approx(float(vp_ref[0]), 1.0) and int(vp_ref[4]) == 0 and int(vp_ref[2]) == 0,
+		"M1-P1 alto: escala 1.0, sem trava de fps, sem MSAA (como hoje)")
+	var world := (load(WORLD) as PackedScene).instantiate()
+	var stage := (load(STAGE) as PackedScene).instantiate()
+	holder.add_child(world)
+	holder.add_child(stage)
+	# referencia: valores da cena montada, lidos antes do ajuste (o Quality aplica no fim do quadro)
+	r.tree.root.add_child(holder)
+	var scene_vals := _snap(holder)
+	await r.frames(2)
+	var alto := _snap(holder)
+	r.check(scene_vals.size() > 10, "M1-P1 snapshot pegou ambiente, luzes e folhagem (%d itens)" % scene_vals.size())
+	r.check(alto == scene_vals, "M1-P1 alto: vila e palco da intro identicos ao que a cena define")
+	var grass := holder.find_child("grass_tuft", true, false) as MultiMeshInstance3D
+	var sun := world.get_node(^"Sun") as DirectionalLight3D
+	var env := (world.get_node(^"WorldEnvironment") as WorldEnvironment).environment
+	var stage_lights := 0
+	for n in stage.find_children("*", "Light3D", true, false):
+		stage_lights += 1
+	r.check(grass != null and stage_lights > 0, "M1-P1 cena tem grama e o palco tem %d luzes" % stage_lights)
+
+	q.set_level("baixo", false, false)
+	var p := q.params("baixo")
+	var vp: Window = r.tree.root
+	r.check(is_equal_approx(vp.scaling_3d_scale, float(p["scale_3d"])) and vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_BILINEAR,
+		"M1-P1 baixo: escala 3D %.2f bilinear" % vp.scaling_3d_scale)
+	r.check(Engine.max_fps == 30 and vp.msaa_3d == Viewport.MSAA_DISABLED and is_equal_approx(vp.mesh_lod_threshold, 4.0),
+		"M1-P1 baixo: 30 fps, sem MSAA, LOD bias 4")
+	r.check(not env.glow_enabled and not env.ssao_enabled and not env.ssil_enabled, "M1-P1 baixo: glow/SSAO/SSIL desligados na vila")
+	r.check(env.sky.radiance_size == Sky.RADIANCE_SIZE_32, "M1-P1 baixo: radiancia do ceu 32")
+	r.check(sun.shadow_enabled and is_equal_approx(sun.directional_shadow_max_distance, 30.0)
+		and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL,
+		"M1-P1 baixo: sol com sombra ortogonal ate 30 m")
+	var pos_shadow := false
+	var stage_dirs_ok := true
+	for n in holder.find_children("*", "Light3D", true, false):
+		if n is DirectionalLight3D:
+			stage_dirs_ok = stage_dirs_ok and (n as DirectionalLight3D).directional_shadow_max_distance <= 30.0
+		elif (n as Light3D).shadow_enabled:
+			pos_shadow = true
+	var lamp: OmniLight3D = null
+	for n in world.find_children("*", "OmniLight3D", true, false):
+		if (n as Light3D).distance_fade_enabled:
+			lamp = n
+			break
+	r.check(lamp != null and is_equal_approx(lamp.distance_fade_begin, float(lamp.get_meta(QualityService.META)["begin"]) * 0.5),
+		"M1-P1 baixo: luzes locais somem na metade da distancia")
+	r.check(not pos_shadow and stage_dirs_ok, "M1-P1 baixo: nenhuma luz pontual com sombra; sol do palco da intro tambem reduzido")
+	var g_end := float((grass.get_meta(QualityService.META) as Dictionary)["end"])
+	r.check(is_equal_approx(grass.visibility_range_end, g_end * 0.5), "M1-P1 baixo: grama ate %.1f m (era %.1f)" % [grass.visibility_range_end, g_end])
+	# no novo entrando ja em baixo (intro instancia o palco depois)
+	var late := OmniLight3D.new()
+	late.shadow_enabled = true
+	holder.add_child(late)
+	await r.frames(1)
+	r.check(not late.shadow_enabled, "M1-P1 baixo: luz criada depois tambem segue o nivel")
+	late.free()
+
+	q.set_level("medio", false, false)
+	r.check(is_equal_approx(vp.scaling_3d_scale, 0.75) and vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR
+		and Engine.max_fps == 30 and env.glow_enabled and sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
+		"M1-P1 medio: escala 0.75 FSR1, 30 fps, glow, sol em 2 cortes")
+
+	q.set_level("alto", false, false)
+	r.check(_snap(holder) == scene_vals, "M1-P1 baixo -> alto restaura exatamente os valores da cena")
+	r.check([vp.scaling_3d_scale, vp.scaling_3d_mode, vp.msaa_3d, vp.mesh_lod_threshold, Engine.max_fps] == vp_ref,
+		"M1-P1 baixo -> alto restaura viewport e max_fps")
+	holder.queue_free()
+	await r.frames(1)
+
+
+func _fresh_auto() -> void:
+	q.source = "auto"
+	q.auto_checked = false
+	q._warm_t = 0.0
+	q._scene_t = 99.0
+	q.set_level("alto", false, false)
+	q.source = "auto"
+
+
+func _feed(fps: float, seconds: float) -> void:
+	for i in int(fps * seconds):
+		q.feed(1.0 / fps)
+
+
+func _test_auto_down() -> void:
+	var old_monitor := q.monitor_enabled
+	q.monitor_enabled = false  # so os feed() abaixo contam
+	q.playing_check = func() -> bool: return true
+	_fresh_auto()
+	_feed(22.0, 9.0)
+	r.check(q.level == "alto" and q._win_t == 0.0, "M1-P1 primeiros 10 s apos a 1a cena 3D (shaders) nao contam")
+	_feed(22.0, 25.0)
+	r.check(q.level == "medio" and q.source == "auto_down" and q.auto_checked, "M1-P1 primeira janela a 22 fps -> medio, marca avaliado (%s)" % q.level)
+	r.check(q.last_perf_line.begins_with("RB_PERF t=") and q.last_perf_line.contains("fps_avg=22.0"),
+		"M1-P1 linha RB_PERF a cada 5 s: " + q.last_perf_line)
+	q.source = "auto"  # mesmo como deteccao, com a marca nao avalia de novo
+	_feed(10.0, 60.0)
+	r.check(q.level == "medio", "M1-P1 no maximo uma descida: depois de avaliado nao desce de novo")
+	_fresh_auto()
+	_feed(40.0, 35.0)
+	r.check(q.level == "alto" and q.auto_checked, "M1-P1 primeira janela boa marca avaliado sem descer")
+	_feed(10.0, 60.0)
+	r.check(q.level == "alto", "M1-P1 janela ruim depois da primeira avaliada nao conta")
+	_fresh_auto()
+	q.source = "manual"
+	_feed(15.0, 60.0)
+	r.check(q.level == "alto" and not q.auto_checked, "M1-P1 nivel escolhido a mao nao desce sozinho")
+	_fresh_auto()
+	q._warm_t = 99.0
+	for i in 1500:
+		q.feed(1.0 if i % 2 == 0 else 1.0 / 60.0)
+	r.check(q.level == "alto", "M1-P1 quadros > 0,5 s (carregamento) nao contam na media")
+	r.check(q.skip_reason(0.6) == "quadro_longo", "M1-P1 motivo: quadro longo")
+	# pausa
+	_fresh_auto()
+	q._warm_t = 99.0
+	r.tree.paused = true
+	r.check(q.skip_reason(0.05) == "pausa", "M1-P1 motivo: pausa")
+	_feed(10.0, 30.0)
+	r.tree.paused = false
+	r.check(q.level == "alto" and not q.auto_checked, "M1-P1 tempo em pausa nao conta")
+	# cutscene
+	var cs := Node.new()
+	r.tree.root.add_child(cs)
+	cs.add_to_group(&"rb_cutscene_playing")
+	r.check(q.skip_reason(0.05) == "cutscene", "M1-P1 motivo: cutscene")
+	_feed(10.0, 30.0)
+	r.check(q.level == "alto" and not q.auto_checked, "M1-P1 tempo em cutscene nao conta")
+	cs.free()
+	# carregamento (SceneLoader ocupado)
+	var sl := r.tree.root.get_node(^"SceneLoader") as SceneLoaderService
+	var old_phase := sl.phase
+	sl.phase = SceneLoaderService.Phase.LOADING
+	r.check(q.skip_reason(0.05) == "carregando", "M1-P1 motivo: carregando")
+	_feed(10.0, 30.0)
+	r.check(q.level == "alto" and not q.auto_checked, "M1-P1 tempo de carregamento nao conta")
+	sl.phase = old_phase
+	# sem camera 3D
+	q.playing_check = func() -> bool: return false
+	r.check(q.skip_reason(0.05) == "sem_camera_3d", "M1-P1 motivo: sem camera 3D")
+	q.playing_check = func() -> bool: return true
+	r.check(q.skip_reason(0.05) == "", "M1-P1 quadro normal conta")
+	q.auto_checked = false
+	q.playing_check = Callable()
+	q.monitor_enabled = old_monitor
+
+
+## M1-P1b: o nivel chama o gancho do G28b (densidade das placas de folhagem) no material real.
+func _test_foliage_density() -> void:
+	var lc := WV2Materials.get_material("wv2_leafcard") as ShaderMaterial
+	r.check(lc != null, "M1-P1b material das placas existe")
+	if lc == null:
+		return
+	var v := WV2Materials.occl_variant(lc) as ShaderMaterial
+	r.check(is_equal_approx(q.foliage_density_for("alto"), 1.0) and is_equal_approx(q.foliage_density_for("baixo"), 0.6),
+		"M1-P1b tabela lida de WV2Materials.FOLIAGE_DENSITY (alto 1,0, baixo 0,6)")
+	q.set_level("baixo", false, false)
+	r.check(is_equal_approx(float(lc.get_shader_parameter("foliage_density")), 0.6)
+		and is_equal_approx(float(v.get_shader_parameter("foliage_density")), 0.6),
+		"M1-P1b baixo: placas (base e pontilhada) com densidade 0,6")
+	q.set_level("alto", false, false)
+	r.check(float(lc.get_shader_parameter("foliage_density")) == 1.0 and float(v.get_shader_parameter("foliage_density")) == 1.0
+		and WV2Materials.foliage_density == 1.0, "M1-P1b baixo -> alto: densidade exatamente 1,0")
+	# mundo carregando com o nivel ja em baixo: material novo nasce com a densidade do nivel
+	q.set_level("baixo", false, false)
+	WV2Materials._cache.erase("wv2_leafcard")
+	var fresh := WV2Materials.get_material("wv2_leafcard") as ShaderMaterial
+	r.check(is_equal_approx(float(fresh.get_shader_parameter("foliage_density")), 0.6),
+		"M1-P1b material criado depois (mundo carregando) ja vem em 0,6")
+	q.set_level("alto", false, false)
+	r.check(float(fresh.get_shader_parameter("foliage_density")) == 1.0, "M1-P1b e volta a 1,0")

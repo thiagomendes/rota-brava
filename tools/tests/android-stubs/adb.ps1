@@ -21,6 +21,10 @@ if ($args[0] -eq '-s') {
             Write-Output 'Success'; exit 0
         }
         'uninstall' { Write-Output 'Success'; exit 0 }
+        'logcat' {
+            if ($rest[1] -eq '-c') { exit 0 }
+            Write-Output (Read-Scenario "logcat-$s.txt"); exit 0
+        }
     }
 }
 Write-Output "stub adb: comando nao previsto: $($args -join ' ')"; exit 1

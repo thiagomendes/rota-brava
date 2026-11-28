@@ -1251,11 +1251,18 @@
         "source_art/scripts/hero_gait_v2.py",
         "source_art/scripts/g19_rebuild.py",
         "source_art/scripts/render_g19.py",
-        "source_art/scripts/compose_g19.py"
+        "source_art/scripts/compose_g19.py",
+        "source_art/scripts/hero_gestures_g30.py",
+        "source_art/scripts/g30_check.py",
+        "source_art/scripts/g30_compare_glb.py",
+        "source_art/scripts/g30_dev.py",
+        "source_art/scripts/compose_g30.py",
+        "tools/capture_g30.gd",
+        "source_art/characters/rastro_v2/rastro_v2.g30_check.json"
       ],
       "saida_glb": "game/assets/models/characters/rastro_v2.glb",
-      "glb_sha256": "e68fdca97553ea9fe7282df136ffb5319f854e3a714d5f17a551beba8386264d",
-      "glb_bytes": 6804664,
+      "glb_sha256": "7c84899a10798e88d8a24fc1456a95399381f8113824f43f6f0a696f319b5e6f",
+      "glb_bytes": 7207912,
       "triangulos": 24229,
       "materiais": [
         "mat_rastro_v2_face_dark",
@@ -1317,18 +1324,23 @@
         "carry_walk": 1.0,
         "celebrate": 1.2,
         "crouch": 1.0,
+        "explain": 1.8,
         "idle": 4.4,
         "inspect": 1.4,
         "inspect_touch": 3.0,
+        "look_far": 2.0,
         "look_to_leme": 2.4,
+        "nod": 1.3,
         "pick_up": 0.6,
         "place_high": 0.9,
         "place_low": 0.8,
         "point": 1.2,
         "react_surprise": 0.9,
         "run": 0.6,
+        "shrug": 1.4,
         "stop": 0.5,
         "team_pose": 1.5,
+        "think": 1.8,
         "walk": 1.0,
         "wave": 1.6
       },
@@ -1430,7 +1442,25 @@
         "HoldPoint": "hand.R",
         "HoldPoint_L": "hand.L"
       },
-      "nota_g19": "RB-R1 G19 (2026-11-27): clipes novos pick_up, carry_idle, carry_walk (mesmo passo do walk), place_high, place_low, inspect; ossos sem deformacao HoldPoint (filho de hand.R) e HoldPoint_L (filho de hand.L) no centro da palma. Malha, materiais e texturas sem mudanca (regravados por build_rastro_v2.py --anim-only sobre o .blend)."
+      "nota_g19": "RB-R1 G19 (2026-11-27): clipes novos pick_up, carry_idle, carry_walk (mesmo passo do walk), place_high, place_low, inspect; ossos sem deformacao HoldPoint (filho de hand.R) e HoldPoint_L (filho de hand.L) no centro da palma. Malha, materiais e texturas sem mudanca (regravados por build_rastro_v2.py --anim-only sobre o .blend).",
+      "gestos_g30": {
+        "clipes": [
+          "look_far",
+          "think",
+          "nod",
+          "shrug",
+          "explain"
+        ],
+        "quadro_principal_s": {
+          "look_far": 1.0,
+          "think": 0.9,
+          "nod": 0.42,
+          "shrug": 0.6,
+          "explain": 0.62
+        },
+        "auditoria": "source_art/characters/rastro_v2/rastro_v2.g30_check.json"
+      },
+      "nota_g30": "RB-R1 G30 (2026-11-28): gestos de fala look_far, think, nod, shrug e explain (1,3-2,0 s, sem laco), comecando e terminando no quadro 0 do idle; look_far = apontar longe (rodada 3, decisao de Thiago); mao do queixo a partir da malha da cabeca; mao e antebraco sem cruzar cabeca nem tronco em nenhum quadro (g30_check.py). Malha, materiais, texturas, ossos e clipes antigos sem mudanca (regravados por build_rastro_v2.py --anim-only; g30_compare_glb.py). PROVISORIO."
     },
     {
       "id": "pico_v2",
@@ -1466,11 +1496,18 @@
         "source_art/scripts/hero_gait_v2.py",
         "source_art/scripts/g19_rebuild.py",
         "source_art/scripts/render_g19.py",
-        "source_art/scripts/compose_g19.py"
+        "source_art/scripts/compose_g19.py",
+        "source_art/scripts/hero_gestures_g30.py",
+        "source_art/scripts/g30_check.py",
+        "source_art/scripts/g30_compare_glb.py",
+        "source_art/scripts/g30_dev.py",
+        "source_art/scripts/compose_g30.py",
+        "tools/capture_g30.gd",
+        "source_art/characters/pico_v2/pico_v2.g30_check.json"
       ],
       "saida_glb": "game/assets/models/characters/pico_v2.glb",
-      "glb_sha256": "14555cbe779ffbee8effd5611931a70147d9db92e7346510ef4bdab11fabbd2a",
-      "glb_bytes": 7739416,
+      "glb_sha256": "aa7437a92a4f331c0524bf9c79489ecab3298bd582a7e77046ebd524c2f0701a",
+      "glb_bytes": 8142660,
       "triangulos": 24944,
       "materiais": [
         "mat_pico_v2_face_dark",
@@ -1535,11 +1572,14 @@
         "climb_up_high": 1.3333,
         "climb_up_low": 1.0,
         "climb_wall": 1.2,
+        "explain": 1.8,
         "idle": 4.0,
         "inspect": 1.4,
         "jump": 1.0,
+        "look_far": 2.0,
         "look_up": 2.0,
         "lower_rope": 1.0,
+        "nod": 1.3,
         "pick_up": 0.6,
         "place_high": 0.9,
         "place_low": 0.8,
@@ -1547,8 +1587,10 @@
         "pull_rope": 1.6,
         "react_surprise": 0.9,
         "run": 0.5667,
+        "shrug": 1.4,
         "stop": 0.5,
         "team_pose": 1.5,
+        "think": 1.8,
         "throw_rope": 1.2,
         "walk": 1.0,
         "wave": 1.6
@@ -1652,7 +1694,25 @@
         "HoldPoint": "hand.R",
         "HoldPoint_L": "hand.L"
       },
-      "nota_g19": "RB-R1 G19 (2026-11-27): clipes novos pick_up, carry_idle, carry_walk (mesmo passo do walk), place_high, place_low, inspect, climb_up_low/climb_up/climb_up_high, climb_wall, climb_top, climb_down, throw_rope, lower_rope; ossos sem deformacao HoldPoint (filho de hand.R) e HoldPoint_L (filho de hand.L) no centro da palma. Malha, materiais e texturas sem mudanca (regravados por build_pico_v2.py --anim-only sobre o .blend)."
+      "nota_g19": "RB-R1 G19 (2026-11-27): clipes novos pick_up, carry_idle, carry_walk (mesmo passo do walk), place_high, place_low, inspect, climb_up_low/climb_up/climb_up_high, climb_wall, climb_top, climb_down, throw_rope, lower_rope; ossos sem deformacao HoldPoint (filho de hand.R) e HoldPoint_L (filho de hand.L) no centro da palma. Malha, materiais e texturas sem mudanca (regravados por build_pico_v2.py --anim-only sobre o .blend).",
+      "gestos_g30": {
+        "clipes": [
+          "look_far",
+          "think",
+          "nod",
+          "shrug",
+          "explain"
+        ],
+        "quadro_principal_s": {
+          "look_far": 1.0,
+          "think": 0.9,
+          "nod": 0.42,
+          "shrug": 0.6,
+          "explain": 0.62
+        },
+        "auditoria": "source_art/characters/pico_v2/pico_v2.g30_check.json"
+      },
+      "nota_g30": "RB-R1 G30 (2026-11-28): gestos de fala look_far, think, nod, shrug e explain (1,3-2,0 s, sem laco), comecando e terminando no quadro 0 do idle; look_far = apontar longe (rodada 3, decisao de Thiago); mao do queixo a partir da malha da cabeca; mao e antebraco sem cruzar cabeca nem tronco em nenhum quadro (g30_check.py). Malha, materiais, texturas, ossos e clipes antigos sem mudanca (regravados por build_pico_v2.py --anim-only; g30_compare_glb.py). PROVISORIO."
     },
     {
       "id": "leme_v2",
@@ -1685,11 +1745,18 @@
         "source_art/scripts/hero_gait_v2.py",
         "source_art/scripts/g19_rebuild.py",
         "source_art/scripts/render_g19.py",
-        "source_art/scripts/compose_g19.py"
+        "source_art/scripts/compose_g19.py",
+        "source_art/scripts/hero_gestures_g30.py",
+        "source_art/scripts/g30_check.py",
+        "source_art/scripts/g30_compare_glb.py",
+        "source_art/scripts/g30_dev.py",
+        "source_art/scripts/compose_g30.py",
+        "tools/capture_g30.gd",
+        "source_art/characters/leme_v2/leme_v2.g30_check.json"
       ],
       "saida_glb": "game/assets/models/characters/leme_v2.glb",
-      "glb_sha256": "e925d98e780771a686c8316201bde3027df8a482d3dd02ab88e91be03737eb5c",
-      "glb_bytes": 8153904,
+      "glb_sha256": "7a93f3a2ff180df2d4261700875002d37c5abeda84bb209da0fd9f2756381e21",
+      "glb_bytes": 8567700,
       "triangulos": 24531,
       "materiais": [
         "mat_leme_v2_acc_lifevest",
@@ -1750,9 +1817,12 @@
         "carry_idle": 2.4,
         "carry_walk": 1.0,
         "celebrate": 1.2,
+        "explain": 1.8,
         "idle": 5.2,
         "idle_wheel": 2.4,
         "inspect": 1.4,
+        "look_far": 2.0,
+        "nod": 1.3,
         "pick_up": 0.6,
         "place_high": 0.9,
         "place_low": 0.8,
@@ -1760,10 +1830,12 @@
         "push_cart": 1.0,
         "react_horn": 0.9,
         "run": 0.6333,
+        "shrug": 1.4,
         "steer_left": 1.0,
         "steer_right": 1.0,
         "stop": 0.5,
         "team_pose": 1.5,
+        "think": 1.8,
         "walk": 1.0,
         "wave": 1.6
       },
@@ -1899,7 +1971,25 @@
         "HoldPoint": "hand.R",
         "HoldPoint_L": "hand.L"
       },
-      "nota_g19": "RB-R1 G19 (2026-11-27): clipes novos pick_up, carry_idle, carry_walk (mesmo passo do walk), place_high, place_low, inspect, push_cart; ossos sem deformacao HoldPoint (filho de hand.R) e HoldPoint_L (filho de hand.L) no centro da palma. Malha, materiais e texturas sem mudanca (regravados por build_leme_v2.py --anim-only sobre o .blend)."
+      "nota_g19": "RB-R1 G19 (2026-11-27): clipes novos pick_up, carry_idle, carry_walk (mesmo passo do walk), place_high, place_low, inspect, push_cart; ossos sem deformacao HoldPoint (filho de hand.R) e HoldPoint_L (filho de hand.L) no centro da palma. Malha, materiais e texturas sem mudanca (regravados por build_leme_v2.py --anim-only sobre o .blend).",
+      "gestos_g30": {
+        "clipes": [
+          "look_far",
+          "think",
+          "nod",
+          "shrug",
+          "explain"
+        ],
+        "quadro_principal_s": {
+          "look_far": 1.0,
+          "think": 0.9,
+          "nod": 0.42,
+          "shrug": 0.6,
+          "explain": 0.62
+        },
+        "auditoria": "source_art/characters/leme_v2/leme_v2.g30_check.json"
+      },
+      "nota_g30": "RB-R1 G30 (2026-11-28): gestos de fala look_far, think, nod, shrug e explain (1,3-2,0 s, sem laco), comecando e terminando no quadro 0 do idle; look_far = apontar longe (rodada 3, decisao de Thiago); mao do queixo a partir da malha da cabeca; mao e antebraco sem cruzar cabeca nem tronco em nenhum quadro (g30_check.py). Malha, materiais, texturas, ossos e clipes antigos sem mudanca (regravados por build_leme_v2.py --anim-only; g30_compare_glb.py). PROVISORIO."
     },
     {
       "id": "world_v2_static",
@@ -1919,6 +2009,8 @@
         "source_art/environment_v2/wv3_glb.py",
         "source_art/environment_v2/wv2_houses.py",
         "source_art/environment_v2/wv2_kit.py",
+        "source_art/environment_v2/wv2_tree_e.py",
+        "source_art/environment_v2/wv2_leafcard.py",
         "source_art/environment_v2/wv2_textures.py",
         "source_art/environment_v2/render_world_v2.py",
         "source_art/environment_v2/world_v2.blend",
@@ -1930,9 +2022,9 @@
         "exportador": "glTF 2.0 binario (GLB), +Y up, metros, cor de vertice (COLOR_0 linear), UV em metros, normais ponderadas por area (WeightedNormal), sem texturas embutidas"
       },
       "saida_glb": "game/assets/models/environment_v2/wv2_static.glb",
-      "glb_sha256": "1e418e284409da0eb7f165f8852ed0668aa2b2108b1fd4bb6cd4e7652f967d4c",
-      "glb_bytes": 10581244,
-      "triangulos": 206150,
+      "glb_sha256": "a4c90f907d1708d0f5c6c53d19a2c3ba972d03b7a89ebd851e23e901616df887",
+      "glb_bytes": 10581072,
+      "triangulos": 206068,
       "materiais": [
         "wv2_bark",
         "wv2_burlap",
@@ -1945,6 +2037,7 @@
         "wv2_interior_lit",
         "wv2_lamp",
         "wv2_leaf",
+        "wv2_leafcard",
         "wv2_metal",
         "wv2_paint",
         "wv2_plaster",
@@ -1986,6 +2079,8 @@
         "source_art/environment_v2/wv3_glb.py",
         "source_art/environment_v2/wv2_houses.py",
         "source_art/environment_v2/wv2_kit.py",
+        "source_art/environment_v2/wv2_tree_e.py",
+        "source_art/environment_v2/wv2_leafcard.py",
         "source_art/environment_v2/wv2_textures.py",
         "source_art/environment_v2/render_world_v2.py",
         "source_art/environment_v2/world_v2.blend",
@@ -1997,9 +2092,9 @@
         "exportador": "glTF 2.0 binario (GLB), +Y up, metros, cor de vertice (COLOR_0 linear), UV em metros, normais ponderadas por area (WeightedNormal), sem texturas embutidas"
       },
       "saida_glb": "game/assets/models/environment_v2/wv2_kit.glb",
-      "glb_sha256": "73dbc496d8a528a5e725b1e347a4ce2d3ca2e9149c84b712da5a6a84e45cc401",
-      "glb_bytes": 1741116,
-      "triangulos": 43594,
+      "glb_sha256": "2a1368890887684410c72d3b5eca9c3d05d4059881ba1e6041b815881b6bbcdc",
+      "glb_bytes": 1879792,
+      "triangulos": 40102,
       "materiais": [
         "wv2_bark",
         "wv2_burlap",
@@ -2008,6 +2103,7 @@
         "wv2_grass",
         "wv2_lamp",
         "wv2_leaf",
+        "wv2_leafcard",
         "wv2_metal",
         "wv2_net",
         "wv2_paint",
@@ -2082,6 +2178,8 @@
         "source_art/environment_v2/wv3_glb.py",
         "source_art/environment_v2/wv2_houses.py",
         "source_art/environment_v2/wv2_kit.py",
+        "source_art/environment_v2/wv2_tree_e.py",
+        "source_art/environment_v2/wv2_leafcard.py",
         "source_art/environment_v2/wv2_textures.py",
         "source_art/environment_v2/render_world_v2.py",
         "source_art/environment_v2/world_v2.blend",
@@ -2138,6 +2236,8 @@
         "source_art/environment_v2/wv3_glb.py",
         "source_art/environment_v2/wv2_houses.py",
         "source_art/environment_v2/wv2_kit.py",
+        "source_art/environment_v2/wv2_tree_e.py",
+        "source_art/environment_v2/wv2_leafcard.py",
         "source_art/environment_v2/wv2_textures.py",
         "source_art/environment_v2/render_world_v2.py",
         "source_art/environment_v2/world_v2.blend",
@@ -2170,6 +2270,7 @@
         "grass_data.png": "33b499504361207422906bd0e189815087f3a70421c184c9a9053c919f386dd5",
         "leaf_albedo.jpg": "60f9643adc2270cb7a40af3fa565f0a9dcf9a446c4fd998ab27d981d4ea32743",
         "leaf_data.png": "fcc85616ea1db9bcc584bddb06af38dd759c3cca01e9faac9f25f437d1d5c4a5",
+        "leafcard_albedo.png": "f4e73503c873a265107b73832d3ec1e88cb9a135b038734d457a9ca7c9d79557",
         "metal_albedo.jpg": "f3fb35a7b6a0ca262ab4ac6cae507b5c031d4daed16315fef1586365a1f62f26",
         "metal_data.png": "79d422284ee1d0f594e402b13fde0467ba8618b83260fa3fe9279c2406312399",
         "net_albedo.jpg": "e5d5de0b419fa5b1dd0f4e24b4165d4db5516aa483de49a436952271398b647b",
@@ -2212,6 +2313,7 @@
         "grass_data.png": 575135,
         "leaf_albedo.jpg": 284541,
         "leaf_data.png": 402553,
+        "leafcard_albedo.png": 95136,
         "metal_albedo.jpg": 5694,
         "metal_data.png": 38767,
         "net_albedo.jpg": 41817,
@@ -2233,7 +2335,7 @@
         "wood_albedo.jpg": 40537,
         "wood_data.png": 187766
       },
-      "bytes_total": 7601712,
+      "bytes_total": 7696848,
       "nota": "ruido de valor, Voronoi e formas analiticas; mipmaps e sem compressao com perda no .import. E3 (peso): PNG de dados com filtro adaptativo por linha (sem perda) e dados de plaster/stone/grass/dirt/leaf em meia resolucao; decal_* = decalques RGBA (pegadinha seca/molhada, pena, escamas) de wv3_world.decals()"
     },
     {
@@ -2254,6 +2356,8 @@
         "source_art/environment_v2/wv3_glb.py",
         "source_art/environment_v2/wv2_houses.py",
         "source_art/environment_v2/wv2_kit.py",
+        "source_art/environment_v2/wv2_tree_e.py",
+        "source_art/environment_v2/wv2_leafcard.py",
         "source_art/environment_v2/wv2_textures.py",
         "source_art/environment_v2/render_world_v2.py",
         "source_art/environment_v2/world_v2.blend",
@@ -2312,6 +2416,8 @@
         "source_art/environment_v2/wv3_glb.py",
         "source_art/environment_v2/wv2_houses.py",
         "source_art/environment_v2/wv2_kit.py",
+        "source_art/environment_v2/wv2_tree_e.py",
+        "source_art/environment_v2/wv2_leafcard.py",
         "source_art/environment_v2/wv2_textures.py",
         "source_art/environment_v2/render_world_v2.py",
         "source_art/environment_v2/world_v2.blend",
@@ -2324,11 +2430,11 @@
       },
       "saida": "game/worlds/village_v3",
       "arquivos_sha256": {
-        "village_collision.tscn": "3ed988a54b5496d86fb0b0e7acd54d3eaafbb28f47955f1545f17f1a711f9985",
+        "village_collision.tscn": "6098f8645f63e7813045574b6c64d0c255704962c3286a1fd5ca1eecfef4766d",
         "village_world.tscn": "e3b9b85a13029069ec340062ffedcad6016ab2f87c5b215ff2de936cdeedd0ef"
       },
       "arquivos_bytes": {
-        "village_collision.tscn": 185544,
+        "village_collision.tscn": 185621,
         "village_world.tscn": 10173
       },
       "colisao": {

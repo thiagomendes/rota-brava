@@ -1,0 +1,200 @@
+{
+  "heroi": "Rastro",
+  "clipes": {
+    "look_far": {
+      "quadro_principal": 30,
+      "t_s": 1.0,
+      "medida": {
+        "mao_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 45.5
+        },
+        "mao_x_tronco": {
+          "pares": 0,
+          "dist_min_mm": 49.5
+        },
+        "antebraco_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 24.8
+        }
+      },
+      "aprovado": true,
+      "todos_os_quadros": {
+        "mao_x_cabeca": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 45.5
+        },
+        "mao_x_tronco": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 24.0
+        },
+        "antebraco_x_cabeca": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 24.8
+        }
+      }
+    },
+    "think": {
+      "quadro_principal": 27,
+      "t_s": 0.9,
+      "medida": {
+        "mao_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 21.1
+        },
+        "mao_x_tronco": {
+          "pares": 0,
+          "dist_min_mm": 16.0
+        },
+        "antebraco_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 26.2
+        }
+      },
+      "aprovado": true,
+      "todos_os_quadros": {
+        "mao_x_cabeca": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 21.0
+        },
+        "mao_x_tronco": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 15.7
+        },
+        "antebraco_x_cabeca": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 25.8
+        }
+      }
+    },
+    "nod": {
+      "quadro_principal": 13,
+      "t_s": 0.42,
+      "medida": {
+        "mao_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 194.0
+        },
+        "mao_x_tronco": {
+          "pares": 0,
+          "dist_min_mm": 24.2
+        },
+        "antebraco_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 132.5
+        }
+      },
+      "aprovado": true,
+      "todos_os_quadros": {
+        "mao_x_cabeca": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 192.1
+        },
+        "mao_x_tronco": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 24.0
+        },
+        "antebraco_x_cabeca": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 129.6
+        }
+      }
+    },
+    "shrug": {
+      "quadro_principal": 18,
+      "t_s": 0.6,
+      "medida": {
+        "mao_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 86.9
+        },
+        "mao_x_tronco": {
+          "pares": 0,
+          "dist_min_mm": 68.3
+        },
+        "antebraco_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 62.3
+        }
+      },
+      "aprovado": true,
+      "todos_os_quadros": {
+        "mao_x_cabeca": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 86.9
+        },
+        "mao_x_tronco": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 24.0
+        },
+        "antebraco_x_cabeca": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 62.3
+        }
+      }
+    },
+    "explain": {
+      "quadro_principal": 19,
+      "t_s": 0.62,
+      "medida": {
+        "mao_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 151.3
+        },
+        "mao_x_tronco": {
+          "pares": 0,
+          "dist_min_mm": 126.8
+        },
+        "antebraco_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 83.3
+        }
+      },
+      "aprovado": true,
+      "todos_os_quadros": {
+        "mao_x_cabeca": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 128.4
+        },
+        "mao_x_tronco": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 20.0
+        },
+        "antebraco_x_cabeca": {
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 61.2
+        }
+      }
+    }
+  },
+  "aprovado": true,
+  "idle_quadro_0": {
+    "mao_x_cabeca": {
+      "pares": 0,
+      "dist_min_mm": 193.5
+    },
+    "mao_x_tronco": {
+      "pares": 0,
+      "dist_min_mm": 24.0
+    },
+    "antebraco_x_cabeca": {
+      "pares": 0,
+      "dist_min_mm": 129.9
+    }
+  }
+}

@@ -245,3 +245,86 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
 - Suíte completa OK com 0 SCRIPT ERROR.
 - Capturas da intro e da vila em `alto` e em `baixo`, para comparar o visual.
 - **Pendente de Thiago:** gerar o APK, instalar com `-Perf` nos dois tablets, jogar a intro e 2 min na vila e mandar as linhas. Teste headless e Vulkan por software não medem o desempenho real.
+
+### M1-P1 · revisão 1 (reviewer): REPROVADO → rodada 2
+- **O que foi aprovado:**
+  - o `alto` fica idêntico ao de hoje; três mutações provam isso, cada uma pega pelo teste;
+  - `options.cfg` só ganha a seção `[video]`;
+  - `RB_PERF` só vai para o log;
+  - em `project.godot`, só entrou a linha do autoload;
+  - a suíte completa ficou com 5547 PASS e 1 falha, no teste instável de rádio, que passou ao repetir.
+- **Defeitos encontrados:**
+  - o caso 12 do `-Perf` falha (35 PASS, 3 falhas);
+  - a GPU "Adreno 642L" cai em `alto`, por causa do `\b` antes de letra;
+  - a descida automática vale para todas as janelas e sessões e pode descer duas vezes;
+  - pausa, cutscene, carregamento e compilação de shaders contam na média de fps.
+- **Sem verificação ainda:** o ritmo de 30 fps com `max_fps` sem alinhamento ao vblank fica para o aparelho (`p95_ms`).
+- A rodada 2 ficou com o `build-qa`.
+### Evidência M1-P1 (build-qa, 2026-11-28, branch `feature/rb-m1-p1-desempenho`)
+**Onde estava o custo (levantamento; contagens por `game/tests/probe_quality.gd`, xvfb + Vulkan lavapipe, 1920x1080; contagem vale, tempo não).**
+- Vila: ~1,24 milhão de primitivas por quadro (cena + passes de sombra), 99 draw calls, 104 OmniLight (79 visíveis, sem sombra), 44 MultiMesh com 2982 instâncias. Intro (palco Farol 7 + vila): ~1,48 milhão de primitivas, 111 luzes locais, **3 com sombra** (só da intro).
+- Sol com sombra em 4 cortes até 80 m e mistura entre cortes (vila e palco); no renderer `mobile` cada corte reenvia a geometria.
+- Resolução nativa cheia (2.5K no Redmi = ~4 Mpx por quadro) com glow; céu com `TIME` (nuvens) e radiância 256 recalculada aos poucos todo quadro.
+- SSAO/SSIL estão ligados no ambiente, mas o renderer `mobile` não os usa; o `baixo` desliga mesmo assim (no PC forçado também alivia).
+- O pontilhado `wv2_occlusion.gdshaderinc` só entra na variante da peça que tapa a câmera (sem custo nas outras); não mexi.
+- Sem nenhum ajuste de celular no `project.godot` antes deste ticket.
+
+**O que entrou.**
+- Autoload `Quality` (`game/systems/quality/quality.gd`) e `game/systems/quality/quality_profiles.json` (níveis + regras de GPU). Única mudança no `project.godot`: a linha do autoload.
+- Cada nó ajustado guarda o valor original e o nível é sempre calculado a partir dele; luz criada depois (palco da intro, festa) entra já no nível (`node_added`).
+
+| | alto | medio | baixo |
+|---|---|---|---|
+| escala 3D | como hoje (1,0) | 0,75 FSR1 | 0,5 bilinear |
+| `max_fps` | como hoje (0) | 30 | 30 |
+| MSAA 3D | como hoje (off) | off | off |
+| LOD bias (`mesh_lod_threshold`) | como hoje (1) | 2 | 4 |
+| atlas sombra direcional / filtro | como hoje | 2048 / duro | 1024 / duro |
+| sol: distância / cortes | como hoje (80 m / 4) | ≤ 50 m / 2 | ≤ 30 m / ortogonal |
+| sombra de luz pontual | como hoje | off | off |
+| corte das luzes locais | como hoje (45 m) | ×0,75 | ×0,5 |
+| glow | como hoje | como hoje | off |
+| SSAO/SSIL | como hoje | off | off |
+| radiância do céu | como hoje (256) | 128 | 32 |
+| alcance de grama/flores/aderecos (MultiMesh) | como hoje | ×0,75 | ×0,5 |
+
+**Detecção (primeiro uso, grava `[video] quality` e `quality_source` em `user://options.cfg`).** Desktop: sempre `alto`. Celular: primeira regra do JSON que casa no nome da GPU: Mali-G5x/G6x MC1–MC4 ou sem contagem → `baixo` (Redmi Pad 2: Mali-G57 MC2); Mali-G5x/G6x com mais núcleos → `medio`; Mali-T/G3x, PowerVR, Adreno até 63x → `baixo`; Adreno 64x–69x → `medio`; resto (Xclipse do Tab S10 FE, Apple, Adreno 7xx) → `alto`. Mali-G6xx (G610, G615) segue a mesma contagem MC1–MC4 → `baixo`, mais → `medio`. Regras terminam em `(?![0-9])` (não `\b`), para casar "Adreno 642L". Depois, menos de 6 núcleos de CPU ou tela acima de 4,5 Mpx desce um nível cada. **Descida automática (rodada 2):** só a **primeira janela válida** de 20 s é avaliada, uma vez; desce **no máximo um nível**, grava e loga `RB_PERF_DOWN` (ou `RB_PERF_OK`), e grava a marca `[video] auto_checked`, que só volta a false quando o nível é detectado de novo (dados do app apagados). Não contam: pausa, cutscene (grupo `rb_cutscene_playing`), `SceneLoader` ocupado, sem câmera 3D, os 10 s depois da primeira cena 3D da sessão (shaders), os 2 s após trocar de cena e quadros > 0,5 s. Só vale para nível vindo da detecção. Sem aviso nem pergunta.
+- **Trava de 30:** `Engine.max_fps = 30` com o VSync do projeto (ligado). A física continua a 60 ticks (2 por quadro a 30); animações e câmera usam `delta`. Não verificado em tela real.
+- **RB_PERF:** a cada 5 s, `RB_PERF t=.. fps_avg=.. fps_min=.. p95_ms=.. level=.. scale=.. scene=..`, mais `RB_PERF_INFO` na abertura. Só log (desligado em headless). `tools/android-install.ps1 -Perf` limpa o logcat, abre o jogo, lê e grava `logs/perf-<modelo>-<data>.txt` e resume. Docs: `docs/mobile.md` 6b e README.
+- **Opção manual (crit. 6):** não há área de opções de adulto no jogo; não criei tela. Fica `Quality.set_level(nivel, true)` pronto e `--rb-quality=alto|medio|baixo` na linha de comando (não grava).
+- Overlay de fps (opcional): não feito.
+
+**Prova.**
+- `game/tests/test_quality.gd` (60 PASS na rodada 2): 21 casos GPU → nível (inclui Adreno 642L, PowerVR BXM, Mali-G610 MC6, Mali-G615 MC2); valores de `baixo` e `medio` no Viewport, Engine e nos nós da vila e do palco da intro; `alto` idêntico ao que a cena e o projeto definem; `baixo → alto` restaura tudo; descida automática simulada (aquecimento de 10 s não conta; 22 fps → medio uma vez só; primeira janela boa marca avaliado e uma ruim depois não conta; nível manual não desce; quadros > 0,5 s, pausa, cutscene, carregamento e falta de câmera não contam, cada um com teste); formato e estatística da linha `RB_PERF`.
+- Suíte completa: rodada 1 `OK (5548 PASS)` em 607 s; **rodada 2 `bash tools/test.sh` → `RESULTADO: OK (5564 PASS, 0 FALHA(S))` em 596 s, 0 SCRIPT ERROR** (Linux, Godot 4.7.2).
+- Probe (rodada 2) agora lê `RenderingServer.get_current_rendering_method()` e confirma `metodo=mobile` (a rodada 1 mostrava `forward_plus` porque lia o ProjectSettings). Contagens (probe acima) em `baixo`: vila 508 mil primitivas (era 1,24 milhão), intro 648 mil (era 1,48 milhão), 0 luzes da intro com sombra. Draw calls quase iguais (99→100, 112→131: o corte da sombra não reduz chamadas; o número da intro varia com o quadro). Isso é contagem, não tempo.
+- Capturas (fora do Git, xvfb + lavapipe, `cutscene_capture.gd --rb-quality=..`): `captures/m1-p1/alto/game_intro_1_vila.png`, `captures/m1-p1/baixo/game_intro_1_vila.png`, `captures/m1-p1/alto/ep01_opening.png`, `captures/m1-p1/baixo/ep01_opening.png`. Abertas: em `baixo` a imagem fica serrilhada (metade da resolução), some o glow, e as sombras dos heróis no cais somem no plano de abertura; cores e composição iguais.
+- `pwsh tools/tests/android-install.Tests.ps1` (PowerShell 7 no Linux): `RESULTADO: OK (38 PASS, 0 FALHA(S))`. Na rodada 1 o caso 12 falhava: a variável `$all` do laço colidia com o switch `-All` (PowerShell não diferencia maiúsculas), dando "Cannot convert System.Object[] to SwitchParameter". O teste agora grava em diretório temporário (`-PerfDir`, oculto).
+- **Pendente de Thiago:** gerar o APK desta branch, `pwsh tools/android-install.ps1 -Perf` em cada tablet, jogar a intro e 2 min na vila, mandar os `logs/perf-*.txt`. Headless e lavapipe não medem o desempenho real.
+
+### M1-P1 · re-revisão (reviewer) e integração (2026-11-28)
+- **Veredito: APROVADO COM RESSALVAS.** Os resultados:
+  - `quality`: 60 PASS.
+  - Teste `pwsh`: 38 PASS.
+  - Suíte completa: 5564 PASS, com 0 SCRIPT ERROR.
+  - Mutações, todas reprovadas pelos testes: `\b` na regra Adreno, `auto_checked` (atribuição e checagem) e pausa.
+- **Ressalvas:**
+  - A intro da Lumi não entra no grupo de cutscene e por isso conta na média depois do aquecimento. Isso é desejável, porque é a cena que trava.
+  - A saída do grupo por `queue_free` foi deduzida, sem teste que a cubra.
+  - O ritmo dos 30 fps com VSync ainda não foi verificado em tela.
+- O M1-P1 foi integrado em `feature/rb-r1-reorientacao`.
+- **Pendente de Thiago:** gerar o APK, rodar `-Perf` nos dois tablets e julgar o visual do nível `baixo`.
+
+### Evidência M1-P1b · densidade da folhagem pelo nível (build-qa, 2026-11-28, branch `feature/rb-m1-p1b-folhagem`)
+- A `Quality` chama `WV2Materials.set_foliage_density(WV2Materials.FOLIAGE_DENSITY[nivel])` em toda troca de nível, na abertura e quando um `WorldEnvironment` entra na árvore (mundo carregando). Material das placas criado depois já nasce com o valor estático do nível.
+- **Fonte única:** a tabela fica em `WV2Materials.FOLIAGE_DENSITY` (G28b), ao lado do shader que a usa e com o dono da arte; `quality_profiles.json` não repete o valor. Nível sem linha vale 1,0. `alto` = 1,0 exato.
+- Teste em `game/tests/test_quality.gd`: `baixo` deixa a base e a variante pontilhada das placas em 0,6; `baixo → alto` volta a 1,0 exato; material criado depois já vem em 0,6. Com o gancho desligado, o teste reprova (2 FALHAS, conferido).
+- `bash tools/test.sh quality,trees_g28b` → `OK (86 PASS, 0 FALHA(S))`. Suíte completa `bash tools/test.sh` → `RESULTADO: OK (5858 PASS, 0 FALHA(S))` em 583 s, 0 SCRIPT ERROR.
+- Não mede desempenho nem render (headless); o efeito visual das árvores no `baixo` não foi capturado nesta etapa.
+
+### M1-P1b · revisão (reviewer) e integração (2026-11-28)
+- **Veredito: APROVADO COM RESSALVAS.** `quality,trees_g28b` deu 86 PASS e a suíte completa 5858 PASS, com 0 SCRIPT ERROR. O `alto` fica em 1,0 exatos. Nenhum caminho de carregamento deixa a densidade errada.
+- **Dívida pequena, para a próxima vez que alguém mexer na `Quality`:**
+  - O teste apaga `wv2_leafcard` do cache estando em `baixo`, e o material antigo fica órfão em 0,6. É preciso voltar ao `alto` antes do `erase`, ou recolocar o material original no cache.
+  - A `Quality` lê `WV2Materials._cache`, que é privado. Trocar por um método público (`has_leafcard()`).
+- Integrado em `feature/rb-r1-reorientacao`.

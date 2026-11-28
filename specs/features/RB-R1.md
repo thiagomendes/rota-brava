@@ -1291,90 +1291,6 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
 
   Seguem o padrão dos clipes do G19: mesmos ossos, sem mexer em malha nem nos clipes antigos, com captura e revisão. Depois o G29 usa esses clipes nas falas certas.
 
-#### Evidência G29 (`gameplay`, 2026-11-28, branch `feature/rb-r1-g29-fala-foco`, sem merge; nada foi ouvido nem jogado no aparelho)
-- **Classificação** (`class` em cada fala do trio em `ep01_v3_dialogue.json`, revisável à mão): **39 story / 86 aside**. Regra aplicada: falas de herói em `mission_start`/`mission_done`/`step_done`, chamados `ep01.call.*` e descobertas (`paw_examined`, `boot_examined`, `paw_followed`, `piece_found`, `piece_hung`, `stream_followed`, `icons_read`, `feather_followed`, `compass_read`, `fish_recovered`, `fish_recovered:end`, `lens_found`, `pup_rescued`) → story. Apontar passo, ponte, troca, sucesso/oops/torcida e reações curtas do meio da ação (`piece_freed`, `leaves_pulled`, `take_cart`, `boat_boarded`, `buoy_passed`, `rope_thrown`, `boat_lit`) → aside. Rádio (Lumi), narrador e figurantes não têm `class`.
-- **Story com `look_at` e `gesture`** (gesto tocado agora = primeiro clipe que o modelo tem; "desejado G30" entra sozinho quando o clipe existir; sem nenhum, idle):
-
-| Fala | olha para | gesto agora | desejado (G30) |
-|---|---|---|---|
-| `ep01.arrival.pilot.no_captain` | M0_BoatDocked | react_surprise | - |
-| `ep01.dock.tracker.small_print` | câmera | idle | - |
-| `ep01.dock.tracker.boot_captain` | M1_EmptyMooring | point | - |
-| `ep01.dock.tracker.two_trails` | M1_BootPrint | inspect | - |
-| `ep01.bank.tracker.pup_village` | M2_Clothesline | point | - |
-| `ep01.bank.pilot.pup_clothes` | M2_Clothesline | react_surprise | - |
-| `ep01.bank.tracker.wet_paw` | M2_ReedsPiece | point | - |
-| `ep01.bank.tracker.next_clue` | câmera | inspect | think |
-| `ep01.bank.pilot.m2_done` | câmera | celebrate | - |
-| `ep01.plaza.tracker.no_water` | M3_UpperBasin | react_surprise | - |
-| `ep01.plaza.tracker.dry_stream` | M3_ChannelStart | inspect | - |
-| `ep01.plaza.tracker.ball_stuck` | M3_Grate | point | - |
-| `ep01.plaza.climber.m3_done` | câmera | celebrate | - |
-| `ep01.market.tracker.read_icon` | M4_Stall_Apple | point | explain |
-| `ep01.street.climber.gull_fish` | M5_ShedRoof | point | - |
-| `ep01.street.tracker.feathers` | M5_FeatherTrail_1 | inspect | - |
-| `ep01.street.pilot.compass_west` | M5_ShedRoof | point | - |
-| `ep01.street.climber.fish_got` | câmera | idle (peixe na mão) | - |
-| `ep01.street.climber.sees_boat` | M6_Dinghy | point | look_far |
-| `ep01.bay.tracker.go_boat` | M6_BoatStart | point | - |
-| `ep01.lighthouse.pilot.lamp_off` | M7_LanternPivot | look_up | - |
-| `ep01.lighthouse.tracker.lens` | M7_Lens | point | - |
-| `ep01.lighthouse.climber.pup_safe` | câmera | idle (filhote na mão) | - |
-| `ep01.festival.tracker.cheer` | câmera | celebrate | - |
-| `ep01.bank.tracker.pup_to_line` | M2_Clothesline | point | - |
-| `ep01.arrival.tracker.clue_dock` | M1_BenchClue | point | - |
-| `ep01.dock.pilot.captain_rowed` | M1_EmptyMooring | point | explain |
-| `ep01.dock.climber.go_line` | câmera | wave | nod |
-| `ep01.team.tracker.follow_1` | câmera | idle | - |
-| `ep01.plaza.tracker.ball_rolls` | câmera | react_surprise | - |
-| `ep01.market.pilot.we_help` | câmera | wave | nod |
-| `ep01.market.tracker.gull_where` | câmera | look_up | think |
-| `ep01.market.climber.see_gull` | M5_Weathervane | look_up | look_far |
-| `ep01.street.tracker.captain_knows` | câmera | idle | think |
-| `ep01.bay.climber.lighthouse_high` | M7_Gallery | look_up | look_far |
-| `ep01.lighthouse.climber.pup_hug` | câmera | idle | - |
-| `ep01.lighthouse.pilot.to_party` | M8_FestaPlaza | point | - |
-| `ep01.festival.tracker.pup_home` | câmera | wave | explain |
-| `ep01.call.team_go` | câmera | team_pose | - |
-
-- **Como ficou.**
-  - Fala story de herói fora de cena (`Ep01V3Main._on_line_started`): trava (`speech_locked`; `blocked()` verdadeiro), o herói em controle e o falante param (`MemberActor.speech_hold`: sem andar e sem pulo; seguidores continuam na formação), o falante vira para `look_at` (ou para a câmera) e toca o gesto, e o `CameraRig` entra no foco (`focus_on`): rosto a 2,1 m, um pouco de lado e do lado do olhar, mistura de 0 a 1 em 1,1 s (0,7 s linear com movimento reduzido), passo da câmera limitado a 0,24 m por quadro de física, `avoid()` contra estrutura. A trava solta no `line_finished` (a menos que a próxima da fila também seja story) e a câmera volta pelo mesmo limite. Fala durante cena, a bordo ou com o barco em controle não trava.
-  - `interact` (Input Map) pula a fala travada; no toque, um toque em qualquer lugar da tela manda `interact` (`TouchControls`).
-  - Fila: continua a fila única do HUD (duas falas nunca juntas). Regra nova: quando entra uma story, os comentários (aside) de herói ainda na fila saem; comentários novos esperam a vez.
-  - Aside: indicador sobre a cabeça do falante (retrato da legenda num disco com aro na cor do herói, `Sprite3D` sem teste de profundidade); some com a fala.
-  - Ações: `Ep01V3Land._speech_gate()` antes de cada `_act_begin` (a ação pedida espera a fala acabar; a Land fica ocupada na espera). Falas story ditas no meio de uma ação esperam sair (`say_and_wait`): `fish_got`, `sees_boat` (no telhado, antes da descida), `pup_safe`, `wet_paw`. `next_clue` ficou com `say` (dita no fim do pendurar; com espera o G19 passava de 3 s).
-  - Olhar dirigido (`guide`) não começa com a fala travada; começa depois dela.
-  - Bot: escuta 0,8 s e pula a fala travada (`speech_skips`).
-- **Leme no telhado (causa).** O teleporte de reagrupar seguidor (`_update_followers` → `follower_teleport_point`) aceitava qualquer ponto no nível do líder; com o Pico parado no telhado, a Leme longe ou fora da vista ia para o telhado. A troca de herói (`handoff_point`) fazia o mesmo. Agora `MemberActor.aloft` (liga em `_climb_chain` acima de 0,6 m de onde subiu; `teleport` desliga) bloqueia o teleporte de seguidor, o reagrupar da ponte e o teleporte da troca. Medido no código antigo com o mesmo teste: seguidores subiram 0,68 m (M2), 1,48 m (M3), 2,90 m (M5), 6,93 m (M7) e a Leme na troca 0,68/1,44/7,03 m; agora 0,00 m nos quatro.
-- **Fala fora de hora (M5).** Com `say` simples (código antigo), "Daqui de cima vejo o bote" começava com o Pico a 4,4 m de onde foi dita (já descido); agora começa no telhado (2,92 m acima da rua), com trava, olhando o bote (0,0°) e o gesto `point`.
-- **Testes.** `game/tests/test_ep01_v3_g29.gd` (50 PASS): classificação; trava, andar/pular sem efeito, `interact` pula; trava dura a fala (3,07 s normal, 3,05 s reduzido; `Hud.line_seconds` 3,00 s); foco chega ao rosto; maior passo da câmera 0,240 m nos dois modos (≤ 0,25); rádio e narrador sem trava nem foco; indicador do aside; fila com 0 sobreposições e o aside velho fora; 0 ações começadas com trava; pausa no foco; cena sem trava; M5 bote; posição do falante no início de toda story do M5 (< 1 m de onde foi dita); seguidores no chão em M2, M3, M5, M7. No código antigo o arquivo nem carrega (usa a API nova); os números "antigos" acima vieram de desligar só a correção correspondente.
-- Ajustes em testes antigos pelo comportamento novo: `test_ep01_v3_f2_play` (o olhar depois da troca espera a fala story do M2), `test_movement` (limpa as falas do M0 antes de medir) e `test_prop_overlap` (`_m2_act` pula a fala travada).
-- **Capturas** (câmera do jogo, `tests/capture_g29.tscn`, `captures/g29/`): `g29_b_inicio_foco_rosto.png` (início do M5, Pico em foco com a legenda) e `g29_d_aside_indicador.png` (comentário do Rastro com o indicador acima dele). Também `g29_a_*` e `g29_c_*` (entrada do foco e volta ao seguir).
-- **Fraco / falta:**
-  - O falante vira o corpo inteiro; a cabeça não gira à parte (não há osso de cabeça controlado).
-  - Indicador do aside em captura: legível, mas parece "quadro" sobre o cenário; `ux` deve revisar tamanho e altura (1,5 m).
-  - O passo da câmera bate no limite (0,240 m) na ida: em distâncias grandes a transição fica mais longa que 1,1 s. Com movimento reduzido a transição não é "curta" quando a câmera está longe.
-  - Clipes do G30 (`look_far`, `think`, `nod`, `explain`) ainda não existem; só a reserva toca. Não verifiquei clipe por herói além do `point` do Pico.
-  - Fala story dita fora de ação, com a fila cheia, ainda pode sair um pouco depois do momento (a trava garante que o herói não se mexe durante ela, não que ela comece na hora).
-- **Suíte:** `bash tools/test.sh ep01_v3_g29` → `OK (50 PASS)`. `bash tools/test.sh` (completa, Linux, no `9412fdf`) → `RESULTADO: OK (5554 PASS, 0 FALHA(S))` em 737 s. `bash tools/test.sh ep01_v3,cutscene,camera,ui` → 1103 PASS e 0 falha de teste, mas reprovado por 1 `ERROR: Parse Error ... village_world.tscn:7` no fim do processo. **Esse erro não é do G29:** `bash tools/test.sh ui_glyphs,ui_study` reprova igual na base `98dbcf6` (2 de 2 vezes). O menu do `test_ui_study` deixa um carregamento em segundo plano da vila, e o processo sai no meio dele quando esse arquivo é o último do processo. Na base, o mesmo filtro passou porque a divisão em processos foi outra. Dono sugerido: `build-qa` (esperar o `SceneLoader` antes de sair, em `run_tests.gd`).
-- **G30 (aviso do lead, 2026-11-28):** `look_far`/`explain` voltaram para correção. As falas continuam marcadas com o gesto desejado; enquanto o clipe não existe, toca a reserva da ficha ou idle. O teste do M5 aceita `look_far` ou `point` e não depende do G30. Atenção: quando `look_far` entrar no modelo, ele toca direto no foco; se ainda não estiver corrigido, tirar `look_far` da ficha.
-
-#### G29 rodada 2 (ressalvas da revisão, `gameplay`, 2026-11-28)
-1. **Toque que pula a fala:** só pula no botão agir (com a camada de toque visível) ou na caixa da legenda (`TouchControls.skips_speech_at`, `Hud.subtitle_rect`). Joystick, pulo e arrasto de câmera não pulam. O teste `G29 r2 toque` reprova no código da rodada 1: 3 falhas (joystick, pulo e câmera pulavam a fala).
-2. **`aloft` limpo:** `MemberActor.refresh_aloft()` desliga quando o herói já não está 0,6 m acima de onde subiu. É chamado na escalada abortada (`_climb_chain`, `return false`), no `_act_end`, no `clear()` e a cada quadro com `is_on_floor()`. Ele só desliga, nunca liga: se a ação terminar com o Pico ainda no telhado, ele continua "no alto". Medido:
-   - descida abortada perto do chão: `aloft` false;
-   - o reagrupar volta a trazer a Leme (1,6 m do Pico);
-   - queda da beirada até o chão: `aloft` false.
-3. **Cabeça:** o teste mede o osso `head`. O eixo da frente é calibrado na pose de repouso. Resultado: 3,7° até o bote (antes medíamos o corpo, 0,0°).
-4. **Enquadramento:** o foco usa a altura do osso `head` (`Ep01V3Main.head_height`) e mira 0,42 m abaixo do rosto. Na `g29_b_inicio_foco_rosto.png` o rosto ficou centrado na horizontal, no terço superior (y ≈ 200 de 720).
-5. **Indicador do aside:**
-   - retrato de 0,26 m num disco com aro e cauda na cor do falante, apontando para ele;
-   - centro a 0,35 m acima do topo da cabeça (`g29_d_aside_indicador.png`).
-6. **Instabilidade:** `bash tools/test.sh audio_radio_level,cutscene_g21i` deu 3 de 3 OK (62 PASS) na base `dfa7f9b` e 3 de 3 OK na branch. Não reproduzi a falha nem aqui nem na base.
-- **Ruído no log:** as linhas `ERROR: Lambda capture at index 0 was freed` já vinham da base: `test_ep01_v3_g19` gera 21 delas na `dfa7f9b` e 22 na branch. A suíte não conta essas linhas.
-- **Suíte:**
-  - `bash tools/test.sh ep01_v3_g29`: OK, 60 PASS;
-  - `bash tools/test.sh` (completa): `RESULTADO: OK (5564 PASS, 0 FALHA(S))` em 765 s.
 ### G28 · rodada 1 e decisão de Thiago (2026-11-28)
 - Estudo em `feature/rb-r1-g28-arvores-estudo` (`8e889a0`, `3833208`), sem mudar nada no jogo. As 3 opções:
   - A, tufos: 3.492 / 2.852 tris, −11% em relação a hoje;
@@ -1496,3 +1412,288 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
   - a direção do comando descontada muda a sensação do controle quando a câmera volta; só jogando dá para dizer se agrada;
   - perto de parede a câmera pode parar de voltar (de propósito, para não entrar na estrutura);
   - barco não medido.
+#### Evidência G30 (`art3d`, branch `feature/rb-r1-g30-gestos`, 2026-11-28, sem merge)
+- **Clipes** (os três heróis, sem laço, 30 ossos, nenhuma malha nova): `look_far` 2,0 s (pose inteira 0,35–1,69 s), `think` 1,8 s, `nod` 1,3 s, `shrug` 1,4 s, `explain` 1,8 s. Código em `source_art/scripts/hero_gestures_g30.py`, ligado em `rv2_anim.py`, `pv2_anim.py` e `lv2_anim.py`; regravado por `build_<heroi>_v2.py --anim-only`.
+- **Começo e fim no idle:** cada clipe é a pose do gesto misturada com o quadro 0 do idle do herói (slerp por osso, pernas de novo por IK). Na Godot, o primeiro e o último quadro ficam a 0,0 mm do idle; o maior passo de um osso entre quadros vai de 3,5 a 70,5 mm (limite do teste: 80 mm a 30 fps).
+- **Olhos:** sem piscada e sem o "alegre" (sorriso de olhos fechados); 0% de olho fechado nos 15 clipes.
+- **Pés:** a bola do pé anda no máximo 10,5 mm (Pico `look_far`) e fica a até 1,7 mm do chão. No `think` o pé esquerdo rola sobre a bola.
+- **Mãos (alvos da malha da cabeça):** a mão da testa fica a 0,9–1,2 mm do ponto medido e a do queixo a 0,0–0,1 mm.
+  - **Achado:** os braços do trio (braço + meia mão: 0,27–0,30 m) não alcançam o meio da testa (0,30–0,38 m do ombro). No `look_far`, a mão faz aba na lateral da testa, com a palma para baixo e os dedos para a frente. Para isso a cabeça inclina 32° para a mão, o ombro sobe 40° e o tronco gira 14–28°; no Rastro e na Leme a cabeça também vira 20° para a direita.
+  - **Altura da palma em relação ao topo do olho:** Rastro +2,8 cm, Leme +1,7 cm (abaixo da aba do boné), Pico −0,8 cm (o braço mais curto). A pose sai de uma grade fixa conferida na malha deformada.
+- **Interpenetração** (`source_art/scripts/g30_check.py`, malha deformada, todos os quadros, teste triângulo a triângulo):
+  - Mão × cabeça/capacete/óculos/cabelo/pescoço e mão × tronco: 0 pares em todos os quadros dos 15 clipes.
+  - Folga mínima da mão à cabeça no quadro principal do `look_far`: Rastro 17,1 mm, Leme 3,3 mm, Pico 0,3 mm.
+  - Folga no `think` (mão ao queixo): 21,1 / 30,5 / 20,2 mm.
+  - Resultado gravado em `source_art/characters/<heroi>_v2/<heroi>_v2.g30_check.json` e conferido pelo `test_characters`.
+  - **Aviso, não aprovado como limpo:** no `look_far` o antebraço passa rente à orelha. No quadro principal, antebraço × pele da cabeça dá 34 pares no Rastro, 49 no Pico e 44 na Leme.
+- **Antigo igual:** `python3 source_art/scripts/g30_compare_glb.py <GLB anterior> <GLB novo>` deu IGUAL nos três heróis. Foram comparadas, com diferença máxima 0:
+  - 7, 6 e 7 malhas (atributos, índices, alvos);
+  - 11, 10 e 11 materiais;
+  - texturas (bytes iguais);
+  - 30 ossos (bind e TRS);
+  - 18, 26 e 19 animações antigas (1656, 2392 e 1748 canais).
+
+  Prova de que o comparador não é vácuo: com 1e-4 somado a um valor do `walk`, ele reprova (código 1). No `info.json` só mudaram `animations` (as novas) e `g30` (na Leme também `botas`, por causa dos clipes novos). O mínimo entre as botas continua 0,0522 m.
+- **Capturas** (`tools/capture_g30.gd`, Vulkan llvmpipe, vila v3 com a luz do jogo, câmera de estudo FOV 30): `captures/g30/` tem frente e 3/4 no quadro principal e uma sequência de 5 instantes por clipe, com pranchas `prancha_principal.png` e `prancha_<heroi>.png`. Vistas `prancha_principal.png` e `prancha_pico.png`:
+  - o `look_far` aparece como mão em aba ao lado da testa, com a cabeça inclinada;
+  - o `think` mostra o punho sob o queixo;
+  - o `shrug` mostra palmas para cima e para os lados;
+  - o `explain` mostra as mãos à frente.
+- **Testes:** `bash tools/test.sh characters,assets` deu `OK (1874 PASS, 0 FALHA(S))`, com 144 checagens G30.
+- **Fraco:**
+  - a mão não fica no meio da testa;
+  - a cabeça inclina muito (32°);
+  - no Pico a palma fica na linha do olho;
+  - o antebraço encosta na orelha no `look_far`;
+  - ninguém viu em movimento: só quadros parados;
+  - suíte completa não rodada.
+
+#### G30, rodada 2 (`art3d`, mesma branch, 2026-11-28; responde à revisão: aprovado com ressalvas)
+- **1. Estalo no `explain` (corrigido).** A causa foi medida no Blender, em `hero_gestures_g30._g_explain` (passo angular por quadro, só a pose do gesto). A ponta da mão saía do repouso em linha reta, com o braço quase esticado. Perto da extensão máxima, o IK de 2 ossos joga o cotovelo para fora de repente: `upper_arm.R` dava 17,6 → 25 → 33,6 → 3,7° por quadro entre 0,30 e 0,40 s.
+  - **Correção:** os braços vão direto para a pose à frente, e a entrada fica só na mistura com o idle, que é por rotação de osso (slerp).
+  - **Depois, no Pico:** `upper_arm.R` dá 1,9 → 5,2 → 7,7 → 9,5 → 10,5 → 10,8 → 10,4 → 9,2 → 7,3 → 4,3°, um arco contínuo.
+  - **Tira:** `captures/g30/tira_explain_pico.png`, 6 quadros de 0,1 a 0,6 s, vista e contínua.
+- **2. Teste de passo angular** (`test_characters`, só clipes G30, todos os ossos): a variação do passo angular global entre quadros consecutivos deve ficar em até 15°. No GLB anterior à correção ele reprovou `pico/explain` (31,0° em `upper_arm.R`, quadro 12). No GLB atual, o pior caso dos 15 clipes é 8,2° (`leme/explain`, `forearm.R`); `pico/explain` dá 4,2°. O tremor da Leme no `explain` saiu com a mesma correção.
+- **3. Limite de posição.** O passo máximo continua 8 cm por quadro, e o porquê ficou escrito no teste:
+  - No `look_far` a mão sobe cerca de 0,6 m do quadril à testa numa entrada de 0,40 s. O clipe tem no máximo 2,0 s e precisa segurar cerca de 1,3 s.
+  - Com rampa smoothstep, o pico é 1,5 × 0,6 / 0,4 = 2,25 m/s, ou 7,5 cm por quadro (medido: 72,5 mm). Para ficar em 4 cm seriam ≥ 0,7 s só de entrada.
+  - Teste novo para provar que é rampa e não salto: a variação do passo de posição entre quadros fica em até 3 cm (aceleração ≤ 27 m/s²). Medido: `look_far` 19,6–24,2 mm, `explain` 16,5–18,0 mm, `think` até 18,9 mm.
+  - Depois da correção, `explain` caiu de 66–70 mm para 40–46 mm de passo máximo.
+- **4. `look_far`: 0 pares de antebraço × cabeça não deu sem mexer na malha.** Buscas por script, todas com conferência na malha deformada:
+  - **(a) Aba à frente da sobrancelha** (palma para baixo, dedos atravessando a testa, cotovelo para fora e para a frente, ombro para a frente, tronco girando, cabeça erguida, inclinada de −20 a 18° e virando de −15 a 45°): 4335 e depois 417 poses alcançáveis no Rastro. Nenhuma das 100 + 150 conferidas na malha ficou sem cruzar: o antebraço passa na frente do rosto (246 a 450 pares, grupos `face`/`skin`).
+  - **(b) Aba na lateral da testa** (a da rodada 1): o antebraço passa pela orelha.
+  - **Conta:** com braço + meia mão de 0,27–0,30 m e a testa a 0,30–0,38 m do ombro, o antebraço só chega à altura da testa colado ao rosto ou à orelha.
+  - **Ficou:** a pose (b), com o que a revisão sugeriu para a leitura: mão esquerda na cintura, ponta dos pés (12°), tronco à frente e queixo erguido.
+  - **Antebraço × cabeça no quadro principal:** Rastro 34 pares (máximo no clipe 43), Pico 49 (70), Leme 44 (44); são a manga/punho contra a orelha.
+  - **Mão × cabeça e mão × tronco:** 0 em todos os quadros. A mão esquerda na cintura fica a 50,9 / 7,6 / 66,4 mm do tronco.
+  - **Para zerar:** é preciso mexer na malha (orelha menor ou mais para trás, braço mais longo) ou aceitar um gesto que não leve a mão à testa. Fica para Thiago decidir.
+- **Prova:**
+  - `g30_compare_glb.py` deu IGUAL nos três (malhas, materiais, texturas, 30 ossos e todas as animações antigas, diferença 0).
+  - `g30_check.py --all-frames`: saída 0 nos três.
+  - `bash tools/test.sh characters,assets`: `OK (1904 PASS, 0 FALHA(S))`.
+  - Capturas novas em `captures/g30/`: `prancha_look_far_explain.png` (frente e 3/4), `tira_explain_<heroi>.png`, `prancha_principal.png`.
+- **Fraco:**
+  - antebraço na orelha no `look_far`, nos três;
+  - a mão esquerda "na cintura" fica mais afastada do corpo que apoiada (Rastro e Leme);
+  - pela leitura de frente, o `look_far` ainda pode ser lido como continência; nas pranchas, a cabeça inclinada e a ponta dos pés ajudam pouco;
+  - nada foi visto em movimento.
+
+#### G30, rodada 3 (`art3d`, mesma branch, 2026-11-28): `look_far` vira "apontar longe" (decisão de Thiago)
+O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substitui o que as rodadas 1 e 2 diziam do `look_far`: a mão na testa, os alvos de palma da testa e o aviso de antebraço na orelha.
+- **Pose** (`_g_look_far`), 2,0 s, sem laço, entrando e saindo do quadro 0 do idle:
+  - na ponta dos pés: 12°, calcanhar a 3,3–3,6 cm do chão no quadro principal;
+  - tronco 12° à frente e queixo erguido 12°;
+  - braço direito esticado (99% do alcance), 24° acima da horizontal e 40° para a direita da frente, com a mão de lado ("fio" para o alvo);
+  - mão esquerda na cintura;
+  - cabeça e tronco virados para o dedo.
+
+  Elevação, azimute e mão na cintura saem de uma lista fixa (elevação 24/30/18°, azimute 40/30/50°, cintura sim ou não). Fica a primeira opção sem cruzamento na malha deformada, conferida no quadro principal e no clipe inteiro, de 2 em 2 quadros. Os três heróis ficaram com 24°, 40° e mão na cintura.
+- **Diferente do `point`** (medido na Godot; o `point` foi comparado pelo seu ponto mais alto e mais afastado):
+
+  | Herói | Altura da ponta da mão (`look_far` / `point`) | Distância ao eixo do corpo (`look_far` / `point`) |
+  |---|---|---|
+  | Rastro | 79 / 71 cm | 44 / 38 cm |
+  | Pico | 74 / 63 cm | 41 / 38 cm |
+  | Leme | 81 / 74 cm | 44 / 38 cm |
+
+  O braço vai de ombro à ponta com o comprimento inteiro (37/37, 34/34, 36/36 cm). O `point` não sobe na ponta dos pés.
+- **Interpenetração** (`g30_check.py --all-frames`, agora reprovando também antebraço × cabeça e o pior quadro): 0 pares em todos os quadros dos 15 clipes, nos três heróis, para mão × cabeça/orelha/cabelo/pescoço, mão × tronco e antebraço × cabeça.
+  - **Folgas no `look_far`** (menor distância em todo o clipe):
+
+    | Herói | Mão à cabeça | Antebraço à cabeça | Mão ao tronco |
+    |---|---|---|---|
+    | Rastro | 45,5 mm | 24,8 mm | 24,0 mm |
+    | Pico | 37,1 mm | 17,9 mm | 35,7 mm |
+    | Leme | 48,3 mm | 23,0 mm | 85,8 mm |
+
+  - **Achado no caminho:** uma ênfase de "lá!" subia o braço 2°, e no Rastro e no Pico o antebraço raspava o cabelo nesse trecho (28 e 29 pares no quadro 16). A ênfase saiu, e por isso a busca passou a conferir o clipe inteiro.
+- **Testes** (`test_characters`):
+  - saíram os alvos de palma na testa (também do `info.json`, que agora tem `g30.parametros.apontar`);
+  - entraram: "aponta mais alto e mais longe que o point", "braço acima da horizontal e na ponta dos pés" e "mão e antebraço não cruzam em nenhum quadro" (lido do `g30_check.json`).
+  - **Passo angular no `look_far`:** até 6,6° de variação entre quadros.
+  - **Aceleração de posição:** até 18,2 mm.
+  - **Passo máximo:** até 66,9 mm.
+- **Prova:**
+  - `g30_compare_glb.py` deu IGUAL nos três (malha, materiais, texturas, 30 ossos e animações antigas, diferença 0);
+  - `bash tools/test.sh characters,assets`: `OK (1904 PASS, 0 FALHA(S))`;
+  - prancha nova `captures/g30/prancha_look_far_explain.png` (frente e 3/4 dos três), vista. O `look_far` aparece como braço esticado para cima e para a direita, na ponta dos pés.
+- **Fraco:**
+  - com braço curto e cabeça grande, o braço esticado chega só um pouco além da largura da cabeça;
+  - sem osso de dedo, o "apontar" é a mão aberta de lado;
+  - no 3/4 pelo lado esquerdo, o tronco virado esconde o braço;
+  - o olhar segue o dedo só pela cabeça; o olho (`look_*`) fica com o G29;
+  - nada foi visto em movimento.
+
+#### Revisão G30, rodadas 2 e 3 (`reviewer`, 2026-11-28, topo `81a5bfc`): APROVADO COM RESSALVAS
+- `bash tools/test.sh characters,assets`: `OK (1904 PASS, 0 FALHA(S))`.
+- Suíte completa `bash tools/test.sh`: `FALHOU (5767 PASS, 1 FALHA(S))` em 651 s. A falha foi `v3 M7: feixe virado para o barquinho 1` (`game/tests/test_ep01_v3_late.gd:237`). Rodado de novo sozinho, `bash tools/test.sh ep01_v3_late` deu `OK (63 PASS)` duas vezes. É instável e não tem relação com a branch, que só mexe nos 3 GLB e em `test_characters.gd`. Não estava na lista de instáveis conhecidos.
+- Comparador `g30_compare_glb.py` contra os GLB do `dfa7f9b`: IGUAL nos três (max dif 0; 18/26/19 animações antigas; 5 novas).
+- Mutação: o `pico_v2.glb` do `a41c000` foi posto no lugar e depois restaurado. `bash tools/test.sh characters` deu `FALHOU (1542 PASS, 4)`, com `pico/explain sem estalo de rotacao (31.0 graus, upper_arm.R q12)` e `passo de posicao muda suave (40.2 mm)`, além das 2 checagens novas do `look_far`. Depois de restaurar, deu `OK (1546 PASS)`.
+- Limites: entraram 15° de passo angular e 3 cm de aceleração (`test_characters.gd:1296-1297`). O passo máximo segue em 8 cm (`:1252`, checagem em `jump < 0.08`). Ressalva: a justificativa em `test_characters.gd:1261-1264` ainda descreve a mão subindo à testa, pose que a rodada 3 removeu. O pior passo medido agora é 66,9 mm. A justificativa precisa ser reescrita para o "apontar longe", ou o limite deve voltar a ficar mais justo (por exemplo, 7 cm).
+- Imagem (só quadros parados; nada visto em movimento): na prancha, o `look_far` lê como braço estendido para cima e para a direita, apontando ao longe. De frente, no Pico, pode lembrar um aceno. A tira do `explain` do Pico (0,1–0,6 s) mostra o antebraço subindo por um arco contínuo, sem pulo. A leitura em movimento fica pendente para Thiago.
+#### G28b · evidência (art3d, branch `feature/rb-r1-g28b-arvores`, sem merge)
+- **Kit:** `source_art/environment_v2/wv2_tree_e.py` vem do estudo `build_g28_galhos.py`, opção E, e agora é código de produção do kit. `wv2_kit.build_all` usa as três variantes:
+  - `tree_a` = G;
+  - `tree_c` = M;
+  - `tree_b` = **coluna**: o mesmo esqueleto, com galhos fechados para cima e líder longo.
+  - Em todas, o tronco até a 1ª forquilha segue a linha do tronco antigo, com a mesma semente. Assim, o laço do varal do M2 e o galho baixo continuam no lugar.
+- **Textura:** `source_art/environment_v2/wv2_leafcard.py` (Pillow, fora do Blender) gera `game/assets/textures/environment_v2/leafcard_albedo.png` (512², RGBA, mipmaps, sem perda).
+- **Rebuild:** o mundo é refeito com `build_world_v2.py`. O build é determinístico, e o diff ficou restrito a kit, cenário, layout, colisão, info e manifesto. O ruído de float do `village_world.tscn` e o binário do barco, que não mudaram de conteúdo, foram descartados.
+- **Material:** `wv2_leafcard` está registrado em `WV2Materials`, com o shader `game/lookdev/world_v2/wv2_leafcard.gdshader`:
+  - alpha **scissor** 0,5, sem cull e sem blend;
+  - **cobertura preservada no mipmap**: o alpha é reforçado pelo nível de mip estimado com `dFdx`/`dFdy`;
+  - backlight, vento e especular copiados do `wv2_leaf` (`set_night`/`set_festival` não mexem em nenhum dos dois);
+  - variante pontilhada pelo `occl_variant`/`occl_mesh`, coberta pelo `test_occlusion_shaders`;
+  - a sombra usa o mesmo recorte: o scissor também vale no passe de sombra, e a sombra das copas sai vazada nas capturas.
+- **Gancho M1-P1:** `WV2Materials.FOLIAGE_DENSITY = {alto 1,0, medio 0,6, baixo 0,6}` e `WV2Materials.set_foliage_density(d)`.
+  - O alpha da cor de vértice guarda a ordem da placa (0 = estrutura da copa, sempre fica).
+  - Placa acima da densidade vira um ponto degenerado no vertex shader, e o valor vale também para a variante pontilhada.
+  - **Não troca o nível**: quem chama por nível é o `build-qa` (`feature/rb-m1-p1-desempenho`).
+  - O gancho tira rasterização e overdraw, não vértices: o contador de primitivas da Godot é o mesmo em 0,6. Medir no Redmi.
+- **Ajustes de posição** (auditoria `prop_overlap`), com a copa de galhos mais larga que a bola:
+  - árvore da praça (`tree_a#0`): escala 1,2 → 1,05 e giro 15° → 105°; antes encostava na barraca amarela e na placa do limão;
+  - `tree_b#103`: 0,4 m para longe da pedra `rock_b#14`;
+  - raízes curtas.
+- **Colisão:** os cilindros do tronco foram até a 1ª forquilha nova: `tree_a` 3,2 → 2,85 m, `tree_b` 3,6 → 2,7 m e `tree_c` 2,6 → 2,0 m (antes da escala).
+- **Cenário:** as 2 bolas do galho baixo do varal viraram um tufo de 9 placas. O random global foi preservado, então o resto do `wv2_static` sai igual.
+- **Teste novo:** `game/tests/test_trees_g28b.gd` verifica:
+  - casca + placas em 2 superfícies;
+  - teto de tris;
+  - ordem no alpha;
+  - scissor, cull e mip;
+  - variante pontilhada;
+  - densidade na base e na variante.
+- **Tris por árvore:**
+
+| | tris por árvore (antes → depois) | instâncias |
+|---|---|---|
+| `tree_a` (G) | 4.952 → 2.656 | 141 |
+| `tree_b` (coluna) | 2.232 → 2.520 | 105 |
+| `tree_c` (M) | 3.672 → 2.188 | 75 |
+
+- **Totais:** as 321 árvores passam de 1.207.992 para **803.196 tris (−33%)**. O kit inteiro instanciado passa de 2.031.516 para 1.626.720. O `wv2_kit.glb` foi de 1.741.116 para 1.878.780 bytes.
+- **Primitivas e draw calls** (`tools/capture_g28b.gd`, Vulkan por software, 1600×900, a mesma tomada antes e depois):
+
+| tomada | primitivas antes → depois | draw calls antes → depois |
+|---|---|---|
+| trio | 1.382.688 → 1.364.818 | 774 → 779 |
+| margem | 960.091 → 942.221 | 481 → 486 |
+| rua do cais | 1.280.130 → 1.262.424 | 617 → 620 |
+| morro sul | 340.271 → 322.565 | 142 → 145 |
+| pontilhado | 1.296.802 → 1.267.452 | 743 → 748 |
+
+  - As draw calls sobem de +3 a +5, dentro do teto de +5. A causa é a superfície nova de placas no cenário fixo (tufo do galho do varal), somada nos passes de cor, profundidade e sombra. As árvores continuam com 1 MultiMesh por tipo e 2 superfícies.
+- **Capturas:** antes, depois e depois com densidade 0,6, abertas pelo autor:
+  - prancha `docs/proposals/g28b/g28b_antes_depois.png`;
+  - tomadas cheias em `captures/g28b/`.
+- **Fraco:**
+  - na rua do cais não há árvore perto da câmera, só a da praça ao fundo;
+  - a coluna nova tem 6,5 m de altura contra 7,5 m da antiga;
+  - a densidade 0,6 deixa a copa visivelmente mais rala;
+  - não medi em GPU real.
+- **Suíte completa:** `bash tools/test.sh` deu `RESULTADO: OK (5528 PASS, 0 FALHA(S))` em 587 s, com 0 SCRIPT ERROR.
+- **Pendente de Thiago:** ver no jogo e no tablet.
+
+#### G28b · parecer do reviewer (2026-11-28, `ca5e721`): APROVADO COM RESSALVAS
+- **Suíte:** `bash tools/test.sh` → `RESULTADO: OK (5528 PASS, 0 FALHA(S))`, sem instável a repetir.
+- **Determinismo:** rebuild numa cópia limpa (`git archive HEAD`; `build_world_v2.py -- --no-tex`, rc 0). Os GLBs, o `village_collision.tscn` e os sha do manifesto saíram iguais aos commitados. O `village_world.tscn` difere só em ruído de float (`-4.37e-08` ↔ `6.12e-17`, `0` ↔ `-0`), e o `.blend` difere em bytes, como é normal. O ruído descartado não esconde mudança necessária. Diff do `village_collision.tscn`: renumeração de sub-recursos e alturas dos cilindros.
+- **Colisão:** os troncos têm 2,0 a 2,85 m antes da escala, e o pulo é de 0,42 m (`member_actor.gd:33`). Ninguém sobe neles. `test_motion_audit` passou. `bash tools/prop-overlap.sh` deu 0 pares, 0 flutuando e 0 partes soltas em M1–M8, e o varal do M2 (G18) continua preso na corda real.
+- **Shader:** scissor sem blend e sem `depth_draw`/`blend`. A sombra usa o mesmo fragment com `ALPHA_SCISSOR_THRESHOLD`. A variante pontilhada é coberta pelo `test_occlusion_shaders`. Densidade: a base e a pontilhada são atualizadas (`wv2_materials.gd:172-179`), e a sombra herda do mesmo material. Noite e festival não tocam o leafcard, como o critério pede.
+- **Ressalva 1:** `source_art/environment_v2/PROVENANCE.md` não lista `wv2_tree_e.py` nem `wv2_leafcard.py` na tabela "Fontes" (o manifesto lista). Retorno: art3d acrescenta as 2 linhas.
+- **Ressalva 2:** no "trio dia/noite depois", a copa no canto superior esquerdo vem da tomada de captura (`tools/capture_g28b.gd:18,21`: trio em (-1, 11,8), yaw 15°). Não é o enquadramento fixo de uma cutscene. Um jogador pode parar ali, e a copa não tem colisor, então a câmera não desvia. Pendente: Thiago julga no jogo.
+- **Observação (anterior ao G28b):** o build não regrava `nota_arte_cenas` em `world_v3_village_scenes` no manifesto. O commit preservou a nota à mão.
+- **Pendente de Thiago:** visual, densidade 0,6 e tablet.
+#### Evidência G29 (`gameplay`, 2026-11-28, branch `feature/rb-r1-g29-fala-foco`, sem merge; nada foi ouvido nem jogado no aparelho)
+- **Classificação** (`class` em cada fala do trio em `ep01_v3_dialogue.json`, revisável à mão): **39 story / 86 aside**. Regra aplicada: falas de herói em `mission_start`/`mission_done`/`step_done`, chamados `ep01.call.*` e descobertas (`paw_examined`, `boot_examined`, `paw_followed`, `piece_found`, `piece_hung`, `stream_followed`, `icons_read`, `feather_followed`, `compass_read`, `fish_recovered`, `fish_recovered:end`, `lens_found`, `pup_rescued`) → story. Apontar passo, ponte, troca, sucesso/oops/torcida e reações curtas do meio da ação (`piece_freed`, `leaves_pulled`, `take_cart`, `boat_boarded`, `buoy_passed`, `rope_thrown`, `boat_lit`) → aside. Rádio (Lumi), narrador e figurantes não têm `class`.
+- **Story com `look_at` e `gesture`** (gesto tocado agora = primeiro clipe que o modelo tem; "desejado G30" entra sozinho quando o clipe existir; sem nenhum, idle):
+
+| Fala | olha para | gesto agora | desejado (G30) |
+|---|---|---|---|
+| `ep01.arrival.pilot.no_captain` | M0_BoatDocked | react_surprise | - |
+| `ep01.dock.tracker.small_print` | câmera | idle | - |
+| `ep01.dock.tracker.boot_captain` | M1_EmptyMooring | point | - |
+| `ep01.dock.tracker.two_trails` | M1_BootPrint | inspect | - |
+| `ep01.bank.tracker.pup_village` | M2_Clothesline | point | - |
+| `ep01.bank.pilot.pup_clothes` | M2_Clothesline | react_surprise | - |
+| `ep01.bank.tracker.wet_paw` | M2_ReedsPiece | point | - |
+| `ep01.bank.tracker.next_clue` | câmera | inspect | think |
+| `ep01.bank.pilot.m2_done` | câmera | celebrate | - |
+| `ep01.plaza.tracker.no_water` | M3_UpperBasin | react_surprise | - |
+| `ep01.plaza.tracker.dry_stream` | M3_ChannelStart | inspect | - |
+| `ep01.plaza.tracker.ball_stuck` | M3_Grate | point | - |
+| `ep01.plaza.climber.m3_done` | câmera | celebrate | - |
+| `ep01.market.tracker.read_icon` | M4_Stall_Apple | point | explain |
+| `ep01.street.climber.gull_fish` | M5_ShedRoof | point | - |
+| `ep01.street.tracker.feathers` | M5_FeatherTrail_1 | inspect | - |
+| `ep01.street.pilot.compass_west` | M5_ShedRoof | point | - |
+| `ep01.street.climber.fish_got` | câmera | idle (peixe na mão) | - |
+| `ep01.street.climber.sees_boat` | M6_Dinghy | point | look_far |
+| `ep01.bay.tracker.go_boat` | M6_BoatStart | point | - |
+| `ep01.lighthouse.pilot.lamp_off` | M7_LanternPivot | look_up | - |
+| `ep01.lighthouse.tracker.lens` | M7_Lens | point | - |
+| `ep01.lighthouse.climber.pup_safe` | câmera | idle (filhote na mão) | - |
+| `ep01.festival.tracker.cheer` | câmera | celebrate | - |
+| `ep01.bank.tracker.pup_to_line` | M2_Clothesline | point | - |
+| `ep01.arrival.tracker.clue_dock` | M1_BenchClue | point | - |
+| `ep01.dock.pilot.captain_rowed` | M1_EmptyMooring | point | explain |
+| `ep01.dock.climber.go_line` | câmera | wave | nod |
+| `ep01.team.tracker.follow_1` | câmera | idle | - |
+| `ep01.plaza.tracker.ball_rolls` | câmera | react_surprise | - |
+| `ep01.market.pilot.we_help` | câmera | wave | nod |
+| `ep01.market.tracker.gull_where` | câmera | look_up | think |
+| `ep01.market.climber.see_gull` | M5_Weathervane | look_up | look_far |
+| `ep01.street.tracker.captain_knows` | câmera | idle | think |
+| `ep01.bay.climber.lighthouse_high` | M7_Gallery | look_up | look_far |
+| `ep01.lighthouse.climber.pup_hug` | câmera | idle | - |
+| `ep01.lighthouse.pilot.to_party` | M8_FestaPlaza | point | - |
+| `ep01.festival.tracker.pup_home` | câmera | wave | explain |
+| `ep01.call.team_go` | câmera | team_pose | - |
+
+- **Como ficou.**
+  - Fala story de herói fora de cena (`Ep01V3Main._on_line_started`): trava (`speech_locked`; `blocked()` verdadeiro), o herói em controle e o falante param (`MemberActor.speech_hold`: sem andar e sem pulo; seguidores continuam na formação), o falante vira para `look_at` (ou para a câmera) e toca o gesto, e o `CameraRig` entra no foco (`focus_on`): rosto a 2,1 m, um pouco de lado e do lado do olhar, mistura de 0 a 1 em 1,1 s (0,7 s linear com movimento reduzido), passo da câmera limitado a 0,24 m por quadro de física, `avoid()` contra estrutura. A trava solta no `line_finished` (a menos que a próxima da fila também seja story) e a câmera volta pelo mesmo limite. Fala durante cena, a bordo ou com o barco em controle não trava.
+  - `interact` (Input Map) pula a fala travada; no toque, um toque em qualquer lugar da tela manda `interact` (`TouchControls`).
+  - Fila: continua a fila única do HUD (duas falas nunca juntas). Regra nova: quando entra uma story, os comentários (aside) de herói ainda na fila saem; comentários novos esperam a vez.
+  - Aside: indicador sobre a cabeça do falante (retrato da legenda num disco com aro na cor do herói, `Sprite3D` sem teste de profundidade); some com a fala.
+  - Ações: `Ep01V3Land._speech_gate()` antes de cada `_act_begin` (a ação pedida espera a fala acabar; a Land fica ocupada na espera). Falas story ditas no meio de uma ação esperam sair (`say_and_wait`): `fish_got`, `sees_boat` (no telhado, antes da descida), `pup_safe`, `wet_paw`. `next_clue` ficou com `say` (dita no fim do pendurar; com espera o G19 passava de 3 s).
+  - Olhar dirigido (`guide`) não começa com a fala travada; começa depois dela.
+  - Bot: escuta 0,8 s e pula a fala travada (`speech_skips`).
+- **Leme no telhado (causa).** O teleporte de reagrupar seguidor (`_update_followers` → `follower_teleport_point`) aceitava qualquer ponto no nível do líder; com o Pico parado no telhado, a Leme longe ou fora da vista ia para o telhado. A troca de herói (`handoff_point`) fazia o mesmo. Agora `MemberActor.aloft` (liga em `_climb_chain` acima de 0,6 m de onde subiu; `teleport` desliga) bloqueia o teleporte de seguidor, o reagrupar da ponte e o teleporte da troca. Medido no código antigo com o mesmo teste: seguidores subiram 0,68 m (M2), 1,48 m (M3), 2,90 m (M5), 6,93 m (M7) e a Leme na troca 0,68/1,44/7,03 m; agora 0,00 m nos quatro.
+- **Fala fora de hora (M5).** Com `say` simples (código antigo), "Daqui de cima vejo o bote" começava com o Pico a 4,4 m de onde foi dita (já descido); agora começa no telhado (2,92 m acima da rua), com trava, olhando o bote (0,0°) e o gesto `point`.
+- **Testes.** `game/tests/test_ep01_v3_g29.gd` (50 PASS): classificação; trava, andar/pular sem efeito, `interact` pula; trava dura a fala (3,07 s normal, 3,05 s reduzido; `Hud.line_seconds` 3,00 s); foco chega ao rosto; maior passo da câmera 0,240 m nos dois modos (≤ 0,25); rádio e narrador sem trava nem foco; indicador do aside; fila com 0 sobreposições e o aside velho fora; 0 ações começadas com trava; pausa no foco; cena sem trava; M5 bote; posição do falante no início de toda story do M5 (< 1 m de onde foi dita); seguidores no chão em M2, M3, M5, M7. No código antigo o arquivo nem carrega (usa a API nova); os números "antigos" acima vieram de desligar só a correção correspondente.
+- Ajustes em testes antigos pelo comportamento novo: `test_ep01_v3_f2_play` (o olhar depois da troca espera a fala story do M2), `test_movement` (limpa as falas do M0 antes de medir) e `test_prop_overlap` (`_m2_act` pula a fala travada).
+- **Capturas** (câmera do jogo, `tests/capture_g29.tscn`, `captures/g29/`): `g29_b_inicio_foco_rosto.png` (início do M5, Pico em foco com a legenda) e `g29_d_aside_indicador.png` (comentário do Rastro com o indicador acima dele). Também `g29_a_*` e `g29_c_*` (entrada do foco e volta ao seguir).
+- **Fraco / falta:**
+  - O falante vira o corpo inteiro; a cabeça não gira à parte (não há osso de cabeça controlado).
+  - Indicador do aside em captura: legível, mas parece "quadro" sobre o cenário; `ux` deve revisar tamanho e altura (1,5 m).
+  - O passo da câmera bate no limite (0,240 m) na ida: em distâncias grandes a transição fica mais longa que 1,1 s. Com movimento reduzido a transição não é "curta" quando a câmera está longe.
+  - Clipes do G30 (`look_far`, `think`, `nod`, `explain`) ainda não existem; só a reserva toca. Não verifiquei clipe por herói além do `point` do Pico.
+  - Fala story dita fora de ação, com a fila cheia, ainda pode sair um pouco depois do momento (a trava garante que o herói não se mexe durante ela, não que ela comece na hora).
+- **Suíte:** `bash tools/test.sh ep01_v3_g29` → `OK (50 PASS)`. `bash tools/test.sh` (completa, Linux, no `9412fdf`) → `RESULTADO: OK (5554 PASS, 0 FALHA(S))` em 737 s. `bash tools/test.sh ep01_v3,cutscene,camera,ui` → 1103 PASS e 0 falha de teste, mas reprovado por 1 `ERROR: Parse Error ... village_world.tscn:7` no fim do processo. **Esse erro não é do G29:** `bash tools/test.sh ui_glyphs,ui_study` reprova igual na base `98dbcf6` (2 de 2 vezes). O menu do `test_ui_study` deixa um carregamento em segundo plano da vila, e o processo sai no meio dele quando esse arquivo é o último do processo. Na base, o mesmo filtro passou porque a divisão em processos foi outra. Dono sugerido: `build-qa` (esperar o `SceneLoader` antes de sair, em `run_tests.gd`).
+- **G30 (aviso do lead, 2026-11-28):** `look_far`/`explain` voltaram para correção. As falas continuam marcadas com o gesto desejado; enquanto o clipe não existe, toca a reserva da ficha ou idle. O teste do M5 aceita `look_far` ou `point` e não depende do G30. Atenção: quando `look_far` entrar no modelo, ele toca direto no foco; se ainda não estiver corrigido, tirar `look_far` da ficha.
+
+#### G29 rodada 2 (ressalvas da revisão, `gameplay`, 2026-11-28)
+1. **Toque que pula a fala:** só pula no botão agir (com a camada de toque visível) ou na caixa da legenda (`TouchControls.skips_speech_at`, `Hud.subtitle_rect`). Joystick, pulo e arrasto de câmera não pulam. O teste `G29 r2 toque` reprova no código da rodada 1: 3 falhas (joystick, pulo e câmera pulavam a fala).
+2. **`aloft` limpo:** `MemberActor.refresh_aloft()` desliga quando o herói já não está 0,6 m acima de onde subiu. É chamado na escalada abortada (`_climb_chain`, `return false`), no `_act_end`, no `clear()` e a cada quadro com `is_on_floor()`. Ele só desliga, nunca liga: se a ação terminar com o Pico ainda no telhado, ele continua "no alto". Medido:
+   - descida abortada perto do chão: `aloft` false;
+   - o reagrupar volta a trazer a Leme (1,6 m do Pico);
+   - queda da beirada até o chão: `aloft` false.
+3. **Cabeça:** o teste mede o osso `head`. O eixo da frente é calibrado na pose de repouso. Resultado: 3,7° até o bote (antes medíamos o corpo, 0,0°).
+4. **Enquadramento:** o foco usa a altura do osso `head` (`Ep01V3Main.head_height`) e mira 0,42 m abaixo do rosto. Na `g29_b_inicio_foco_rosto.png` o rosto ficou centrado na horizontal, no terço superior (y ≈ 200 de 720).
+5. **Indicador do aside:**
+   - retrato de 0,26 m num disco com aro e cauda na cor do falante, apontando para ele;
+   - centro a 0,35 m acima do topo da cabeça (`g29_d_aside_indicador.png`).
+6. **Instabilidade:** `bash tools/test.sh audio_radio_level,cutscene_g21i` deu 3 de 3 OK (62 PASS) na base `dfa7f9b` e 3 de 3 OK na branch. Não reproduzi a falha nem aqui nem na base.
+- **Ruído no log:** as linhas `ERROR: Lambda capture at index 0 was freed` já vinham da base: `test_ep01_v3_g19` gera 21 delas na `dfa7f9b` e 22 na branch. A suíte não conta essas linhas.
+- **Suíte:**
+  - `bash tools/test.sh ep01_v3_g29`: OK, 60 PASS;
+  - `bash tools/test.sh` (completa): `RESULTADO: OK (5564 PASS, 0 FALHA(S))` em 765 s.
+
+### G29 · re-revisão da rodada 2 (reviewer): **APROVADO** (2026-11-28)
+- `ep01_v3_g29` deu 60 PASS e a suíte completa 5564 PASS, com 0 SCRIPT ERROR.
+- Mutação: `skips_speech_at` retornando `true` gerou 3 falhas (joystick, pulo e câmera).
+- O `aloft` não fica preso em escada, rampa, queda nem escalada abortada.
+- Risco não auditado: sair andando do alto para outro terreno mais de 0,6 m acima da base deixa o `aloft` ligado até descer.
+- Sugestão, sem bloqueio: o toque pode chamar `_send(&"interact")` em vez de `skip_story_line()` direto, para ficar mais fiel à regra da Input Map.
+- Capturas: o rosto aparece no terço superior, e o indicador do aside está pequeno, com cauda.
+- Integrado em `feature/rb-r1-reorientacao`.
+- **Pendente de Thiago:** jogar.

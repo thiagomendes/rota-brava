@@ -27,6 +27,8 @@ Agente: `art3d`. Tudo abaixo é **provisório** até Thiago aprovar. Não substi
 | `wv3_world.py` | E3 (Ep01 v3): farol com patamares/galeria e sala da lanterna, chafariz em 3 degraus + canaleta + grade, anexo do galpão da margem + 2 degraus + galho baixo, placas de fruta, amarra vazia; peças soltas (`wv3_props.glb`) e decalques |
 | `wv3_collision.py` | E3: colisão, limites (beira d'água + mapa) e marcadores M0–M8 → `game/worlds/village_v3/village_collision.tscn` e `village_world.tscn` (gerados) |
 | `wv3_glb.py` | E3 (peso): compacta o GLB exportado sem extensão (cor de vértice 8 bits, índices 16 bits quando cabem) |
+| `wv2_tree_e.py` | G28b: árvore de galhos (3 níveis) com placas de folhagem recortadas; variantes G, M e coluna (`tree_a`/`tree_c`/`tree_b`), ordem da placa no alpha da cor de vértice para a densidade por nível |
+| `wv2_leafcard.py` | G28b: textura de raminho de folhas desenhada por script (Pillow) → `game/assets/textures/environment_v2/leafcard_albedo.png`; original, sem imagem externa nem modelo de imagem |
 | `world_v2.blend` | fonte salva pelo build (cenário + kit em fila) |
 
 Saídas: `game/assets/models/environment_v2/wv2_static.glb`, `wv2_kit.glb`, `wv2_boat.glb`; `game/assets/textures/environment_v2/*`;

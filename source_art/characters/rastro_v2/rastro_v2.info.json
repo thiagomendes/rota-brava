@@ -102,6 +102,14 @@
       0,
       30
     ],
+    "explain": [
+      0,
+      54
+    ],
+    "explain_gear": [
+      0,
+      54
+    ],
     "idle": [
       0,
       132
@@ -126,6 +134,14 @@
       0,
       90
     ],
+    "look_far": [
+      0,
+      60
+    ],
+    "look_far_gear": [
+      0,
+      60
+    ],
     "look_to_leme": [
       0,
       72
@@ -133,6 +149,14 @@
     "look_to_leme_gear": [
       0,
       72
+    ],
+    "nod": [
+      0,
+      39
+    ],
+    "nod_gear": [
+      0,
+      39
     ],
     "pick_up": [
       0,
@@ -182,6 +206,14 @@
       0,
       18
     ],
+    "shrug": [
+      0,
+      42
+    ],
+    "shrug_gear": [
+      0,
+      42
+    ],
     "stop": [
       0,
       15
@@ -197,6 +229,14 @@
     "team_pose_gear": [
       0,
       45
+    ],
+    "think": [
+      0,
+      54
+    ],
+    "think_gear": [
+      0,
+      54
     ],
     "walk": [
       0,
@@ -389,6 +429,100 @@
     },
     "inspect": {
       "toque_no_chao_erro_m": 0.0183
+    }
+  },
+  "g30": {
+    "parametros": {
+      "cabeca_m": {
+        "eye_top": 0.8981,
+        "eye_bot": 0.7361,
+        "eye_front": 0.1971,
+        "brow_front": 0.192,
+        "brow_front_side": 0.1712,
+        "brow_side_x": 0.2028,
+        "brim_z": 1.0334,
+        "chin_z": 0.6855,
+        "chin_front": 0.1353
+      },
+      "palma_queixo_m": [
+        0.015,
+        0.1653,
+        0.6905
+      ],
+      "apontar": {
+        "elevacao_graus": 24.0,
+        "azimute_direita_graus": 40.0,
+        "alcance_frac": 0.99,
+        "ponta_dos_pes_graus": 12.0,
+        "tronco_a_frente_graus": 12.0,
+        "queixo_erguido_graus": 12.0,
+        "mao_esquerda_na_cintura": true
+      },
+      "malha_look_far_na_busca": {
+        "mao_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 45.5
+        },
+        "mao_x_tronco": {
+          "pares": 0,
+          "dist_min_mm": 25.8
+        },
+        "antebraco_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 24.8
+        }
+      },
+      "malha_think_na_busca": {
+        "mao_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 7.0
+        },
+        "mao_x_tronco": {
+          "pares": 0,
+          "dist_min_mm": 16.0
+        },
+        "antebraco_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 26.2
+        }
+      },
+      "poses_conferidas_na_malha": 35
+    },
+    "duracao_s": {
+      "look_far": 2.0,
+      "think": 1.8,
+      "nod": 1.3,
+      "shrug": 1.4,
+      "explain": 1.8
+    },
+    "quadro_principal_s": {
+      "look_far": 1.0,
+      "think": 0.9,
+      "nod": 0.42,
+      "shrug": 0.6,
+      "explain": 0.62
+    },
+    "pose_inteira_s": {
+      "look_far": [
+        0.347,
+        1.687
+      ],
+      "think": [
+        0.347,
+        1.47
+      ],
+      "nod": [
+        0.193,
+        1.09
+      ],
+      "shrug": [
+        0.26,
+        1.087
+      ],
+      "explain": [
+        0.313,
+        1.487
+      ]
     }
   }
 }

@@ -50,7 +50,10 @@
   - Suíte: `OK (4542 PASS)` em 455 s.
   - O build 2 do iPhone rodou sem o travamento.
 - **Em andamento:**
-  - G28 (árvores): Thiago escolheu E (galhos com placas recortadas) na rodada 2; G28b (integrar no jogo) com `art3d`.
+  - G28b integrado: árvore E (galhos + placas recortadas) no jogo, −33% tris, revisão APROVADO COM RESSALVAS; pendente de Thiago: visual no jogo (copa perto da câmera no trio) e densidade 0,6 no tablet.
+  - G29 integrado (fala com trava, foco no rosto, indicador do aside, aloft). G31 (câmera volta para trás do herói) rodada 2 com `gameplay` (rebase suave do latch, latch após corte, 1,0 s de frente).
+  - G30 (gestos de fala) integrado: `look_far` = "apontar longe" (decisão de Thiago), `explain` sem estalo, re-revisão APROVADO COM RESSALVAS.
+  - M1-I2 integrado (instalador Android; Thiago confirmou nos dois tablets). M1-P1 integrado (níveis alto/medio/baixo, detecção por GPU, descida automática única, `-Perf`); falta ligar a densidade das árvores (G28b) ao nível; pendente de Thiago medir nos tablets.
   - G18: varal do M2.
   - G19 e G19b: ações no jogo revisadas e integradas (pausa congela, sem mágica na troca de herói). Lente do M7 na parede da galeria (decisão de Thiago).
   - G21: Lumi aprovado por Thiago. G21i (plano na abertura) revisado e integrado; falas novas pendentes para o lote de 28/11; G23 (pés) revisado e integrado (dívida: build do cabelo do Lumi não determinístico).

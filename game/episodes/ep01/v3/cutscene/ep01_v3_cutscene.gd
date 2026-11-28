@@ -309,6 +309,7 @@ func play(id: StringName) -> bool:
 	lines_said.clear()
 	_held.clear()
 	playing = true
+	add_to_group(&"rb_cutscene_playing")  # M1-P1: Quality nao mede desempenho durante cutscene
 	_hide_game_hud()
 	if hud != null:
 		hud.hide_prompt()
@@ -610,6 +611,7 @@ func _finish(skipped: bool) -> void:
 	if not playing:
 		return
 	playing = false
+	remove_from_group(&"rb_cutscene_playing")
 	waiting_screen = false
 	var id := scene_id
 	mark_seen(id)
