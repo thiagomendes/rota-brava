@@ -349,6 +349,7 @@ func clear() -> void:
 	for a in _act_actors:
 		if is_instance_valid(a):
 			a.scripted = false
+			a.refresh_aloft()   # G29: acao desmontada no meio da escalada
 			_anim_rate(a, 1.0)
 	_act_actors.clear()
 	_acts = 0
@@ -1607,7 +1608,7 @@ func _set_busy(on: bool) -> void:
 
 
 ## G29: subiu mais que isto escalando = no alto (seguidores esperam no chao).
-const ALOFT_DY := 0.6
+const ALOFT_DY := MemberActor.ALOFT_DY
 ## G29 (teste): acoes que comecaram com a fala de historia travada (deve ficar 0).
 var acts_begun_locked: int = 0
 
@@ -1645,6 +1646,7 @@ func _act_end(a: MemberActor, serial: int) -> void:
 	if a != null and is_instance_valid(a):
 		a.scripted = false
 		a.velocity = Vector3.ZERO
+		a.refresh_aloft()   # G29: terminou no chao = nao esta mais no alto
 		_act_actors.erase(a)
 		_anim_rate(a, 1.0)
 	if _acts == 0:
@@ -2016,6 +2018,7 @@ func _climb_chain(a: MemberActor, targets: Array, serial: int) -> bool:
 		# G29: no alto (acima de ALOFT_DY do chao de onde subiu) os seguidores nao vem atras
 		a.aloft = a.global_position.y - a.climb_base_y > ALOFT_DY
 		if not ok:
+			a.refresh_aloft()   # abortou: so fica no alto se de fato ficou la em cima
 			return false
 		climb_log.append({"member": a.member, "to": p, "at": a.global_position})
 	return true

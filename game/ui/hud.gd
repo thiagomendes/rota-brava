@@ -1060,6 +1060,11 @@ static func line_seconds(key: String, voice_s: float = 0.0, params: Dictionary =
 	return line_seconds_for_text(Loc.t(key, params), voice_s + extra)
 
 
+## G29: retangulo da caixa da legenda na tela (vazio se escondida).
+func subtitle_rect() -> Rect2:
+	return _sub_panel.get_global_rect() if _sub_panel != null and _sub_panel.is_visible_in_tree() else Rect2()
+
+
 ## G29: chave da proxima fala na fila ("" se vazia).
 func next_key() -> String:
 	return String(_queue[0]["key"]) if not _queue.is_empty() else ""

@@ -662,7 +662,8 @@ var speech_dropped: int = 0
 var _said_pos: Dictionary = {}
 var _aside_badge: Sprite3D
 var aside_badge_for: StringName = &""
-const BADGE_HEIGHT := 1.5
+## Altura do indicador acima do topo da cabeca (m).
+const BADGE_ABOVE_HEAD := 0.35
 
 
 ## Diz `key` e espera ela sair inteira (ou ser pulada). Usada dentro das acoes: a acao continua so depois da fala.
@@ -748,16 +749,26 @@ func _speech_lock(a: MemberActor, key: String) -> void:
 			a.play_action(clip)
 			break
 	_speech_dir = dir
-	camera_rig.focus_on(a, dir)
+	camera_rig.focus_on(a, dir, head_height(a))
 
 
 ## G29: depois de um corte de camera do proprio jogo (retomada assenta o trio), a fala travada volta ao rosto.
 var _speech_dir: Vector3 = Vector3.ZERO
 
 
+## Altura do centro do rosto (osso `head` na pose de repouso, mais metade do osso) acima dos pes; sem osso, a do rig.
+func head_height(a: MemberActor) -> float:
+	var sk: Skeleton3D = a.model.skeleton() if a != null and a.model != null else null
+	var i := sk.find_bone("head") if sk != null else -1
+	if i < 0:
+		return CameraRig.FOCUS_HEAD
+	var rest := sk.global_transform * sk.get_bone_global_rest(i)
+	return clampf(rest.origin.y - a.global_position.y + 0.08, 0.5, 2.0)
+
+
 func _refocus() -> void:
 	if speech_locked and speech_speaker != null:
-		camera_rig.focus_on(speech_speaker, _speech_dir)
+		camera_rig.focus_on(speech_speaker, _speech_dir, head_height(speech_speaker))
 
 
 func _speech_release() -> void:
@@ -797,7 +808,8 @@ func _show_badge(a: MemberActor, who: StringName) -> void:
 	_aside_badge.texture = tex
 	_aside_badge.pixel_size = BADGE_SIZE / maxf(tex.get_width(), 1.0)
 	_badge_disc(hud.speaker_color(who))
-	_aside_badge.position = Vector3(0, BADGE_HEIGHT, 0)
+	# G29 r2: centro do retrato ~0,35 m acima do topo da cabeca; a cauda do disco aponta o falante
+	_aside_badge.position = Vector3(0, head_height(a) + 0.12 + BADGE_ABOVE_HEAD, 0)
 	_aside_badge.modulate = Color(1, 1, 1, 1)
 	_aside_badge.visible = true
 	aside_badge_for = who
@@ -808,7 +820,7 @@ func _show_badge(a: MemberActor, who: StringName) -> void:
 
 
 ## Fundo do indicador: disco branco com aro na cor do falante (como o retrato da legenda), atras do retrato.
-const BADGE_SIZE := 0.4
+const BADGE_SIZE := 0.26
 var _badge_ring: Sprite3D
 
 
@@ -821,18 +833,26 @@ func _badge_disc(color: Color) -> void:
 		_badge_ring.shaded = false
 		_badge_ring.render_priority = 9
 		_aside_badge.add_child(_badge_ring)
+	# disco (n x n) com cauda para baixo apontando o falante (TAIL px)
 	var n := 96
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var tail := 26
+	var img := Image.create(n, n + tail, false, Image.FORMAT_RGBA8)
 	var c := Vector2(n, n) * 0.5
-	for y in n:
+	for y in n + tail:
 		for x in n:
-			var d := Vector2(x + 0.5, y + 0.5).distance_to(c) / (n * 0.5)
 			var col := Color(0, 0, 0, 0)
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(c) / (n * 0.5)
 			if d <= 1.0:
 				col = color if d > 0.86 else Color(1, 1, 1, 0.95)
+			elif y >= n * 0.8:
+				# cauda: triangulo na cor do aro, do pe do disco ate a ponta
+				var half := (1.0 - float(y - n * 0.8) / float(n * 0.2 + tail)) * n * 0.18
+				if absf(x + 0.5 - n * 0.5) <= half:
+					col = color
 			img.set_pixel(x, y, col)
 	_badge_ring.texture = ImageTexture.create_from_image(img)
 	_badge_ring.pixel_size = BADGE_SIZE * 1.12 / n
+	_badge_ring.offset = Vector2(0, -tail * 0.5)
 
 
 func _hide_badge() -> void:

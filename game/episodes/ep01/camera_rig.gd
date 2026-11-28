@@ -103,6 +103,10 @@ const FOCUS_MAX_STEP := 0.24
 var focus_node: Node3D = null
 var focus_look_dir: Vector3 = Vector3.ZERO
 var focus_w: float = 0.0
+## Altura do centro do rosto acima dos pes do falante (main passa a do osso `head`).
+var focus_head_y: float = FOCUS_HEAD
+## A mira fica abaixo do rosto: o rosto cai no terco superior do quadro, centrado na horizontal.
+const FOCUS_FACE_ABOVE := 0.42
 var _focus_on: bool = false
 var _focus_pos: Vector3 = Vector3.ZERO
 var _focus_has: bool = false
@@ -164,9 +168,10 @@ func follow(node: Node3D, snap: bool = false) -> void:
 
 
 ## G29: aproxima do rosto de `node`. `look_dir`: para onde ele olha (horizontal; ZERO = para a camera).
-func focus_on(node: Node3D, look_dir: Vector3 = Vector3.ZERO) -> void:
+func focus_on(node: Node3D, look_dir: Vector3 = Vector3.ZERO, head_y: float = FOCUS_HEAD) -> void:
 	if node == null:
 		return
+	focus_head_y = head_y
 	if not _focus_on or node != focus_node:
 		_focus_has = false
 	focus_node = node
@@ -184,7 +189,7 @@ func focusing() -> bool:
 
 ## Onde a camera do foco fica: na frente do rosto (lado da camera ou do olhar), um pouco de lado e acima.
 func focus_pose(node: Node3D, from_cam: Vector3) -> Array[Vector3]:
-	var head := node.global_position + Vector3(0, FOCUS_HEAD, 0)
+	var head := node.global_position + Vector3(0, focus_head_y, 0)
 	var to_cam := Vector3(from_cam.x - head.x, 0.0, from_cam.z - head.z)
 	if to_cam.length() < 0.05:
 		to_cam = Vector3.BACK
@@ -198,9 +203,7 @@ func focus_pose(node: Node3D, from_cam: Vector3) -> Array[Vector3]:
 		front = a if a.dot(to_cam) >= b.dot(to_cam) else b
 	var side := front.cross(Vector3.UP).normalized() * FOCUS_SIDE
 	var pos := head + front * FOCUS_DIST + side + Vector3(0, FOCUS_RISE, 0)
-	var look := head + Vector3(0, -0.1, 0)
-	if focus_look_dir.length() > 0.05:
-		look += focus_look_dir.normalized() * 0.6
+	var look := head + Vector3(0, -FOCUS_FACE_ABOVE, 0)
 	return [pos, look]
 
 
@@ -215,7 +218,7 @@ func _apply_focus(pos: Vector3, look: Vector3, delta: float) -> Array[Vector3]:
 		var pose := focus_pose(focus_node, pos)
 		var fp := pose[0]
 		if collision_mask != 0:
-			fp = avoid(focus_node.global_position + Vector3(0, FOCUS_HEAD, 0), fp)
+			fp = avoid(focus_node.global_position + Vector3(0, focus_head_y, 0), fp)
 		if not _focus_has:
 			_focus_pos = fp
 			_focus_has = true

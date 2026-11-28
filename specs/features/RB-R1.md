@@ -1358,3 +1358,20 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
   - Fala story dita fora de ação, com a fila cheia, ainda pode sair um pouco depois do momento (a trava garante que o herói não se mexe durante ela, não que ela comece na hora).
 - **Suíte:** `bash tools/test.sh ep01_v3_g29` → `OK (50 PASS)`. `bash tools/test.sh` (completa, Linux, no `9412fdf`) → `RESULTADO: OK (5554 PASS, 0 FALHA(S))` em 737 s. `bash tools/test.sh ep01_v3,cutscene,camera,ui` → 1103 PASS e 0 falha de teste, mas reprovado por 1 `ERROR: Parse Error ... village_world.tscn:7` no fim do processo. **Esse erro não é do G29:** `bash tools/test.sh ui_glyphs,ui_study` reprova igual na base `98dbcf6` (2 de 2 vezes). O menu do `test_ui_study` deixa um carregamento em segundo plano da vila, e o processo sai no meio dele quando esse arquivo é o último do processo. Na base, o mesmo filtro passou porque a divisão em processos foi outra. Dono sugerido: `build-qa` (esperar o `SceneLoader` antes de sair, em `run_tests.gd`).
 - **G30 (aviso do lead, 2026-11-28):** `look_far`/`explain` voltaram para correção. As falas continuam marcadas com o gesto desejado; enquanto o clipe não existe, toca a reserva da ficha ou idle. O teste do M5 aceita `look_far` ou `point` e não depende do G30. Atenção: quando `look_far` entrar no modelo, ele toca direto no foco; se ainda não estiver corrigido, tirar `look_far` da ficha.
+
+#### G29 rodada 2 (ressalvas da revisão, `gameplay`, 2026-11-28)
+1. **Toque que pula a fala:** só pula no botão agir (com a camada de toque visível) ou na caixa da legenda (`TouchControls.skips_speech_at`, `Hud.subtitle_rect`). Joystick, pulo e arrasto de câmera não pulam. O teste `G29 r2 toque` reprova no código da rodada 1: 3 falhas (joystick, pulo e câmera pulavam a fala).
+2. **`aloft` limpo:** `MemberActor.refresh_aloft()` desliga quando o herói já não está 0,6 m acima de onde subiu. É chamado na escalada abortada (`_climb_chain`, `return false`), no `_act_end`, no `clear()` e a cada quadro com `is_on_floor()`. Ele só desliga, nunca liga: se a ação terminar com o Pico ainda no telhado, ele continua "no alto". Medido:
+   - descida abortada perto do chão: `aloft` false;
+   - o reagrupar volta a trazer a Leme (1,6 m do Pico);
+   - queda da beirada até o chão: `aloft` false.
+3. **Cabeça:** o teste mede o osso `head`. O eixo da frente é calibrado na pose de repouso. Resultado: 3,7° até o bote (antes medíamos o corpo, 0,0°).
+4. **Enquadramento:** o foco usa a altura do osso `head` (`Ep01V3Main.head_height`) e mira 0,42 m abaixo do rosto. Na `g29_b_inicio_foco_rosto.png` o rosto ficou centrado na horizontal, no terço superior (y ≈ 200 de 720).
+5. **Indicador do aside:**
+   - retrato de 0,26 m num disco com aro e cauda na cor do falante, apontando para ele;
+   - centro a 0,35 m acima do topo da cabeça (`g29_d_aside_indicador.png`).
+6. **Instabilidade:** `bash tools/test.sh audio_radio_level,cutscene_g21i` deu 3 de 3 OK (62 PASS) na base `dfa7f9b` e 3 de 3 OK na branch. Não reproduzi a falha nem aqui nem na base.
+- **Ruído no log:** as linhas `ERROR: Lambda capture at index 0 was freed` já vinham da base: `test_ep01_v3_g19` gera 21 delas na `dfa7f9b` e 22 na branch. A suíte não conta essas linhas.
+- **Suíte:**
+  - `bash tools/test.sh ep01_v3_g29`: OK, 60 PASS;
+  - `bash tools/test.sh` (completa): `RESULTADO: OK (5564 PASS, 0 FALHA(S))` em 765 s.

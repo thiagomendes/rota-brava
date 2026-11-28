@@ -31,6 +31,8 @@ func run(runner) -> void:
 	await _pause_and_cutscene()
 	await _m5_sees_boat()
 	await _followers_stay_down()
+	await _touch_skip_only_speech()
+	await _aloft_cleared()
 	Ep01V3Main.start_mission = &""
 
 
@@ -219,7 +221,7 @@ func _radio_aside_queue() -> void:
 	_hero(main, &"tracker")
 	var ever_locked := [false]
 	var watch := func(_k: String) -> void: ever_locked[0] = ever_locked[0] or main.speech_locked
-	main.hud.line_started.connect(func(_k: String) -> void: (func() -> void: watch.call(_k)).call_deferred())
+	main.hud.line_started.connect(watch)   # main ligou antes: a trava ja esta decidida aqui
 	for k: String in ["ep01.lumi.cheer_1", "ep01.narrator.bridge.m1_m2"]:
 		main.say(k)
 	var any_lock := false
@@ -344,7 +346,7 @@ func _m5_sees_boat() -> void:
 			at_line["pos"] = pico.global_position
 			at_line["aloft"] = pico.aloft
 			at_line["locked"] = main.speech_locked
-	main.hud.line_started.connect(func(k: String) -> void: (func() -> void: probe.call(k)).call_deferred())
+	main.hud.line_started.connect(probe)   # main ligou antes: a trava ja esta decidida aqui
 	await _act(main, &"climber", &"crates_climb", 20.0)
 	land.call("_set_busy", true)
 	main.land.call("_on_spot", &"fish", pico)
@@ -355,17 +357,19 @@ func _m5_sees_boat() -> void:
 	await _wait_until(on_boat_line, 40.0)
 	await r.frames(20)
 	var dinghy := main.world.marker(&"M6_Dinghy").global_position
-	var fwd := -pico.visual().global_basis.z
-	fwd.y = 0.0
-	var to := dinghy - pico.global_position
+	var head := head_dir(pico)
+	var hpos: Vector3 = head[1]
+	var hdir: Vector3 = head[0]
+	var to := dinghy - hpos
 	to.y = 0.0
-	var ang := rad_to_deg(fwd.angle_to(to)) if fwd.length() > 0.01 and to.length() > 0.01 else 180.0
+	hdir.y = 0.0
+	var ang := rad_to_deg(hdir.angle_to(to)) if hdir.length() > 0.01 and to.length() > 0.01 else 180.0
 	var gest := pico.action_playing()
 	var ground := base.y
 	var pos: Vector3 = at_line.get("pos", Vector3.ZERO)
 	r.check(at_line.get("locked", false) and at_line.get("aloft", false) and pos.y - ground > 1.5,
 		"G29 M5: 'vejo o bote' comeca com o Pico no telhado e a trava ligada (%.2f m acima da rua)" % (pos.y - ground))
-	r.check(ang < 25.0, "G29 M5: o Pico olha para o bote durante a fala (%.1f graus)" % ang)
+	r.check(head[2] and ang < 25.0, "G29 M5: a cabeca do Pico (osso head) aponta para o bote durante a fala (%.1f graus)" % ang)
 	r.check(gest in [&"look_far", &"point"], "G29 M5: gesto da fala tocando (%s)" % gest)
 	r.check(main.camera_rig.focusing(), "G29 M5: camera no rosto do Pico no telhado")
 	await _wait_until(func() -> bool: return int(land.get("_acts")) == 0, 40.0)
@@ -383,6 +387,26 @@ func _m5_sees_boat() -> void:
 	r.check(n >= 2 and far.is_empty(), "G29 M5: %d falas de historia comecam onde foram ditas (< 1 m) %s" % [n, str(far)])
 	land.call("_set_busy", false)
 	await _free(main)
+
+
+## Direcao (horizontal) para onde o osso `head` olha, a posicao dele e se achou o osso. O eixo da frente do rosto e
+## calibrado na pose de repouso: o eixo do osso mais alinhado com a frente do corpo (-Z do visual) no repouso.
+static func head_dir(a: MemberActor) -> Array:
+	var sk: Skeleton3D = a.model.skeleton() if a.model != null and a.model.has_method(&"skeleton") else null
+	var i := sk.find_bone("head") if sk != null else -1
+	if i < 0:
+		return [Vector3.ZERO, a.global_position + Vector3(0, 1.0, 0), false]
+	var body_fwd_sk := (sk.global_basis.inverse() * -a.visual().global_basis.z).normalized()
+	var rest := sk.get_bone_global_rest(i).basis.orthonormalized()
+	var best := Vector3.ZERO
+	var best_dot := -INF
+	for axis: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+		var d := (rest * axis).dot(body_fwd_sk)
+		if d > best_dot:
+			best_dot = d
+			best = axis
+	var pose := sk.global_transform * sk.get_bone_global_pose(i)
+	return [(pose.basis.orthonormalized() * best).normalized(), pose.origin, true]
 
 
 # ---------- seguidores nunca sobem com o Pico ----------
@@ -434,3 +458,96 @@ func _followers_stay_down() -> void:
 		r.check(leme_up < 0.6, "G29 %s: na troca a Leme fica no chao (%.2f m)" % [c[0], leme_up])
 		land.call("_set_busy", false)
 		await _free(main)
+
+
+# ---------- r2: o toque so pula a fala na legenda ou no botao agir ----------
+
+func _touch(main: Ep01V3Main, p: Vector2) -> void:
+	for pressed: bool in [true, false]:
+		var ev := InputEventScreenTouch.new()
+		ev.index = 0
+		ev.position = r.tree.root.get_final_transform() * p   # janela -> mesma conta do test_touch_controls
+		ev.pressed = pressed
+		Input.parse_input_event(ev)
+		await r.frames(2)
+	await r.frames(3)
+
+
+func _touch_skip_only_speech() -> void:
+	var main := await _new_main(&"M3")
+	_hero(main, &"tracker")
+	var tc := main.touch
+	var vp := tc.view_size()
+	var spots := {"joystick": tc.stick_home(), "pulo": tc.jump_center(), "camera": Vector2(vp.x * 0.62, vp.y * 0.3)}
+	for name: String in spots:
+		main.say(STORY_KEY)
+		await _wait_until(func() -> bool: return main.speech_locked, 3.0)
+		await _touch(main, spots[name])
+		r.check(main.speech_locked, "G29 r2 toque: tocar no %s durante a fala travada nao pula a fala" % name)
+		main.hud.clear_speech()
+		await _wait_until(func() -> bool: return not main.speech_locked, 3.0)
+		for a: StringName in [&"jump", &"move_up"]:
+			Input.action_release(a)
+		await r.frames(5)
+		main._said_at.clear()
+	# legenda e botao agir pulam
+	main.say(STORY_KEY)
+	await _wait_until(func() -> bool: return main.speech_locked, 3.0)
+	await r.frames(30)   # a caixa da legenda termina de entrar (pop_in)
+	var sub := main.hud.subtitle_rect()
+	r.check(sub.has_area() and tc.skips_speech_at(sub.get_center()), "G29 r2 toque: a caixa da legenda aceita o toque de pular")
+	await _touch(main, sub.get_center())
+	r.check(not main.speech_locked, "G29 r2 toque: tocar na legenda pula a fala")
+	main._said_at.clear()
+	main.say(STORY_KEY)
+	await _wait_until(func() -> bool: return main.speech_locked, 3.0)
+	await _touch(main, tc.act_center())
+	r.check(not main.speech_locked, "G29 r2 toque: o botao agir pula a fala")
+	await _free(main)
+
+
+# ---------- r2: aloft desliga quando a escalada aborta ou o heroi cai ----------
+
+func _aloft_cleared() -> void:
+	var main := await _new_main(&"M5")
+	var land := main.land
+	var pico := _hero(main, &"climber")
+	var base: Vector3 = main.ground_near(land.points[&"CratesBase"] as Vector3)
+	pico.teleport(base + Vector3(0, 0.05, 0))
+	await r.frames(3)
+	await _act(main, &"climber", &"crates_climb", 20.0)
+	r.check(pico.aloft, "G29 r2: o Pico no telhado esta no alto")
+	# descida abortada perto do chao (a missao e desmontada no meio): nao fica "no alto"
+	land.call("_act_climb", pico, [land._mk(&"M5_Awning"), land._mk(&"M5_Crates"), base])
+	await _wait_until(func() -> bool: return pico.global_position.y - base.y < 0.45, 20.0)
+	var mid := int(land.get("_acts")) > 0
+	land.call("clear")
+	await r.frames(3)
+	r.check(mid and not pico.aloft, "G29 r2: descida abortada perto do chao desliga aloft (acao ainda em curso: %s)" % mid)
+	# reagrupar volta: seguidor longe vem para perto do lider no chao
+	main.set_followers_enabled(true)
+	var leme := main.actors[&"pilot"] as MemberActor
+	leme.teleport(main.ground_near(base + Vector3(14.0, 0.0, 0.0)) + Vector3(0, 0.05, 0))
+	leme.gave_up = true
+	await _wait_until(func() -> bool: return leme.global_position.distance_to(pico.global_position) < 8.0, 6.0)
+	var near := leme.global_position.distance_to(pico.global_position)
+	r.check(near < 8.0, "G29 r2: com o Pico no chao o reagrupar volta a trazer a Leme (%.1f m)" % near)
+	main.set_followers_enabled(false)
+	await _free(main)
+	# queda da beirada: no telhado, passa da borda e cai; no chao, aloft desliga sozinho
+	main = await _new_main(&"M5")
+	land = main.land
+	pico = _hero(main, &"climber")
+	base = main.ground_near(land.points[&"CratesBase"] as Vector3)
+	pico.teleport(base + Vector3(0, 0.05, 0))
+	await r.frames(3)
+	await _act(main, &"climber", &"crates_climb", 20.0)
+	var was := pico.aloft
+	# empurra para fora do telhado pelo lado da rua (sem teleporte, que ja desligaria)
+	var out := base - pico.global_position
+	out.y = 0.0
+	pico.global_position += out.normalized() * (out.length() + 1.5)
+	await _wait_until(func() -> bool: return pico.is_on_floor() and pico.global_position.y - base.y < 0.4, 4.0)
+	await r.frames(3)
+	r.check(was and not pico.aloft, "G29 r2: caiu da beirada e chegou ao chao: aloft desliga (%.2f m acima da base)" % (pico.global_position.y - base.y))
+	await _free(main)

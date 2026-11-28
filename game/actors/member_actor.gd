@@ -137,6 +137,13 @@ var speech_hold: bool = false
 ## em Ep01V3Land._climb_chain; teleport() desliga.
 var aloft: bool = false
 var climb_base_y: float = 0.0
+## G29: acima disto (m) do chao de onde subiu = no alto.
+const ALOFT_DY := 0.6
+
+
+## G29: recalcula `aloft` pela altura atual (so desliga se ja nao esta no alto; nunca liga: so a escalada liga).
+func refresh_aloft() -> void:
+	aloft = aloft and global_position.y - climb_base_y > ALOFT_DY
 ## G19: o que as maos fazem ao andar e parar: &"" (nada), &"carry" (objeto nas duas maos: carry_walk/carry_idle) ou
 ## &"push" (alca do carrinho: push_cart ao andar).
 var hands: StringName = &""
@@ -364,6 +371,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
+	# G29: voltou ao chao (caiu da beirada, desceu por fora da acao): os seguidores voltam a vir atras
+	if aloft and is_on_floor():
+		refresh_aloft()
 	if jumping and is_on_floor() and velocity.y <= 0.0:
 		jumping = false
 		_action_until = 0.0
