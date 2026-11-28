@@ -1261,8 +1261,8 @@
         "source_art/characters/rastro_v2/rastro_v2.g30_check.json"
       ],
       "saida_glb": "game/assets/models/characters/rastro_v2.glb",
-      "glb_sha256": "c618b876be5b56844be18f2af82fe24d75eafe62e51e80b1215e9afd333bfdb0",
-      "glb_bytes": 7207912,
+      "glb_sha256": "4596241d0cf9b18befe36601681ed10b58fd74c1630c16c5d522c3eddd400405",
+      "glb_bytes": 7208760,
       "triangulos": 24229,
       "materiais": [
         "mat_rastro_v2_face_dark",
@@ -1506,8 +1506,8 @@
         "source_art/characters/pico_v2/pico_v2.g30_check.json"
       ],
       "saida_glb": "game/assets/models/characters/pico_v2.glb",
-      "glb_sha256": "6bb7071fcaa51a53d1490f819264526bebc84d5d6b718ad0095189b3b7ba6c6c",
-      "glb_bytes": 8140956,
+      "glb_sha256": "365f63e55f2e5113195edfb28eb3067cfd4443d24ec5ae36b65c9b9ec2a87782",
+      "glb_bytes": 8142660,
       "triangulos": 24944,
       "materiais": [
         "mat_pico_v2_face_dark",
@@ -1755,7 +1755,7 @@
         "source_art/characters/leme_v2/leme_v2.g30_check.json"
       ],
       "saida_glb": "game/assets/models/characters/leme_v2.glb",
-      "glb_sha256": "1063f7fa212bf8e313249dadc5d37ad15ee063bda8e53534756acff130dffb7e",
+      "glb_sha256": "be797457fe43cb1dfe9ed3fac1dd48a51c8059299d96f0bc717e371957236c7d",
       "glb_bytes": 8567700,
       "triangulos": 24531,
       "materiais": [

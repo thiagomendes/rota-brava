@@ -11,7 +11,7 @@
         },
         "mao_x_tronco": {
           "pares": 0,
-          "dist_min_mm": 132.8
+          "dist_min_mm": 66.4
         },
         "antebraco_x_cabeca": {
           "pares": 44,
@@ -21,8 +21,8 @@
               "skin": 44
             },
             "z_m": [
-              0.778,
-              0.835
+              0.793,
+              0.85
             ]
           }
         }
@@ -37,7 +37,7 @@
         "mao_x_tronco": {
           "pares_max": 0,
           "quadro": null,
-          "dist_min_mm": 121.3
+          "dist_min_mm": 66.4
         },
         "antebraco_x_cabeca": {
           "pares_max": 44,
@@ -176,12 +176,12 @@
         "mao_x_cabeca": {
           "pares_max": 0,
           "quadro": null,
-          "dist_min_mm": 139.8
+          "dist_min_mm": 159.5
         },
         "mao_x_tronco": {
           "pares_max": 0,
           "quadro": null,
-          "dist_min_mm": 52.6
+          "dist_min_mm": 75.3
         },
         "antebraco_x_cabeca": {
           "pares_max": 0,

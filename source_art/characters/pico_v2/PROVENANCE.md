@@ -177,3 +177,7 @@ osso ou clipe antigo mudou.
   anterior (diferenca maxima 0; texturas com bytes iguais).
 - Regravado por `build_pico_v2.py --anim-only`. Estudo rapido: `g30_dev.py`; capturas na Godot: `tools/capture_g30.gd` +
   `compose_g30.py` em `captures/g30/` (fora do repositorio).
+
+### G30 rodada 2 (2026-11-28)
+- explain: os bracos vao direto para a pose a frente; a entrada fica so na mistura com o idle (slerp). Antes, a ponta da mao saia do repouso em linha reta com o braco quase esticado e o IK estalava o cotovelo (Pico: 31 graus de variacao de passo angular em upper_arm.R; agora 4,2). Teste novo de passo angular no test_characters.
+- look_far: mao esquerda na cintura e ponta dos pes (12 graus) para a leitura de espiar longe; a aba da mao direita continua na lateral da testa. Busca de aba a frente da sobrancelha (cotovelo para fora e para a frente) nao achou pose sem o antebraco cruzar o rosto; o antebraco continua rente a orelha (aviso no g30_check.json). Zerar pede mudar a malha.
