@@ -1402,3 +1402,11 @@ O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substi
   - no 3/4 pelo lado esquerdo, o tronco virado esconde o braço;
   - o olhar segue o dedo só pela cabeça; o olho (`look_*`) fica com o G29;
   - nada foi visto em movimento.
+
+#### Revisão G30, rodadas 2 e 3 (`reviewer`, 2026-11-28, topo `81a5bfc`): APROVADO COM RESSALVAS
+- `bash tools/test.sh characters,assets`: `OK (1904 PASS, 0 FALHA(S))`.
+- Suíte completa `bash tools/test.sh`: `FALHOU (5767 PASS, 1 FALHA(S))` em 651 s. A falha foi `v3 M7: feixe virado para o barquinho 1` (`game/tests/test_ep01_v3_late.gd:237`). Rodado de novo sozinho, `bash tools/test.sh ep01_v3_late` deu `OK (63 PASS)` duas vezes. É instável e não tem relação com a branch, que só mexe nos 3 GLB e em `test_characters.gd`. Não estava na lista de instáveis conhecidos.
+- Comparador `g30_compare_glb.py` contra os GLB do `dfa7f9b`: IGUAL nos três (max dif 0; 18/26/19 animações antigas; 5 novas).
+- Mutação: o `pico_v2.glb` do `a41c000` foi posto no lugar e depois restaurado. `bash tools/test.sh characters` deu `FALHOU (1542 PASS, 4)`, com `pico/explain sem estalo de rotacao (31.0 graus, upper_arm.R q12)` e `passo de posicao muda suave (40.2 mm)`, além das 2 checagens novas do `look_far`. Depois de restaurar, deu `OK (1546 PASS)`.
+- Limites: entraram 15° de passo angular e 3 cm de aceleração (`test_characters.gd:1296-1297`). O passo máximo segue em 8 cm (`:1252`, checagem em `jump < 0.08`). Ressalva: a justificativa em `test_characters.gd:1261-1264` ainda descreve a mão subindo à testa, pose que a rodada 3 removeu. O pior passo medido agora é 66,9 mm. A justificativa precisa ser reescrita para o "apontar longe", ou o limite deve voltar a ficar mais justo (por exemplo, 7 cm).
+- Imagem (só quadros parados; nada visto em movimento): na prancha, o `look_far` lê como braço estendido para cima e para a direita, apontando ao longe. De frente, no Pico, pode lembrar um aceno. A tira do `explain` do Pico (0,1–0,6 s) mostra o antebraço subindo por um arco contínuo, sem pulo. A leitura em movimento fica pendente para Thiago.

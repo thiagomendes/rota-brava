@@ -1258,10 +1258,10 @@ func _test_g30(id: String) -> void:
 		var t0 := [idle0[&"toe.R"], idle0[&"toe.L"]]
 		# estalo (rodada 2 do G30): em TODO osso, o passo angular (rotacao global entre quadros) nao muda mais de 15 graus de
 		# um quadro para o outro; e o passo de posicao dos ossos acompanhados nao muda mais de 3 cm entre quadros (aceleracao
-		# <= 27 m/s2: rampa continua, nao salto). Por que o passo maximo e 8 cm e nao 4: no look_far a mao sobe ~0,6 m do
-		# quadril a testa numa entrada de 0,40 s (o clipe tem no maximo 2,0 s e segura ~1,3 s); com a rampa suave
-		# (smoothstep) o pico e 1,5 x 0,6 / 0,4 = 2,25 m/s = 7,5 cm por quadro a 30 fps. 4 cm por quadro exigiria >= 0,7 s
-		# so de entrada.
+		# <= 27 m/s2: rampa continua, nao salto). Por que o passo maximo e 8 cm e nao 4: no look_far ("apontar longe",
+		# rodada 3) a mao vai do quadril ao braco esticado acima da horizontal numa entrada curta (o clipe tem no maximo 2,0 s
+		# e segura ~1,3 s); com rampa suave o pior passo medido e 66,9 mm a 30 fps. 4 cm por quadro exigiria entrada >= 0,7 s.
+		# A aceleracao de 3 cm acima garante que o passo grande e rampa, nao salto.
 		var prev_q := {}
 		var prev_step := {}
 		var prev_d := {}
