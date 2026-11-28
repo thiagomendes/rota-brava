@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 [autoload]
 
 SceneLoader="*res://systems/scene_loader/scene_loader.gd"
+Quality="*res://systems/quality/quality.gd"
 
 [audio]
 
