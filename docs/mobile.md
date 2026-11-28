@@ -73,7 +73,7 @@ Os workflows só existem no GitHub depois que a branch com `.github/workflows/` 
 
 ## 6. Android: instalar pelo cabo
 **No celular, uma vez:**
-1. Configurações > Sobre o telefone > toque **7 vezes** em "Número da versão" (ativa o modo desenvolvedor).
+1. Configurações > Sobre o telefone > (na Samsung: Informações do software) > toque **7 vezes** em "Número da versão" ou "Número de compilação", conforme o aparelho (ativa o modo desenvolvedor).
 2. Configurações > Sistema > Opções do desenvolvedor > ligue **Depuração USB**.
 3. Ligue o cabo (de dados) ao PC, desbloqueie a tela e aceite **Permitir depuração USB**.
 

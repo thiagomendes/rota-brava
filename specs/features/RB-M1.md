@@ -184,3 +184,21 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
   - `pwsh tools/android-install.ps1 -DryRun` com o `gh` real da nuvem: achou a execução verde `45921259074` (feature/rb-r1-reorientacao), mostrou o download e a instalação que faria, exit 0. Sem adb no Linux, a lista de aparelhos não foi exercitada de verdade.
 - **Problema conhecido:** SHA-256 das platform-tools Windows continua `PENDENTE` (confirmação manual com `SIM`, como antes).
 - **Pendente de Thiago:** rodar no Windows com o Galaxy Tab FE: `pwsh tools/tests/android-install.Tests.ps1`, depois `pwsh tools/android-install.ps1`. Nada aqui prova o Windows real, o winget real nem o `adb` real.
+
+### M1-I2 · revisão (reviewer) e integração (2026-11-28)
+- **Veredito: APROVADO COM RESSALVAS.**
+  - O revisor rodou a suíte de stubs: `OK (34 PASS)`.
+  - Cinco mutações, cada uma reprovada pela suíte:
+    - deixar de filtrar `emulator-*`;
+    - aceitar `apagar` em minúsculas;
+    - manter o download com SHA divergente;
+    - ignorar `ro.kernel.qemu`;
+    - instalar sem `-r`.
+- **Leitura para Windows, sem achado:** CRLF, aspas, `$LASTEXITCODE`, `.Count` sob StrictMode, `gh` resolvido depois do `winget`, nenhum token impresso, `APAGAR` pedido por aparelho.
+- **Ressalvas:**
+  - Os códigos de saída mudaram: recusar o `APAGAR` e falhar na instalação agora saem com 4. Está documentado.
+  - Não se sabe se o `monkey` repassa o código de saída no `adb.exe` real.
+  - O `Invoke-ScriptAnalyzer` não rodou, porque o proxy bloqueia a PowerShell Gallery.
+  - O texto da depuração USB divergia entre o doc e o script. Corrigido pelo lead no `docs/mobile.md`, citando "Número da versão" e "Número de compilação".
+- Integrado em `feature/rb-r1-reorientacao`.
+- **Pendente de Thiago:** rodar no Windows com o Galaxy Tab FE.
