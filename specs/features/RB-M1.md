@@ -328,3 +328,29 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
   - O teste apaga `wv2_leafcard` do cache estando em `baixo`, e o material antigo fica órfão em 0,6. É preciso voltar ao `alto` antes do `erase`, ou recolocar o material original no cache.
   - A `Quality` lê `WV2Materials._cache`, que é privado. Trocar por um método público (`has_leafcard()`).
 - Integrado em `feature/rb-r1-reorientacao`.
+
+### Evidência M1-P1c · `-Perf` com 0 linhas no Redmi Pad 2 (build-qa, 2026-11-28, branch `feature/rb-m1-p1c-perf-fix`)
+**Causa das 0 linhas (provada no script; certeza alta):** o `-Perf` antigo quebrava **na primeira leitura**, segundos depois de abrir o jogo. `Read-PerfLines` devolvia `@()`, que o PowerShell desenrola em `$null` (0 linhas) ou em escalar (1 linha). Com `Set-StrictMode -Version Latest`, `.Count` nos dois casos lança "The property 'Count' cannot be found on this object" (conferido no pwsh 7: as duas formas lançam). A primeira leitura vem antes de o jogo escrever qualquer `RB_PERF`, então o laço morria logo, e o `finally` mostrava "0 linhas", porque `Lines` nunca foi preenchido. O logcat nunca chegou a ser lido de verdade. Os casos novos 13 e 14 reprovam no código antigo: 8 FALHAS, com o mesmo erro de `Count`.
+- **`print()` no release Android (certeza média, sem prova no aparelho):** a lib do template `android_release.apk` 4.7.2 (`lib/arm64-v8a/libgodot_android.so`) chama `__android_log_print`/`__android_log_vprint` e contém a string de tag `godot` e a configuração `application/run/disable_stdout`. Essa configuração não está no `project.godot`, então vale o padrão (stdout ligado). Por isso mantive o `print()`. Como Thiago viu o jogo mais leve (Quality ativa) e mesmo assim veio 0 linha, não dá para separar pela tela as duas causas. Por isso entrou também o caminho por arquivo, que não depende do logcat.
+- **Comparação de caminhos para o APK release:**
+  - `run-as`: só funciona em build debuggable. Descartado.
+  - `user://`: fica em `/data/data/<pacote>`, fechado ao adb sem root. Descartado.
+  - Pasta externa do próprio app, `/sdcard/Android/data/com.thiagomendes.rotabrava/files/rb_perf.log`: o app grava sem permissão e o `adb shell cat` lê sem root. **Escolhido**, junto com o logcat. Não confirmado no Android 16 da Xiaomi: se o adb não puder ler, o diagnóstico diz "arquivo não encontrado".
+- **O que mudou:**
+  - `quality.gd`: `perf_out()` escreve no log e no arquivo; o arquivo é zerado a cada abertura do jogo e o caminho está em `quality_profiles.json`.
+  - `-Perf`:
+    - tudo em `@()` ou em lista tipada;
+    - `logcat -G 4M` antes do `-c`;
+    - lê o logcat sem filtro de tag (`--pid` do jogo quando há pid) mais o arquivo, e uma linha repetida conta uma vez.
+  - Diagnóstico com 0 linhas:
+    - linhas do logcat no total e com a tag `godot`;
+    - arquivo achado ou não;
+    - `pidof` e as últimas 15 linhas do pid;
+    - `versionCode`;
+    - execução do Actions (run, branch, commit) e `gh api repos/<repo>/compare/6bb3653...<sha>`, que dá "este APK é anterior ao M1-P1" ou "contém o M1-P1".
+  - Logcat contínuo em processo de fundo: não fiz. O buffer de 4M e a deduplicação por texto cobrem a perda entre leituras.
+- **Testes:**
+  - `pwsh tools/tests/android-install.Tests.ps1` → `OK (48 PASS, 0 FALHA(S))`. Casos novos 13, 14, 14b e 15: 0 linhas, exatamente 1 linha, arquivo sem logcat, repetição, APK anterior ou posterior ao M1-P1.
+  - `bash tools/test.sh quality` → `OK (68 PASS)`, com o teste do arquivo.
+  - Suíte completa: `RESULTADO: FALHOU (5919 PASS, 1 FALHA(S))` em 822 s, 0 SCRIPT ERROR. A única falha é `G24d` no M7 (heróis × `tree_c#73`). Ela já está na base (`237a61f`, "falha G24d no M7 após G29+G28b registrada; correção com art3d") e não tem relação com este ticket: também aparece na rodada anterior desta branch, só com mudanças em `tools/`.
+- **Pendente de Thiago:** repetir `pwsh tools/android-install.ps1 -Perf` no Redmi com um APK desta branch. Se vier 0 de novo, o diagnóstico mostra qual das fontes falhou.
