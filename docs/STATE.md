@@ -50,7 +50,7 @@
   - Suíte: `OK (4542 PASS)` em 455 s.
   - O build 2 do iPhone rodou sem o travamento.
 - **Em andamento:**
-  - G28 (árvores): rodada 1 (A tufos, B cachos, C camadas) reprovada por Thiago em 2026-11-28 ("Queria galhos com folhas mesmo"); rodada 2 com `art3d`: galhos em 3+ níveis com folhas individuais, 2–3 variantes e LOD de celular. G29 (fala de herói com trava e câmera no rosto) com `gameplay`. G30 (5 gestos): rodada 3, com `look_far` trocado por "apontar longe" (decisão de Thiago). G29: rodada 2 depois da revisão (toque no joystick, `aloft`, cabeça, enquadramento). M1-I2 (instalador Android inteligente, só físicos) com `build-qa`.
+  - G28 (árvores): rodada 1 (A tufos, B cachos, C camadas) reprovada por Thiago em 2026-11-28 ("Queria galhos com folhas mesmo"); rodada 2 com `art3d`: galhos em 3+ níveis com folhas individuais, 2–3 variantes e LOD de celular. G29 (fala de herói com trava e câmera no rosto) com `gameplay`. G30 (5 gestos): rodada 3, com `look_far` trocado por "apontar longe" (decisão de Thiago). G29: rodada 2 depois da revisão (toque no joystick, `aloft`, cabeça, enquadramento). M1-I2 integrado (Thiago confirmou que funciona nos dois tablets). M1-P1 (desempenho em aparelho fraco: Redmi Pad 2 trava já na intro; meta de 30 fps com visual reduzido) com `build-qa`.
   - G18: varal do M2.
   - G19 e G19b: ações no jogo revisadas e integradas (pausa congela, sem mágica na troca de herói). Lente do M7 na parede da galeria (decisão de Thiago).
   - G21: Lumi aprovado por Thiago. G21i (plano na abertura) revisado e integrado; falas novas pendentes para o lote de 28/11; G23 (pés) revisado e integrado (dívida: build do cabelo do Lumi não determinístico).

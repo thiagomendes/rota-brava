@@ -202,3 +202,46 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
   - O texto da depuração USB divergia entre o doc e o script. Corrigido pelo lead no `docs/mobile.md`, citando "Número da versão" e "Número de compilação".
 - Integrado em `feature/rb-r1-reorientacao`.
 - **Pendente de Thiago:** rodar no Windows com o Galaxy Tab FE.
+
+## M1-P1 · Desempenho em aparelho fraco (Thiago, 2026-11-28)
+**Relato de Thiago.** O instalador M1-I2 funcionou nos dois tablets.
+- **Samsung Galaxy Tab S10 FE:** "funcionou bem, sem enroscar".
+- **Xiaomi Redmi Pad 2:** "lag gigante, travando". O menu está normal; o problema começa **já na intro**.
+- O Redmi Pad 2 tem GPU Mali-G57 MC2 (MediaTek Helio G100-Ultra) e tela 2.5K. Esses dados são da ficha pública, não foram medidos.
+- Hoje o jogo não tem nenhum ajuste para celular: renderer `mobile`, resolução nativa cheia, sombras e efeitos de PC.
+
+**Decisão de Thiago:** em aparelho fraco, a meta é **30 fps estável com visual reduzido**. Nos aparelhos fortes nada muda.
+
+**Critérios:**
+1. **Níveis de qualidade** `alto`, `medio` e `baixo`, num ponto único (autoload ou recurso). Cada nível define:
+   - escala 3D (`scaling_3d_scale` com FSR1 ou bilinear, o que o renderer mobile aceitar);
+   - tamanho e filtro das sombras, distância da sombra direcional e sombras de luzes pontuais;
+   - MSAA e glow;
+   - densidade e distância da grama e da folhagem, se houver como reduzir;
+   - LOD bias e `max_fps`.
+   - O nível `alto` reproduz exatamente o visual atual.
+2. **Detecção automática no primeiro uso.** Usa nome da GPU e fabricante (`RenderingServer.get_video_adapter_name/vendor`), resolução da tela e núcleos de CPU.
+   - Mali-G5x/G6x com poucos núcleos, PowerVR e Adreno 6xx baixos vão para `baixo`.
+   - Desktop vai para `alto`.
+   - A lista de GPUs e limites fica num JSON.
+   - Depois de rodar, se a média de fps nos primeiros 20 s de jogo ficar abaixo de 27, o jogo desce um nível sozinho e grava no save.
+   - Não dá aviso nem pergunta à criança.
+3. **Trava de 30 fps** nos níveis `medio` e `baixo`, com `Engine.max_fps` e VSync compatível. Sem engasgo de ritmo: as animações e a física continuam corretas a 30.
+4. **Intro da Lumi e vila.** Nenhum shader, efeito ou luz exclusiva da intro pode escapar do nível. Se houver um custo específico da intro (luzes extras, sombras do palco, plano de mar), ele também tem de seguir o nível.
+5. **Medição para o aparelho.**
+   - O jogo grava no log, a cada 5 s, uma linha `RB_PERF` com fps médio e mínimo, tempo de quadro p95, nível ativo, escala 3D e cena.
+   - Isso não pode aparecer para a criança.
+   - O `tools/android-install.ps1 -Perf` (ou um script irmão) lê `adb logcat` e mostra ou salva essas linhas, para que Thiago só precise jogar.
+   - Um overlay de fps escondido, ativado por parâmetro de linha de comando ou por um gesto de adulto já existente, é opcional.
+6. **Opção manual** para o adulto, na área de opções de adulto, se ela existir. Se não existir, fica registrado e não se cria uma tela nova.
+
+**Prova:**
+- Testes headless:
+  - mapeamento GPU → nível;
+  - valores de cada nível aplicados no Viewport/RenderingServer;
+  - `alto` igual ao atual;
+  - descida automática simulada;
+  - formato da linha `RB_PERF`.
+- Suíte completa OK com 0 SCRIPT ERROR.
+- Capturas da intro e da vila em `alto` e em `baixo`, para comparar o visual.
+- **Pendente de Thiago:** gerar o APK, instalar com `-Perf` nos dois tablets, jogar a intro e 2 min na vila e mandar as linhas. Teste headless e Vulkan por software não medem o desempenho real.
