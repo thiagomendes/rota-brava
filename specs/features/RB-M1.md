@@ -367,3 +367,51 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
   - O código de saída do `gh api compare` não é verificado. Isso não quebra o script.
 - Integrado em `feature/rb-r1-reorientacao`.
 - **Pendente de Thiago:** APK novo e `-Perf` nos dois tablets.
+
+### M1-P1 · primeira medição real (Thiago, Redmi Pad 2, 2026-11-28 17:20)
+- Arquivo: `logs/perf-Xiaomi_25040RP0AL-20261128-1720.txt`, na máquina de Thiago. A detecção funcionou: `gpu="Mali-G57 MC2" cores=8 screen=2560x1600 level=baixo source=auto`.
+- Medições, já no nível `baixo` (escala 0,5):
+
+| Cena | fps médio | p95 |
+|---|---|---|
+| Menu | 28–29 (trava em 30) | 34–38 ms |
+| Intro | 9–14 no começo, ~18–20 no fim | 51–133 ms |
+| Vila | 11–14 | 77–142 ms |
+
+- **Conclusão:** mesmo no `baixo`, a vila fica a menos da metade da meta de 30 fps. Ainda não se sabe se o gargalo é a GPU ou a CPU, porque na escala 0,5 a imagem interna já é de cerca de 1280×800.
+- O script quebrou no resumo final com `Substring(-1)`. É outro defeito do `-Perf`.
+
+### M1-P2 · diagnóstico no aparelho e experimentos sem recompilar (ticket)
+**Objetivo:** descobrir o que limita o Redmi na vila e na intro e chegar a 30 fps no `baixo`, ou mais perto possível com uma escada de cortes medida no aparelho.
+
+**Critérios:**
+1. **Instrumentação.** A linha `RB_PERF` passa a trazer também:
+   - tempo de CPU de process e physics (`Performance.TIME_PROCESS`/`TIME_PHYSICS_PROCESS`);
+   - tempo de CPU e de GPU de render do viewport (`RenderingServer.viewport_set_measure_render_time` + `viewport_get_measured_render_time_cpu/gpu`), se o renderer mobile no Android fornecer;
+   - draw calls, primitivas e objetos do quadro;
+   - número de luzes visíveis;
+   - `fps_cap`.
+   Com isso dá para dizer se a limitação é de CPU ou de GPU.
+2. **Override sem recompilar.** O jogo lê, ao abrir, `/sdcard/Android/data/com.thiagomendes.rotabrava/files/rb_override.json`, se existir:
+   - nível;
+   - escala;
+   - sombras do sol totalmente desligadas;
+   - limite de OmniLights ativas (por exemplo 8, as mais próximas);
+   - grama e flores desligadas;
+   - densidade de folhagem;
+   - `max_fps`;
+   - MSAA;
+   - pós-processamento.
+   O override só vale se o arquivo existir. É ferramenta de desenvolvimento, sem efeito para o jogador.
+3. **Medição automática na vila.** O override também pode pedir `start=vila` e `bot=true`: o jogo pula a intro e o bot joga, e assim a medição repete sem Thiago jogar. Para a intro também existe `start=intro`.
+4. **Varredura no script.** `tools/android-install.ps1 -PerfSweep` (ou um script irmão):
+   - envia a lista de configurações com `adb push`;
+   - para cada uma, reinicia o app, espera o aquecimento, coleta N s de `RB_PERF` e grava uma tabela comparativa em `logs/`.
+   - A escada sugerida é: base `baixo` → sem sombra → luzes ≤ 8 → sem grama → escala 0,35 → tudo junto.
+5. **Novo nível `minimo`**, se a varredura mostrar que é preciso, com os cortes que mais rendem. A descida automática passa a chegar nele.
+6. Corrigir o `Substring(-1)` do resumo, com teste.
+
+**Prova:**
+- testes de headless, script e stubs;
+- suíte completa.
+- **Pendente de Thiago:** rodar a varredura uma vez no Redmi e uma no Galaxy (só ligar, deixar o tablet na mesa e mandar os arquivos).
