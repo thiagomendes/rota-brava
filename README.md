@@ -26,7 +26,7 @@ Os builds de celular são gerados no GitHub Actions, sob demanda. Detalhes, segr
 1. No GitHub, abra a aba **Actions**.
 2. À esquerda, escolha **Android APK** ou **iOS TestFlight**.
 3. Clique em **Run workflow**, escolha a branch **`feature/rb-r1-reorientacao`** (a mais atual) e confirme com **Run workflow**.
-4. Espere ficar verde: o Android leva cerca de 10 a 15 min e o iOS cerca de 7 min. O resumo da execução mostra o commit, o tamanho e o SHA-256.
+4. Espere ficar verde: o iOS levou cerca de 7 min na última vez. O resumo da execução mostra o commit, o tamanho e o SHA-256.
 
 Pela linha de comando, com o `gh`:
 ```bash
