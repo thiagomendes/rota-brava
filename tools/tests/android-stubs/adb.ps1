@@ -12,6 +12,7 @@ if ($args[0] -eq '-s') {
         'shell' {
             if ($rest[1] -eq 'getprop') { Write-Output (Read-Scenario "props-$s.txt"); exit 0 }
             if ($rest[1] -eq 'dumpsys') { Write-Output (Read-Scenario "dumpsys-$s.txt" 'Unable to find package'); exit 0 }
+            if ($rest[1] -eq 'cat') { $f = Join-Path $d "perffile-$s.txt"; if (Test-Path $f) { Write-Output (Get-Content $f -Raw); exit 0 }; Write-Output 'No such file or directory'; exit 1 }
             if ($rest[1] -eq 'pidof') { $p = Read-Scenario "pidof-$s.txt"; if ($p) { Write-Output $p; exit 0 }; exit 1 }
             if ($rest[1] -eq 'monkey') { Write-Output 'Events injected: 1'; exit 0 }
         }

@@ -183,6 +183,18 @@ try {
     $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -Perf -PerfSeconds 0 -PerfDir '$d/logs'"
     Check '-Perf 1 linha: resume sem quebrar' ($r.Code -eq 0 -and $r.Out -match '1 linhas RB_PERF' -and $r.Out -match 'fps medio 29[.,]8') $r
 
+    # 14b. logcat sem nada do jogo (print nao chegou), mas o arquivo da pasta externa tem as linhas: le do arquivo
+    $file = "RB_PERF_INFO gpu=`"Mali-G57 MC2`" level=baixo`nRB_PERF t=5 fps_avg=28.0 fps_min=20.0 p95_ms=40.0 level=baixo scale=0.50 scene=GameIntro`nRB_PERF t=10 fps_avg=30.0 fps_min=25.0 p95_ms=35.0 level=baixo scale=0.50 scene=World"
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'logcat-R52TAB01.txt' = $noise; 'pidof-R52TAB01.txt' = '123'
+        'perffile-R52TAB01.txt' = $file }
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -Perf -PerfSeconds 0 -PerfDir '$d/logs'"
+    Check '-Perf: le o arquivo da pasta externa do app quando o logcat nao traz' ($r.Code -eq 0 -and $r.Out -match '2 linhas RB_PERF' -and $r.Out -match 'fps medio 29[.,]0' -and $r.Adb -match 'shell cat /sdcard/Android/data/com\.thiagomendes\.rotabrava/files/rb_perf\.log') $r
+    # mesma linha no logcat e no arquivo conta uma vez
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'logcat-R52TAB01.txt' = $one; 'pidof-R52TAB01.txt' = '123'
+        'perffile-R52TAB01.txt' = "RB_PERF t=5 fps_avg=29.8 fps_min=24.0 p95_ms=36.1 level=baixo scale=0.50 scene=GameIntro" }
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -Perf -PerfSeconds 0 -PerfDir '$d/logs'"
+    Check '-Perf: linha repetida no logcat e no arquivo conta uma vez' ($r.Out -match '1 linhas RB_PERF') $r
+
     # 15. -Perf com APK do Actions anterior ao M1-P1: diz claramente
     $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'runs.json' = $Runs; 'logcat-R52TAB01.txt' = $noise
         'compare.txt' = 'behind' }

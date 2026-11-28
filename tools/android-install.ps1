@@ -414,6 +414,7 @@ foreach ($s in $summary) { Write-Host ("  {0} {1}: {2}" -f $s.Serial, $s.Model, 
 # M1-P1c: tudo que pode vir vazio ou com 1 item fica em @() (StrictMode: $null.Count e escalar.Count quebram).
 # O logcat e lido SEM filtro de tag (o print() da Godot sai com a tag "godot", mas nao dependemos disso) e filtrado
 # aqui por RB_PERF. As linhas ja vistas ficam num conjunto: se o buffer do aparelho girar entre leituras, nada repete.
+$PerfFile = "/sdcard/Android/data/$Package/files/rb_perf.log"  # igual a perf_log.android_file em quality_profiles.json
 $M1P1Commit = '6bb3653'  # merge do M1-P1 em feature/rb-r1-reorientacao: APK sem ele nao escreve RB_PERF
 $script:ApkRun = if (Test-Path variable:script:ApkRun) { $script:ApkRun } else { $null }
 function Get-GamePid([string]$serial) {
@@ -429,6 +430,8 @@ function Show-NoLinesDiagnosis($m) {
     $all = @(Read-LogLines $m.Serial)
     $tag = @($all | Where-Object { $_ -match '[ /]godot\s*[(:]' })
     Write-Host ("    logcat: {0} linhas, {1} com a tag godot" -f $all.Count, $tag.Count)
+    $fileNote = if ($m.FileSeen) { 'existe, mas sem linhas RB_PERF' } else { 'nao encontrado (o jogo ainda nao gravou, ou o aparelho nao deixa o adb ler)' }
+    Write-Host "    arquivo $PerfFile : $fileNote"
     $gpid = Get-GamePid $m.Serial
     if ($gpid) {
         Write-Host "    processo $Package vivo (pid $gpid); ultimas 15 linhas dele:"
@@ -477,7 +480,7 @@ if ($Perf) {
         $meas = @($okDev | ForEach-Object {
             $name = ($_.Model -replace '[^\w.-]+', '_')
             [pscustomobject]@{ Serial = $_.Serial; Model = $_.Model; File = (Join-Path $logs "perf-$name-$stamp.txt")
-                Lines = [System.Collections.Generic.List[string]]::new(); Seen = [System.Collections.Generic.HashSet[string]]::new() }
+                Lines = [System.Collections.Generic.List[string]]::new(); FileSeen = $false; Seen = [System.Collections.Generic.HashSet[string]]::new() }
         })
         $end = (Get-Date).AddSeconds($PerfSeconds)
         try {
@@ -485,9 +488,12 @@ if ($Perf) {
                 foreach ($m in $meas) {
                     $gpid = Get-GamePid $m.Serial
                     $raw = if ($gpid) { Adb -s $m.Serial logcat -d -v time --pid=$gpid } else { Adb -s $m.Serial logcat -d -v time }
-                    foreach ($l in @("$raw" -split "`r?`n" | Where-Object { $_ -match 'RB_PERF' })) {
-                        if (-not $m.Seen.Add($l)) { continue }
+                    # copia em arquivo que o jogo grava na pasta externa do app (funciona em APK release, sem run-as)
+                    $fileRaw = Adb -s $m.Serial shell cat $PerfFile
+                    if ($script:AdbExit -ne 0) { $fileRaw = '' } else { $m.FileSeen = $true }
+                    foreach ($l in @("$raw`n$fileRaw" -split "`r?`n" | Where-Object { $_ -match 'RB_PERF' })) {
                         $text = $l.Substring($l.IndexOf('RB_PERF')).Trim()
+                        if (-not $m.Seen.Add($text)) { continue }
                         Write-Host ("  [{0}] {1}" -f $m.Model, $text)
                         Add-Content -Path $m.File -Value $text
                         $m.Lines.Add($text)
