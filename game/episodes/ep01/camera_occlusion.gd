@@ -20,6 +20,15 @@ const NEAR_BOX := 0.2        ## camera a menos disto da caixa da peca conta como
 const KEEP := 0.25           ## histerese: peca ja trocada fica ate sair desta folga
 const CELL := 4.0
 const HIDDEN_SCALE := 0.01   ## instancia do kit com escala menor que isto ja esta escondida (missao, grama)
+## G32: arvores do kit (tree_a/b/c, arvore E do G28b) testam tronco (cilindro) e copa (elipsoide) medidos na malha, nao a
+## caixa: a copa larga cobria a caixa inteira e a camera ficava "atras" dela quase sempre (Thiago, varal do M2).
+const TREE_PREFIX := "tree_"
+## Copa: fracao dos semieixos medidos (as placas da borda sao esparsas) e histerese de tempo (s) ligada.
+const CANOPY_FILL := 0.8
+const MIN_ON := 0.3
+static var _tree_shapes: Dictionary = {}
+## Testes: pecas pontilhadas que sao arvore (indices) e quadros ligados por indice.
+var on_since: Dictionary = {}
 
 ## peca do kit: {box: AABB, mmi: MultiMeshInstance3D, i: int, xf: Transform3D}
 var _pieces: Array[Dictionary] = []
@@ -70,7 +79,12 @@ func _init(world: Node3D) -> void:
 				var r: Array = rows[i]
 				var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(r[3]))).scaled(Vector3.ONE * float(r[4])),
 					Vector3(float(r[0]), float(r[1]), float(r[2])))
-				_pieces.append({box = mmi.global_transform * xf * local, mmi = mmi, i = i, xf = xf})
+				var piece := {box = mmi.global_transform * xf * local, mmi = mmi, i = i, xf = xf}
+				if String(mmi.name).begins_with(TREE_PREFIX):
+					# G32: arvore pelo volume real (tronco + copa elipsoide), nao pela caixa
+					piece["shape"] = tree_shape(mm.mesh)
+					piece["inv"] = (mmi.global_transform * xf).affine_inverse()
+				_pieces.append(piece)
 	# A caixa da peca do kit cobre tambem a colisao gerada dela (`Collision/Props/<tipo>_<i>[_<j>]`).
 	var by_name: Dictionary = {}
 	for i in _pieces.size():
@@ -158,6 +172,7 @@ func update(cam: Vector3, hero_feet: Vector3, delta: float, instant: bool, on: b
 	var stage_us: Dictionary = {}
 	swaps_frame = 0
 	_frame += 1
+	_clock += maxf(delta, 0.0)
 	var hits: Dictionary = {}
 	if on:
 		var lo := cam.min(hero_feet) - Vector3.ONE * 1.5
@@ -172,13 +187,20 @@ func update(cam: Vector3, hero_feet: Vector3, delta: float, instant: bool, on: b
 						continue
 					_stamp[idx] = _frame
 					var g := KEEP if _active.has(idx) else GROW
-					if _blocks((_pieces[idx]["box"] as AABB).grow(g), cam, hero_feet):
+					var piece: Dictionary = _pieces[idx]
+					if piece.has("shape"):
+						if _tree_blocks(piece, g, cam, hero_feet):
+							hits[idx] = true
+						elif _active.has(idx) and float(on_since.get(idx, -INF)) + MIN_ON > _clock:
+							hits[idx] = true   # histerese de tempo: ligada fica ao menos MIN_ON s
+					elif _blocks((piece["box"] as AABB).grow(g), cam, hero_feet):
 						hits[idx] = true
 	var t1 := Time.get_ticks_usec()
 	stage_us["grade"] = t1 - t0
 	for idx: int in hits:
 		if not _active.has(idx) and _swap(idx):
 			swaps_frame += 1
+			on_since[idx] = _clock
 	var t2 := Time.get_ticks_usec()
 	stage_us["troca"] = t2 - t1
 	_update_dynamic(cam, hero_feet, delta, instant, on)
@@ -215,6 +237,100 @@ func update(cam: Vector3, hero_feet: Vector3, delta: float, instant: bool, on: b
 				worst = k
 		usec_max_stage = "%s %d us (trocas %d)" % [worst, wu, swaps_frame]
 	updates += 1
+
+
+var _clock: float = 0.0
+
+
+## G32: forma de arvore na malha (espaco local): tronco = cilindro vertical (centro xz, raio, y0..y_copa), copa =
+## elipsoide (centro, semieixos). Medida uma vez por malha a partir dos vertices.
+static func tree_shape(mesh: Mesh) -> Dictionary:
+	if _tree_shapes.has(mesh):
+		return _tree_shapes[mesh]
+	var pts := PackedVector3Array()
+	for si in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(si)
+		if arr.size() > Mesh.ARRAY_VERTEX and arr[Mesh.ARRAY_VERTEX] != null:
+			pts.append_array(arr[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	var box := mesh.get_aabb()
+	var out := {}
+	if pts.is_empty():
+		out = {trunk_c = Vector2(box.get_center().x, box.get_center().z), trunk_r = 0.2, y0 = box.position.y,
+			crown_y = box.position.y + box.size.y * 0.4, c = box.get_center() + Vector3(0, box.size.y * 0.2, 0),
+			r = box.size * Vector3(0.5, 0.3, 0.5) * CANOPY_FILL}
+		_tree_shapes[mesh] = out
+		return out
+	var y0 := box.position.y
+	var h := maxf(box.size.y, 0.01)
+	# tronco: vertices do quinto de baixo
+	var base: Array[Vector3] = []
+	for v in pts:
+		if v.y < y0 + h * 0.2:
+			base.append(v)
+	var cx := 0.0
+	var cz := 0.0
+	for v in base:
+		cx += v.x
+		cz += v.z
+	var n := maxi(base.size(), 1)
+	var tc := Vector2(cx / n, cz / n) if not base.is_empty() else Vector2(box.get_center().x, box.get_center().z)
+	var rs: Array[float] = []
+	for v in base:
+		rs.append(Vector2(v.x, v.z).distance_to(tc))
+	rs.sort()
+	var tr := clampf(rs[int(rs.size() * 0.9)] if not rs.is_empty() else 0.2, 0.08, 0.6)
+	# copa: vertices bem fora do tronco
+	var crown := AABB()
+	var first := true
+	for v in pts:
+		if Vector2(v.x, v.z).distance_to(tc) > tr * 2.5 and v.y > y0 + h * 0.15:
+			if first:
+				crown = AABB(v, Vector3.ZERO)
+				first = false
+			else:
+				crown = crown.expand(v)
+	if first:
+		crown = AABB(box.position + Vector3(0, h * 0.4, 0), box.size * Vector3(1, 0.6, 1))
+	out = {trunk_c = tc, trunk_r = tr, y0 = y0, crown_y = crown.position.y, c = crown.get_center(),
+		r = (crown.size * 0.5 * CANOPY_FILL).max(Vector3.ONE * 0.2)}
+	_tree_shapes[mesh] = out
+	return out
+
+
+## G32: algum raio camera -> heroi (pe, centro, cabeca) cruza o tronco ou a copa, ou a camera esta dentro da copa.
+func _tree_blocks(piece: Dictionary, g: float, cam: Vector3, feet: Vector3) -> bool:
+	var sh: Dictionary = piece["shape"]
+	var inv: Transform3D = piece["inv"]
+	var k := inv.basis.get_scale().x   # escala uniforme da instancia: folga em metros -> espaco local
+	var lc := inv * cam
+	var r: Vector3 = sh["r"] + Vector3.ONE * (g * k)
+	var c: Vector3 = sh["c"]
+	var q := (lc - c) / r
+	if q.length() <= 1.0 + NEAR_BOX * k / r[r.min_axis_index()]:
+		return true
+	for hgt: float in RAYS:
+		var lp := inv * (feet + Vector3(0, hgt, 0))
+		if _seg_sphere((lc - c) / r, (lp - c) / r):
+			return true
+		if _seg_trunk(lc, lp, sh["trunk_c"], float(sh["trunk_r"]) + g * k, float(sh["y0"]), float(sh["crown_y"])):
+			return true
+	return false
+
+
+static func _seg_sphere(a: Vector3, b: Vector3) -> bool:
+	var d := b - a
+	var t := clampf(-a.dot(d) / maxf(d.length_squared(), 1e-6), 0.0, 1.0)
+	return (a + d * t).length() <= 1.0
+
+
+## Segmento contra cilindro vertical (amostras ao longo do segmento; tronco fino, passo de 5 cm).
+static func _seg_trunk(a: Vector3, b: Vector3, c: Vector2, r: float, y0: float, y1: float) -> bool:
+	var steps := clampi(int(a.distance_to(b) / 0.05), 2, 400)
+	for i in steps + 1:
+		var p := a.lerp(b, float(i) / steps)
+		if p.y >= y0 and p.y <= y1 and Vector2(p.x, p.z).distance_to(c) <= r:
+			return true
+	return false
 
 
 ## Caixa tapa algum dos raios camera -> heroi (pe, centro, cabeca) ou contem a camera.
