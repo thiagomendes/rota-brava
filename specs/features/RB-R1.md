@@ -1290,3 +1290,19 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
   - `explain`: mãos abertas ao explicar.
 
   Seguem o padrão dos clipes do G19: mesmos ossos, sem mexer em malha nem nos clipes antigos, com captura e revisão. Depois o G29 usa esses clipes nas falas certas.
+
+### G28 · rodada 1 e decisão de Thiago (2026-11-28)
+- Estudo em `feature/rb-r1-g28-arvores-estudo` (`8e889a0`, `3833208`), sem mudar nada no jogo. As 3 opções:
+  - A, tufos: 3.492 / 2.852 tris, −11% em relação a hoje;
+  - B, cachos: 4.408 / 3.608 tris, +12%;
+  - C, camadas: 2.316 / 1.728 tris, −42%.
+  - As três mantêm 509 draw calls, como hoje, e não usam alpha.
+  - A recomendação do art3d foi A.
+- O lead abriu as duas pranchas (`docs/proposals/g28/g28_prancha_comparativa.png` e `g28_prancha_lado_a_lado.png`).
+- Decisão de Thiago: **reprovou as três**. Disse: "Ainda acho que não está legal! Queria galhos com folhas mesmo…".
+- Rodada 2 (art3d), na mesma branch, com 2 ou 3 variantes de "galhos com folhas". Critérios:
+  - tronco ramificado em 3 ou mais níveis, com galhos visíveis nos vãos e no contorno;
+  - folhas individuais, geométricas ou em cartão com alpha scissor e textura original em SVG/procedural;
+  - tabela de custo contra a árvore atual e LOD distante para celular;
+  - pontilhado G24a2 funcionando;
+  - um close a 3 m do herói.
