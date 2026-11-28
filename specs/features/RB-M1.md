@@ -415,3 +415,37 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
 - testes de headless, script e stubs;
 - suíte completa.
 - **Pendente de Thiago:** rodar a varredura uma vez no Redmi e uma no Galaxy (só ligar, deixar o tablet na mesa e mandar os arquivos).
+
+### Evidência M1-P2 (build-qa, 2026-11-28, branch `feature/rb-m1-p2-diagnostico`)
+- **Medição de GPU no renderer mobile:**
+  - `RenderingServer.viewport_get_measured_render_time_gpu` usa marcas de tempo do RenderingDevice, o mesmo caminho do Forward+ e do Mobile.
+  - Medido aqui com `--rendering-method mobile` sobre Vulkan (lavapipe), no `probe_quality.gd`: `cpu_ms=0.66 gpu_ms=809.23 metodo=mobile`. A medida existe no renderer mobile.
+  - Que o driver da Mali-G57 entregue as marcas de tempo **não está provado**. Se não entregar, a linha traz `rgpu_ms=0.0`, e `docs/mobile.md` diz como ler isso.
+  - Não li o código-fonte da Godot 4.7 nesta sessão; a afirmação sobre o caminho do código é conhecimento prévio, e a prova é a medida acima.
+- **Instrumentação:** `RB_PERF ... scene=X cpu_ms phys_ms rcpu_ms rgpu_ms draws prims objs lights fps_cap`. São médias por quadro na janela de 5 s; `lights` conta as luzes locais visíveis.
+- **Override:**
+  - Lido uma vez ao abrir, de `/sdcard/Android/data/com.thiagomendes.rotabrava/files/rb_override.json`. No PC e nos testes, só com `--rb-override=<arq>`. Em headless não procura o arquivo.
+  - Arquivo ausente ou inválido dá override vazio e `params()` igual ao perfil do JSON (teste por nível).
+  - Chaves: `level` (fonte `override`, sem descida automática), `scale`, `sun_shadows`, `max_omni` (as N OmniLight mais perto da câmera, revisto a cada 0,5 s), `grass`, `foliage_density`, `max_fps`, `msaa`, `post`, `start`, `bot` e `label`.
+- **Medição sem jogar:**
+  - Com `start=vila`, o menu espera o carregador da tela inicial ficar livre e abre o Ep01 com as cutscenes puladas.
+  - Com `bot=true`, entra o jogador automático da demo, `Ep01V3Bot`.
+  - Com `start=intro`, abre a abertura.
+  - Conferido em headless com `--rb-override`: `[RB] dev_start=vila bot=true` e o bot concluindo missões, com 7 linhas `v3 mission`.
+- **`-PerfSweep`:**
+  - Para cada configuração: `am force-stop`, `adb push` do override, abre o jogo e espera `-SweepWarmup` + `-SweepSeconds`.
+  - Depois lê `rb_perf.log`, descarta as janelas de aquecimento e acrescenta uma linha à tabela `logs/sweep-<modelo>-<data>.md`. As linhas brutas vão para o `.txt`.
+  - No fim, apaga o override.
+  - Escada padrão: `base_baixo`, `sem_sombra`, `luzes_8`, `sem_grama`, `escala_035`, `tudo_junto`.
+- **`Substring(-1)`:** o `-match` do PowerShell ignora maiúsculas, então uma linha do sistema com `rb_perf.log` casava e o `IndexOf('RB_PERF')` dava -1. Agora a busca é ordinal (`Get-PerfTexts`), com teste da linha em minúsculas.
+- **Nível `minimo`:** não criado. Depende da tabela de Thiago.
+- **Testes:**
+
+| Comando | Resultado |
+|---|---|
+| `pwsh tools/tests/android-install.Tests.ps1` | `OK (52 PASS, 0 FALHA(S))`; casos novos 16 (`Substring`) e 17 (`-PerfSweep`: 6 overrides com `start=vila`/`bot`, reinício, remoção do override, tabela sem as janelas de aquecimento) |
+| `bash tools/test.sh quality` | `OK (85 PASS)`; override ausente, inválido, lido, aplicado (escala, sombra, grama, pós, folhagem, `max_fps`, 8 OmniLight), removido (volta ao `baixo`), `level` por override, linha com os campos novos |
+| `bash tools/test.sh` | `FALHOU (5957 PASS, 1 FALHA(S))` em 615 s, 0 SCRIPT ERROR |
+
+  - A única falha da suíte é a `G24d` do M7 (`tree_c#73`), já registrada na base (`237a61f`). `bash tools/test.sh motion_audit` sozinho, nesta branch, falha igual duas vezes. Numa rodada intermediária ela apareceu no M1, com `float_buoy`: o resultado varia.
+- **Pendente de Thiago:** `pwsh tools/android-install.ps1 -PerfSweep` uma vez no Redmi e uma no Galaxy (tablet na mesa, cerca de 11 min cada), e mandar os `logs/sweep-*.md` e `.txt`.
