@@ -1389,7 +1389,7 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
   - parado, a câmera não se mexe; teleporte (> 12 m/s) não conta como andar.
 - **Giro manual** (alavanca, mouse, arrasto de toque, todos por `orbit_step`/`orbit_by`): zera na hora. Volta depois de 1,0 s sem giro, com rampa de 0,6 s.
 - **Casos que não recentralizam:**
-  - direção nova só conta depois de firme (desvio de até 25°): 0,5 s se lateral (erro > 60°), 0,8 s se de frente para a câmera (erro > 135°);
+  - direção nova só conta depois de firme (desvio de até 25°): 0,5 s se lateral (erro > 60°), 1,0 s se de frente para a câmera (erro > 135°);
   - segura com `recenter_hold`: cena, pose da troca, olhar dirigido, herói em ação, pulo, no alto e **empurrando o carrinho do M4**;
   - segura com o foco do G29 e com o enquadramento livre;
   - **paredes:** com o braço encurtado a recentralização diminui. Também não gira para uma guinada (0,35 rad à frente) onde a câmera encostaria. Esse fator liga e desliga suave, em 0,5 s.
@@ -1397,7 +1397,7 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
 - **Direção do comando:** `Ep01V3Main.move_yaw_latch` = guinada da câmera menos o que a recentralização girou desde que o comando começou ou mudou mais de 20° (ou desde um giro manual). Sem isso, segurar "para a câmera" ou "para o lado" faria o herói girar junto com a câmera, sem fim. Sem recentralização em curso, é igual à guinada da câmera. O bot e os testes de movimento usam a mesma guinada; o `test_camera_occlusion` ficou com a da câmera.
 - **Movimento reduzido:** 0,45 do ritmo e sem ganho de corrida. Não há área de opções do adulto para desligar: decisão pendente de Thiago.
 - **Teste** `game/tests/test_camera_recenter.gd` (16 PASS, passo fixo de 1/60 s):
-  - de 180° a menos de 20°: 2,22 s andando e 2,12 s correndo;
+  - de 180° a menos de 20°: 2,42 s andando (rodada 2, espera de frente 1,0 s) e 2,12 s correndo na rodada 1;
   - maior passo de guinada 2,48°/quadro (≤ 4); maior variação de velocidade angular 4,77°/s por quadro;
   - movimento reduzido: 3,55 s, igual correndo;
   - parado: 0; desligado: 0;
@@ -1412,6 +1412,22 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
   - a direção do comando descontada muda a sensação do controle quando a câmera volta; só jogando dá para dizer se agrada;
   - perto de parede a câmera pode parar de voltar (de propósito, para não entrar na estrutura);
   - barco não medido.
+
+#### G31 rodada 2 (ressalvas da revisão, `gameplay`, 2026-11-28)
+1. **Virada brusca no rebase:** quando o comando muda mais de 20° (ou há giro manual), o desconto volta a zero com velocidade limitada de 720°/s, ou seja, 12° por quadro. Antes isso era instantâneo.
+   - Testei 360°/s primeiro: o `test_camera_tremor` passou a 4,4 vai-e-volta/s (teto 3). Com 720°/s ficou em 0,9/s.
+   - Teste novo `G31 r2`, no jogo: segurando "cima-direita", a câmera volta 40°; aí o comando muda para "direita". Maior variação da guinada do herói: 12,0° por quadro (limite 13°). Com rebase instantâneo (o código anterior), o mesmo teste mede 40,0° por quadro e reprova.
+2. **Atraso de 1 quadro depois de corte:** `CameraRig.cut_serial` muda em todo `set_view`. `Ep01V3Main.current_move_yaw()` zera o desconto quando vê um corte e é calculada na hora em que é lida. A guinada do comando agora vem do passo de física do main, antes dos atores. Teste: depois de `set_low_view(1,3)` com desconto pendente, o comando sai a 1,30 rad.
+   - O `test_camera_occlusion` passou a usar essa guinada. A contagem "câmera dentro da estrutura" do percurso rente ao M5_Crates subiu de 149/146 para 171/171.
+   - **Isso não vem da recentralização:** com ela desligada, a contagem é a mesma, 171/171. O teto antigo tinha sido medido com o herói saindo 1 quadro na direção errada.
+   - Subi o teto para 171/171 e registrei no próprio teste. A meta do G24a3 continua 0.
+3. **De frente para a câmera:** `RC_TOWARD_HOLD` passou para 1,0 s. De 180° a menos de 20° agora leva 2,42 s (limite 2,5 s).
+- **G30 nas falas:** os clipes `look_far`, `think`, `nod`, `shrug` e `explain` existem nos três heróis e tocam o clipe marcado na ficha. A fala do bote toca `look_far` no Pico (checado no `test_ep01_v3_g29`).
+  - O teste novo confere o primeiro gesto de cada uma das 34 falas de história no modelo de quem fala. Ele achou 3 clipes antigos que a Leme não tem: `react_surprise` em `no_captain` e `pup_clothes`, e `look_up` em `lamp_off`.
+  - Troquei esses três por `shrug`, `point` e `look_far`.
+- **Fraco:** os 2,42 s ficam no limite de 2,5 s. Com 720°/s, a mudança de direção depois de uma volta grande leva até cerca de 8 quadros.
+
+
 #### Evidência G30 (`art3d`, branch `feature/rb-r1-g30-gestos`, 2026-11-28, sem merge)
 - **Clipes** (os três heróis, sem laço, 30 ossos, nenhuma malha nova): `look_far` 2,0 s (pose inteira 0,35–1,69 s), `think` 1,8 s, `nod` 1,3 s, `shrug` 1,4 s, `explain` 1,8 s. Código em `source_art/scripts/hero_gestures_g30.py`, ligado em `rv2_anim.py`, `pv2_anim.py` e `lv2_anim.py`; regravado por `build_<heroi>_v2.py --anim-only`.
 - **Começo e fim no idle:** cada clipe é a pose do gesto misturada com o quadro 0 do idle do herói (slerp por osso, pernas de novo por IK). Na Godot, o primeiro e o último quadro ficam a 0,0 mm do idle; o maior passo de um osso entre quadros vai de 3,5 a 70,5 mm (limite do teste: 80 mm a 30 fps).

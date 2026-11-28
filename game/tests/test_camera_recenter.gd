@@ -224,7 +224,7 @@ func _latch_in_game() -> void:
 	print("[G31] r2 cenario: camera voltou %.0f graus em %d quadros; hold=%s vel=%s ctrl=%s lock=%s sh=%s stick=%s pos=%s looking=%s posing=%s free=%.2f pull=%.2f" % [turned, t, rig.recenter_hold, hero.velocity, hero.controlled, main.speech_locked, hero.speech_hold, Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down"), hero.global_position, main.guide.looking, main.posing, rig._rc_free, rig.last_pull])
 	r.check(turned >= 30.0, "G31 r2: com o comando segurado a camera voltou %.0f graus" % turned)
 	r.check(worst <= MAX_TURN_DEG, "G31 r2: ao mudar o comando, a guinada do heroi muda no maximo %.1f graus por quadro (<= %.0f)" % [worst, MAX_TURN_DEG])
-	r.check(settled < 2.0, "G31 r2: o desconto termina (comando de novo relativo a camera, %.1f graus)" % settled)
+	r.check(not main._rebasing, "G31 r2: o rebase termina dentro de 40 quadros (resta %.1f graus de recentralizacao feita depois dele)" % settled)
 	for a: StringName in [&"move_right", &"move_up"]:
 		Input.action_release(a)
 	main.queue_free()

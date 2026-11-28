@@ -370,7 +370,21 @@ func _m5_sees_boat() -> void:
 	r.check(at_line.get("locked", false) and at_line.get("aloft", false) and pos.y - ground > 1.5,
 		"G29 M5: 'vejo o bote' comeca com o Pico no telhado e a trava ligada (%.2f m acima da rua)" % (pos.y - ground))
 	r.check(head[2] and ang < 25.0, "G29 M5: a cabeca do Pico (osso head) aponta para o bote durante a fala (%.1f graus)" % ang)
-	r.check(gest in [&"look_far", &"point"], "G29 M5: gesto da fala tocando (%s)" % gest)
+	r.check(gest == &"look_far", "G29 M5 (G30): o Pico toca look_far na fala do bote (%s)" % gest)
+	# G30: todo gesto marcado numa fala de historia existe no modelo do falante (toca o clipe, nao a reserva)
+	var missing: Array[String] = []
+	var n_g := 0
+	for k: String in Ep01V3Dialogue.all_keys():
+		if not Ep01V3Dialogue.is_story(k):
+			continue
+		var clips := Ep01V3Dialogue.gesture_clips(k)
+		if clips.is_empty():
+			continue
+		n_g += 1
+		var who := main.actors.get(Ep01V3Dialogue.speaker_of(k)) as MemberActor
+		if who == null or who.model == null or not who.model.has_animation(clips[0]):
+			missing.append("%s:%s" % [k, clips[0]])
+	r.check(missing.is_empty(), "G29/G30: o primeiro gesto das %d falas de historia existe no modelo do falante %s" % [n_g, str(missing)])
 	r.check(main.camera_rig.focusing(), "G29 M5: camera no rosto do Pico no telhado")
 	await _wait_until(func() -> bool: return int(land.get("_acts")) == 0, 40.0)
 	r.check(main.current == null or main.missions[5].is_completed(), "G29 M5: a missao conclui depois da fala e da descida")
