@@ -1,0 +1,160 @@
+#Requires -Version 7.2
+<#
+.SYNOPSIS
+  M1-I2: testes de tools/android-install.ps1 com adb, gh e winget falsos (tools/tests/android-stubs).
+  Nao precisa de Pester, aparelho nem rede. Roda no Windows e no Linux:
+    pwsh tools/tests/android-install.Tests.ps1
+  Sai com 0 se tudo passou, 1 se algo falhou.
+#>
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$Script = Join-Path (Split-Path $PSScriptRoot -Parent) 'android-install.ps1'
+$Stubs = Join-Path $PSScriptRoot 'android-stubs'
+$Pwsh = (Get-Process -Id $PID).Path
+$Tmp = Join-Path ([IO.Path]::GetTempPath()) ("rb-android-tests-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$script:Pass = 0; $script:Fails = @()
+
+$Arm = @"
+[ro.product.manufacturer]: [samsung]
+[ro.product.model]: [SM-X510]
+[ro.build.version.release]: [14]
+[ro.product.cpu.abi]: [arm64-v8a]
+"@
+$X86 = @"
+[ro.product.manufacturer]: [Generic]
+[ro.product.model]: [Tablet x86]
+[ro.build.version.release]: [11]
+[ro.product.cpu.abi]: [x86_64]
+"@
+$Qemu = $X86 + "`n[ro.kernel.qemu]: [1]"
+$Runs = '[{"databaseId":111,"headBranch":"feature/rb-r1-reorientacao","headSha":"f173975aaaa","createdAt":"2026-11-28T10:00:00Z"},{"databaseId":110,"headBranch":"main","headSha":"abc1234bbbb","createdAt":"2026-11-27T10:00:00Z"}]'
+
+function New-Scenario([hashtable]$files) {
+    $d = Join-Path $Tmp ([guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -ItemType Directory -Force -Path $d | Out-Null
+    foreach ($k in $files.Keys) { Set-Content -Path (Join-Path $d $k) -Value $files[$k] -NoNewline }
+    return $d
+}
+
+function Invoke-Installer([string]$dir, [string]$extra, [string[]]$answers = @(), [string]$gh = '') {
+    if (-not $gh) { $gh = Join-Path $Stubs 'gh.ps1' }
+    $ans = if ($answers.Count -gt 0) { "-Answers @(" + (($answers | ForEach-Object { "'$_'" }) -join ',') + ")" } else { "-Answers @()" }
+    $cmd = "& '$Script' -AdbPath '$(Join-Path $Stubs 'adb.ps1')' -GhPath '$gh' -WingetPath '$(Join-Path $Stubs 'winget.ps1')' " +
+        "-BuildDir '$(Join-Path $dir 'build')' -WaitSeconds 0 $ans $extra; exit `$LASTEXITCODE"
+    $env:RB_STUB_DIR = $dir
+    $out = & $Pwsh -NoProfile -NonInteractive -Command $cmd 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    $adbLog = if (Test-Path "$dir/adb.log") { Get-Content "$dir/adb.log" -Raw } else { '' }
+    $ghLog = if (Test-Path "$dir/gh.log") { Get-Content "$dir/gh.log" -Raw } else { '' }
+    return [pscustomobject]@{ Out = $out; Code = $code; Adb = $adbLog; Gh = $ghLog; Dir = $dir }
+}
+
+function Check([string]$name, [bool]$cond, $r) {
+    if ($cond) { $script:Pass++; Write-Host "PASS $name" }
+    else { $script:Fails += $name; Write-Host "FALHA $name" -ForegroundColor Red; if ($r) { Write-Host $r.Out; Write-Host "--- adb.log`n$($r.Adb)--- gh.log`n$($r.Gh)" } }
+}
+
+try {
+    # 1. zero aparelhos: espera (0 s no teste), mostra a ajuda e sai 2
+    $d = New-Scenario @{ 'devices.txt' = ''; 'runs.json' = $Runs }
+    $r = Invoke-Installer $d ''
+    Check 'zero aparelhos: sai 2' ($r.Code -eq 2) $r
+    Check 'zero aparelhos: mostra passo a passo da depuracao USB' ($r.Out -match 'Depuracao USB') $r
+    Check 'zero aparelhos: nao instala' ($r.Adb -notmatch 'install') $r
+
+    # 2. um aparelho: confirma, baixa, confere sha, instala com -r e abre
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'runs.json' = $Runs
+        'dumpsys-R52TAB01.txt' = "Packages:`n    versionCode=3 minSdk=24 targetSdk=36`n    versionName=0.3.0" }
+    $r = Invoke-Installer $d '' @('s')
+    Check 'um aparelho: sai 0' ($r.Code -eq 0) $r
+    Check 'um aparelho: mostra fabricante, modelo, Android, ABI e versao instalada' ($r.Out -match 'samsung SM-X510\s+Android 14\s+arm64-v8a\s+Rota Brava: 0\.3\.0 \(versionCode 3\)') $r
+    Check 'um aparelho: baixa a execucao 111' ($r.Gh -match 'run download 111') $r
+    Check 'um aparelho: confere SHA-256' ($r.Out -match 'SHA-256 do APK confere') $r
+    Check 'um aparelho: adb install -r' ($r.Adb -match '-s R52TAB01 install -r .*RotaBrava\.apk') $r
+    Check 'um aparelho: abre o jogo com monkey' ($r.Adb -match 'monkey -p com\.thiagomendes\.rotabrava') $r
+    Check 'um aparelho: resumo ok' ($r.Out -match 'R52TAB01 samsung SM-X510: ok \(instalado e aberto\)') $r
+
+    # 3. APK em cache (mesmo diretorio de build da execucao anterior): nao baixa de novo
+    $first = $d
+    Remove-Item "$first/gh.log", "$first/adb.log"
+    $r = Invoke-Installer $first '-NoLaunch' @('s')
+    Check 'cache: nao chama gh run download' ($r.Gh -notmatch 'run download') $r
+    Check 'cache: avisa que reaproveitou' ($r.Out -match 'ja baixado') $r
+    Check 'cache: -NoLaunch nao abre' ($r.Adb -notmatch 'monkey' -and $r.Code -eq 0) $r
+
+    # 4. tres aparelhos: emulador, nao autorizado, ABI x86 (+ emulador por ro.kernel.qemu e um arm64 bom)
+    $devs = "emulator-5554`tdevice`nZY22UNAUTH`tunauthorized`nOFF123`toffline`nX86TAB`tdevice`nQEMU01`tdevice`nR52TAB01`tdevice"
+    $d = New-Scenario @{ 'devices.txt' = $devs; 'props-X86TAB.txt' = $X86; 'props-QEMU01.txt' = $Qemu; 'props-R52TAB01.txt' = $Arm; 'runs.json' = $Runs }
+    $r = Invoke-Installer $d '' @('3')
+    Check 'misto: descarta emulator-* e ro.kernel.qemu=1' ($r.Out -match 'ignorado: emulador emulator-5554' -and $r.Out -match 'ignorado: emulador QEMU01' -and $r.Out -notmatch '\d\) QEMU01') $r
+    Check 'misto: avisa nao autorizado com instrucao' ($r.Out -match 'ZY22UNAUTH: nao autorizado.*Permitir') $r
+    Check 'misto: avisa offline com instrucao' ($r.Out -match 'OFF123: offline.*kill-server') $r
+    Check 'misto: avisa ABI x86' ($r.Out -match 'X86TAB.*ABI x86_64: o APK e so arm64-v8a') $r
+    Check 'misto: menu com opcao todos' ($r.Out -match '3\) todos') $r
+    Check 'misto: "todos" instala no arm64 e pula o x86' ($r.Adb -match '-s R52TAB01 install -r' -and $r.Adb -notmatch '-s X86TAB install') $r
+    Check 'misto: resumo com pulado e sai 4' ($r.Out -match 'X86TAB.*pulado \(ABI x86_64' -and $r.Out -match 'R52TAB01.*: ok' -and $r.Code -eq 4) $r
+
+    # 5. escolha "todos" com dois arm64 e -All sem perguntar
+    $d = New-Scenario @{ 'devices.txt' = "AAA`tdevice`nBBB`tdevice"; 'props-AAA.txt' = $Arm; 'props-BBB.txt' = $Arm; 'runs.json' = $Runs }
+    $r = Invoke-Installer $d '-NoLaunch' @('3')
+    Check 'todos: instala nos dois e sai 0' ($r.Adb -match '-s AAA install -r' -and $r.Adb -match '-s BBB install -r' -and $r.Code -eq 0) $r
+    $d = New-Scenario @{ 'devices.txt' = "AAA`tdevice`nBBB`tdevice"; 'props-AAA.txt' = $Arm; 'props-BBB.txt' = $Arm; 'runs.json' = $Runs }
+    $r = Invoke-Installer $d '-All -NoLaunch'
+    Check '-All: instala nos dois sem perguntar' ($r.Adb -match '-s AAA install' -and $r.Adb -match '-s BBB install' -and $r.Code -eq 0) $r
+    $d = New-Scenario @{ 'devices.txt' = "AAA`tdevice`nBBB`tdevice"; 'props-AAA.txt' = $Arm; 'props-BBB.txt' = $Arm; 'runs.json' = $Runs }
+    $r = Invoke-Installer $d '-Device BBB -NoLaunch'
+    Check '-Device: so no escolhido' ($r.Adb -match '-s BBB install' -and $r.Adb -notmatch '-s AAA install' -and $r.Code -eq 0) $r
+    $d = New-Scenario @{ 'devices.txt' = "AAA`tdevice`nBBB`tdevice"; 'props-AAA.txt' = $Arm; 'props-BBB.txt' = $Arm; 'runs.json' = $Runs }
+    $r = Invoke-Installer $d '' @('')
+    Check 'menu: Enter cancela com 3' ($r.Code -eq 3 -and $r.Adb -notmatch 'install') $r
+
+    # 6. gh ausente: oferece winget, confirma, instala, chama gh auth login e segue
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'runs.json' = $Runs }
+    $ghNew = Join-Path $d 'ghbin/gh.ps1'
+    $r = Invoke-Installer $d '-NoLaunch' @('s', 's') $ghNew
+    $wl = if (Test-Path "$d/winget.log") { Get-Content "$d/winget.log" -Raw } else { '' }
+    Check 'gh ausente: chama winget install --id GitHub.cli -e' ($wl -match 'install --id GitHub\.cli -e') $r
+    Check 'gh ausente: chama gh auth login e instala' ($r.Gh -match 'auth login' -and $r.Code -eq 0) $r
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'runs.json' = $Runs }
+    $r = Invoke-Installer $d '' @('n') (Join-Path $d 'ghbin/gh.ps1')
+    Check 'gh ausente: recusar sai 3 sem winget' ($r.Code -eq 3 -and -not (Test-Path "$d/winget.log")) $r
+
+    # 7. -Branch e -Pick
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'runs.json' = $Runs }
+    $r = Invoke-Installer $d '-Pick -Branch main -NoLaunch' @('2', 's')
+    Check '-Branch: passa --branch main' ($r.Gh -match '--branch main') $r
+    Check '-Pick: lista com branch, data e commit e usa a escolhida' ($r.Out -match '2\) main\s+2026-11-27 10:00 UTC\s+abc1234' -and $r.Gh -match 'run download 110' -and $r.Gh -match '--limit 5') $r
+
+    # 8. SHA-256 divergente: apaga e sai 1
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'runs.json' = $Runs; 'gh-badsha' = 'x' }
+    $r = Invoke-Installer $d '-NoLaunch' @('s')
+    Check 'sha divergente: sai 1 sem instalar' ($r.Code -eq 1 -and $r.Adb -notmatch 'install' -and -not (Test-Path "$d/build/run-111")) $r
+
+    # 9. assinatura diferente: sem APAGAR pula; com APAGAR desinstala e reinstala
+    $sig = 'Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match]'
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'runs.json' = $Runs; 'install-R52TAB01.txt' = $sig }
+    $r = Invoke-Installer $d '-NoLaunch' @('s', 'apagar')
+    Check 'assinatura: "apagar" minusculo nao desinstala' ($r.Adb -notmatch 'uninstall' -and $r.Code -eq 4) $r
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'runs.json' = $Runs; 'install-R52TAB01.txt' = $sig }
+    $r = Invoke-Installer $d '-NoLaunch' @('s', 'APAGAR')
+    Check 'assinatura: APAGAR desinstala e reinstala' ($r.Adb -match 'uninstall com\.thiagomendes\.rotabrava' -and $r.Code -eq 0) $r
+
+    # 10. -DryRun sem aparelho e sem gh nao instala nada
+    $d = New-Scenario @{ 'devices.txt' = ''; 'runs.json' = $Runs }
+    $r = Invoke-Installer $d '-DryRun' @() (Join-Path $d 'nao-existe/gh.ps1')
+    Check '-DryRun sem aparelho e sem gh: sai 0' ($r.Code -eq 0 -and $r.Out -match 'nada foi instalado' -and $r.Adb -notmatch 'install') $r
+
+    # 11. -Apk local continua funcionando
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x' }
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -NoLaunch"
+    Check '-Apk: instala o arquivo local sem gh' ($r.Gh -eq '' -and $r.Adb -match 'install -r .*local\.apk' -and $r.Code -eq 0) $r
+} finally {
+    Remove-Item $Tmp -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item Env:RB_STUB_DIR -ErrorAction SilentlyContinue
+}
+
+Write-Host ''
+if ($script:Fails.Count -eq 0) { Write-Host "RESULTADO: OK ($script:Pass PASS, 0 FALHA(S))" -ForegroundColor Green; exit 0 }
+Write-Host "RESULTADO: FALHOU ($script:Pass PASS, $($script:Fails.Count) FALHA(S)): $($script:Fails -join '; ')" -ForegroundColor Red
+exit 1
