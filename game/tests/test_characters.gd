@@ -1299,20 +1299,34 @@ func _test_g30(id: String) -> void:
 		r.check(drift < 0.015 and high < 0.02, "chars: G30 %s/%s pes plantados (bola do pe anda %.1f mm, altura ate %.1f mm)" % [id, c, drift * 1000, high * 1000])
 		var st := eyes_closed_stats(vis.animation_player().get_animation(n))
 		r.check(st.x == 0.0, "chars: G30 %s/%s de olhos abertos o clipe inteiro (fechados %.0f%%)" % [id, c, st.x * 100.0])
-	# look_far: palma no ponto medido acima do olho, a frente da testa (referencial da cabeca)
+	# look_far = APONTAR LONGE (rodada 3): braco esticado para cima e para longe, ponta dos pes; mais alto e mais longe que
+	# o `point` (comparado no ponto mais alto/longe do point inteiro)
+	var pt_hi := -INF
+	var pt_far := 0.0
+	for i in 25:
+		vis.seek_clip(&"point", vis.animation_length(&"point") * i / 24.0)
+		var tp := vis.bone_position(&"hand_tip.R")
+		pt_hi = maxf(pt_hi, tp.y - o.y)
+		pt_far = maxf(pt_far, Vector2(tp.x - o.x, tp.z - o.z).length())
+	vis.seek_clip(&"look_far", G30_MAIN["look_far"])
+	var lt := vis.bone_position(&"hand_tip.R")
+	var ls := vis.bone_position(&"upper_arm.R")
+	var arm_len := 0.0
+	for bn: String in ["forearm.R", "hand.R", "hand_tip.R"]:
+		arm_len += sk.get_bone_rest(sk.find_bone(bn)).origin.length()
+	var elev := rad_to_deg(asin(clampf((lt.y - ls.y) / maxf(lt.distance_to(ls), 1e-6), -1.0, 1.0)))
+	var heel := minf(vis.bone_position(&"heel.R").y, vis.bone_position(&"heel.L").y) - o.y
+	# "mais longe": a ponta da mao fica mais afastada do eixo do corpo (no chao) que no point, com o braco quase esticado
+	var lt_far := Vector2(lt.x - o.x, lt.z - o.z).length()
+	r.check(lt.y - o.y > pt_hi + 0.03 and lt_far > pt_far + 0.01 and lt.distance_to(ls) > 0.9 * arm_len,
+		"chars: G30 %s/look_far aponta mais alto e mais longe que o point (ponta a %.0f cm vs %.0f cm de altura; %.0f vs %.0f cm do eixo do corpo; ombro->ponta %.0f de %.0f cm)"
+		% [id, (lt.y - o.y) * 100, pt_hi * 100, lt_far * 100, pt_far * 100, lt.distance_to(ls) * 100, arm_len * 100])
+	r.check(elev > 15.0 and heel > 0.01, "chars: G30 %s/look_far braco %.0f graus acima da horizontal e na ponta dos pes (calcanhar a %.1f cm)" % [id, elev, heel * 100])
 	if not par.is_empty():
-		vis.seek_clip(&"look_far", G30_MAIN["look_far"])
-		var e := _hold(sk, "HoldPoint").distance_to(_head_point(sk, par["palma_testa_m"]))
-		r.check(e < 0.015, "chars: G30 %s/look_far palma na testa (a %.1f mm do ponto medido)" % [id, e * 1000])
-		var eye_top: float = float((par["cabeca_m"] as Dictionary)["eye_top"])
-		var pt: Array = par["palma_testa_m"]
-		# braco curto para a cabeca grande: a palma fica na linha do topo do olho ou acima (Pico: -0,8 cm, ver ticket G30)
-		r.check(float(pt[2]) > eye_top - 0.01 and float(pt[1]) > float((par["cabeca_m"] as Dictionary)["eye_front"]),
-			"chars: G30 %s/look_far palma na linha do topo do olho ou acima (%.1f cm) e a frente do rosto" % [id, (float(pt[2]) - eye_top) * 100])
 		vis.seek_clip(&"think", G30_MAIN["think"])
 		var e2 := _hold(sk, "HoldPoint").distance_to(_head_point(sk, par["palma_queixo_m"]))
 		r.check(e2 < 0.015, "chars: G30 %s/think mao no queixo (a %.1f mm do ponto medido)" % [id, e2 * 1000])
-		print("  medida G30 %s: palma da testa a %.1f mm do alvo, do queixo a %.1f mm" % [id, e * 1000, e2 * 1000])
+		print("  medida G30 %s: apontar %.0f graus, ponta a %.0f cm (point %.0f cm), calcanhar %.1f cm; queixo a %.1f mm" % [id, elev, (lt.y - o.y) * 100, pt_hi * 100, heel * 100, e2 * 1000])
 	# nod: dois acenos (a cabeca desce > 8 graus duas vezes)
 	var hb := sk.find_bone("head")
 	var rest_fwd := (sk.get_bone_global_rest(hb).basis * Vector3(0, 1, 0)).normalized()
@@ -1373,7 +1387,13 @@ func _test_g30(id: String) -> void:
 			var m: Dictionary = (((chk as Dictionary)["clipes"] as Dictionary)[c] as Dictionary)["medida"]
 			var mh := int((m["mao_x_cabeca"] as Dictionary)["pares"])
 			var mt := int((m["mao_x_tronco"] as Dictionary)["pares"])
-			r.check(mh == 0 and mt == 0, "chars: G30 %s/%s mao nao cruza cabeca/capacete nem tronco no quadro principal (%d e %d pares; folga %.1f mm)"
-				% [id, c, mh, mt, float((m["mao_x_cabeca"] as Dictionary)["dist_min_mm"])])
+			var ma := int((m["antebraco_x_cabeca"] as Dictionary)["pares"])
+			var allf: Dictionary = (((chk as Dictionary)["clipes"] as Dictionary)[c] as Dictionary).get("todos_os_quadros", {})
+			var worst := 0
+			for k in allf:
+				worst = maxi(worst, int((allf[k] as Dictionary)["pares_max"]))
+			r.check(mh == 0 and mt == 0 and ma == 0 and not allf.is_empty() and worst == 0,
+				"chars: G30 %s/%s mao e antebraco nao cruzam cabeca/orelha/cabelo, nem a mao o tronco, em nenhum quadro (principal %d/%d/%d; pior quadro %d; folga %.1f mm)"
+				% [id, c, mh, mt, ma, worst, float((m["antebraco_x_cabeca"] as Dictionary)["dist_min_mm"])])
 	root.queue_free()
 	await r.frames(1)
