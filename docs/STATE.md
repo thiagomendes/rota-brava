@@ -51,9 +51,9 @@
   - O build 2 do iPhone rodou sem o travamento.
 - **Em andamento:**
   - G28b integrado: árvore E (galhos + placas recortadas) no jogo, −33% tris, revisão APROVADO COM RESSALVAS; pendente de Thiago: visual no jogo (copa perto da câmera no trio) e densidade 0,6 no tablet.
-  - G29 integrado (fala com trava, foco no rosto, indicador do aside, aloft). G31 integrado (câmera volta para trás do herói; gestos G30 ligados às falas). Correção G24d no M7 (tree_c#73) com `art3d`; M1-P1c (`-Perf` quebrava no Count; diagnóstico de 0 linhas) com `build-qa`. Thiago gerando APK novo para medir.
+  - G29, G30, G31 (+G31b boias), G32 (varal: pontilhado e passagem), G28b (+fix M7) integrados; suíte da integração `OK (5976 PASS)` em `cd011df`. Pendente de Thiago: jogar o APK.
   - G30 (gestos de fala) integrado: `look_far` = "apontar longe" (decisão de Thiago), `explain` sem estalo, re-revisão APROVADO COM RESSALVAS.
-  - M1-I2 integrado (instalador Android; Thiago confirmou nos dois tablets). M1-P1 integrado (níveis alto/medio/baixo, detecção por GPU, descida automática única, `-Perf`); falta ligar a densidade das árvores (G28b) ao nível; pendente de Thiago medir nos tablets.
+  - M1-I2, M1-P1, P1b, P1c e P2 integrados (níveis de qualidade, `-Perf`, `-PerfSweep` com override de validade). Medição real no Redmi: vila 11–14 fps no `baixo`. Pendente de Thiago: rodar `-PerfSweep` no Redmi (e no Galaxy quando der) e mandar `logs/sweep-*`; depois decidir nível `minimo`.
   - G18: varal do M2.
   - G19 e G19b: ações no jogo revisadas e integradas (pausa congela, sem mágica na troca de herói). Lente do M7 na parede da galeria (decisão de Thiago).
   - G21: Lumi aprovado por Thiago. G21i (plano na abertura) revisado e integrado; falas novas pendentes para o lote de 28/11; G23 (pés) revisado e integrado (dívida: build do cabelo do Lumi não determinístico).
