@@ -163,10 +163,12 @@ def face(**kw):
 
 # ------------------------------------------------------------------ poses inteiras de cada gesto (w = 1)
 def _g_look_far(R, F, t, T, G):
-    """Mao direita aberta na testa (palma para baixo, dedos para dentro, abaixo da aba), tronco a frente, cabeca inclinada
-    para a mao e queixo um pouco erguido; varre o horizonte devagar."""
+    """Mao direita aberta em aba na testa (palma para baixo, abaixo da aba), cabeca inclinada para a mao e queixo um pouco
+    erguido, tronco a frente; mao esquerda na cintura e NA PONTA DOS PES (rodada 2: le "espiar longe", nao continencia);
+    varre o horizonte devagar."""
     scan = math.sin(2 * math.pi * (t - 0.35) / 2.6) * smooth(t, 0.3, 0.6)
-    R.hips_off = Vector((-0.010, 0.012, -0.014))
+    toes = G.get("toes", 0.0)
+    R.hips_off = Vector((-0.010, 0.012, -0.014 + 0.30 * toes / 12.0 * 0.05))
     R.rel("hips", eul(z=-4.0, y=-2.0))
     # o tronco gira para a esquerda (o ombro direito vem para a frente, perto da testa) e o pescoco devolve o rosto
     # a cabeca pode virar para a direita (olha longe para o lado da mao): a testa direita vai para perto do ombro
@@ -179,8 +181,16 @@ def _g_look_far(R, F, t, T, G):
     palm = head_point(R, G["palm"])
     hd = head_dir(R, G["dir"])
     palm_reach(R, "R", palm, hd, pole=G["pole"], roll=G["wrist_roll"])
-    plant(R, heel_dy=(0.0, -0.01), dx=(0.0, 0.0))
-    return face(atenta=0.55 + 0.1 * scan), {"fist_R": 0.0, "fist_L": 0.12}
+    if G.get("hip_L"):
+        # ponta dos dedos na lateral da cintura (como a team_pose do Rastro), cotovelo para tras e para fora
+        reach(R, "L", Vector((-(F.v["belly"] + 0.045), 0.005, F.hz + 0.065)), (0.45, 0.05, -0.9), pole=(-1.0, -0.9, 0.3))
+    if toes > 0.1:
+        for s in "RL":
+            sx = 1 if s == "R" else -1
+            put_foot(R, s, R.rest_head["heel." + s].y, -toes, "ball", pole=(sx * 0.05, 1.0, 0.0))
+    else:
+        plant(R, heel_dy=(0.0, -0.01), dx=(0.0, 0.0))
+    return face(atenta=0.55 + 0.1 * scan), {"fist_R": 0.0, "fist_L": 0.30 if G.get("hip_L") else 0.12}
 
 
 def _g_think(R, F, t, T, G):
@@ -239,8 +249,9 @@ def _g_shrug(R, F, t, T, G):
 
 def _g_explain(R, F, t, T, G):
     """Explica: maos abertas a frente do peito, palmas para cima e para dentro, abrem e fecham duas vezes; a cabeca
-    acompanha com um aceno leve."""
-    ph = smooth(t, 0.18, 0.40)
+    acompanha com um aceno leve. Rodada 2: os bracos vao direto para a pose a frente (sem rampa da ponta da mao em linha
+    reta, que estalava o cotovelo quando o braco saia esticado do repouso); a entrada fica so na mistura com o idle, que e
+    por rotacao de osso (slerp) e nao estala."""
     o = 0.5 - 0.5 * math.cos(2 * math.pi * min(max((t - 0.30) / 0.62, 0.0), 2.0))   # 2 ciclos a partir de 0,30 s
     R.hips_off = Vector((0.0, 0.0, -0.013 + 0.003 * o))
     torso(R, lean=4.0 + 2.0 * o, yaw=3.0 * math.sin(math.pi * o), head_pitch=1.0 - 4.0 * o, head_yaw=-3.0 + 4.0 * o,
@@ -248,14 +259,11 @@ def _g_explain(R, F, t, T, G):
     arms_rest(R, bend=20.0, out=8.0)
     R.evaluate()
     for s, sx in (("R", 1), ("L", -1)):
-        rest_tip = R.tip("hand." + s)
-        rest_dir = (R.tip("hand." + s) - R.pos["hand." + s]).normalized()
         xh = lerp(0.075, 0.175, o)
         palm = Vector((sx * xh, F.v["belly"] + 0.12 + 0.02 * o, F.sh.z - 0.13 + 0.02 * o))
         hd = Vector((sx * lerp(-0.05, 0.45, o), 0.95, 0.12)).normalized()
         tip = palm + hd * (1.0 - PALM_AT) * R.length("hand." + s)
-        reach(R, s, rest_tip.lerp(tip, ph), rest_dir.lerp(hd, ph).normalized(), pole=(sx * 1.0, -0.6, -0.7),
-              roll=lerp(-30.0, -70.0, o) * ph)
+        reach(R, s, tip, hd, pole=(sx * 1.0, -0.6, -0.7), roll=lerp(-30.0, -70.0, o))
     plant(R)
     return face(atenta=0.3), {"fist_R": 0.10, "fist_L": 0.10}
 
@@ -424,6 +432,17 @@ def solve_params(rig, F, idle_fn, idle_T):
             fallback = (n, c[4], rep)
     if chosen is None:
         chosen, chosen_rep = fallback[1], fallback[2]
+    # leitura (rodada 2): mao esquerda na cintura e ponta dos pes, se a mao esquerda nao cruzar o tronco
+    for extra in ({"hip_L": True, "toes": 12.0}, {"hip_L": False, "toes": 12.0}):
+        G4 = dict(chosen, **extra)
+        R.reset()
+        _g_look_far(R, F, 1.0, DUR["look_far"], G4)
+        n4, rep4 = _mesh_pairs(R, dom)
+        tested += 1
+        base_n = sum(chosen_rep[k]["pares"] for k in ("mao_x_cabeca", "mao_x_tronco", "antebraco_x_cabeca"))
+        if rep4["mao_x_cabeca"]["pares"] == 0 and rep4["mao_x_tronco"]["pares"] == 0 and n4 <= base_n:
+            chosen, chosen_rep = G4, rep4
+            break
     # think: punho sob o queixo, a frente; procura o primeiro sem cruzar cabeca/pescoco/tronco na malha
     th_best, th_rep, th_fb = None, None, (10 ** 9, None, None)
     for zoff in (0.005, -0.012):
@@ -476,7 +495,8 @@ def clips(rig, F, idle_fn, idle_T, hand_keys=("fist_R", "fist_L")):
                           "giro_tronco_graus": G["yaw"], "tronco_a_frente_graus": G["lean"], "queixo_erguido_graus": G["hp"], "cabeca_vira_graus": G["hyaw"], "erro_palma_testa_m": G["palm_err_m"],
                           "folga_antebraco_cabeca_m": G["clear_m"], "palma_acima_do_olho_m": G["dz_eye"],
                           "malha_na_busca": G["mesh_rep"], "poses_conferidas_na_malha": G["tested"],
-                          "malha_think_na_busca": G["think_rep"]},
+                          "malha_think_na_busca": G["think_rep"], "mao_esquerda_na_cintura": bool(G.get("hip_L")),
+                          "ponta_dos_pes_graus": G.get("toes", 0.0)},
            "duracao_s": dict(DUR), "quadro_principal_s": dict(MAIN_T),
            "pose_inteira_s": {n: [round(v, 3) for v in hold_window(n)] for n in NAMES}}
     return out, rep

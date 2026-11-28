@@ -79,6 +79,12 @@ func _run() -> void:
 				_view(base, 180.0 + 25.0)
 				await _shot("%s_%s_seq%d" % [hc[0], clip, i])
 				i += 1
+			if clip == "explain":
+				# tira do arco de entrada (rodada 2: o estalo do cotovelo era entre 0,30 e 0,40 s), 6 quadros de 0,1 em 0,1 s
+				for k in 6:
+					vis.seek_clip(&"explain", 0.1 + 0.1 * k)
+					_view(base, 180.0 + 40.0)
+					await _shot("%s_explain_tira%d" % [hc[0], k])
 		n.queue_free()
 		await _wait(0.2)
 	print("[RB] capturas g30 ok")

@@ -43,3 +43,15 @@ for j, h in enumerate(HEROES):
             out.paste(label(tile("%s_%s_%s" % (h, c, v)), "%s %s %s" % (h, c, v)), (W * (2 * i + k), H * j))
 out.save(os.path.join(D, "prancha_principal.png"))
 print("PRANCHA principal")
+# tira do arco de entrada do explain (6 quadros, 0,1 a 0,6 s) e prancha so de look_far/explain, frente e 3/4
+for h in HEROES:
+    out = Image.new("RGB", (W * 6, H), (240, 238, 232))
+    for k in range(6):
+        out.paste(label(tile("%s_explain_tira%d" % (h, k)), "%s explain %.1f s" % (h, 0.1 + 0.1 * k)), (W * k, 0))
+    out.save(os.path.join(D, "tira_explain_%s.png" % h))
+out = Image.new("RGB", (W * 4, H * len(HEROES)), (240, 238, 232))
+for j, h in enumerate(HEROES):
+    for i, (c, v) in enumerate((("look_far", "frente"), ("look_far", "34"), ("explain", "frente"), ("explain", "34"))):
+        out.paste(label(tile("%s_%s_%s" % (h, c, v)), "%s %s %s" % (h, c, v)), (W * i, H * j))
+out.save(os.path.join(D, "prancha_look_far_explain.png"))
+print("PRANCHA look_far/explain e tiras")
