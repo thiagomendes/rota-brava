@@ -444,56 +444,34 @@
         "chin_z": 0.6855,
         "chin_front": 0.1353
       },
-      "palma_testa_m": [
-        0.1589,
-        0.2206,
-        0.9258
-      ],
-      "dedos_testa_dir": [
-        -0.302,
-        0.948,
-        0.101
-      ],
-      "giro_mao_graus": -90.0,
       "palma_queixo_m": [
         0.015,
         0.1653,
         0.6905
       ],
-      "inclina_cabeca_graus": 32.0,
-      "ergue_ombro_graus": 40.0,
-      "ombro_a_frente_graus": 0.0,
-      "giro_tronco_graus": 14.0,
-      "tronco_a_frente_graus": 9.0,
-      "queixo_erguido_graus": 5.0,
-      "cabeca_vira_graus": -20.0,
-      "erro_palma_testa_m": 0.0,
-      "folga_antebraco_cabeca_m": -0.0287,
-      "palma_acima_do_olho_m": 0.0277,
-      "malha_na_busca": {
+      "apontar": {
+        "elevacao_graus": 24.0,
+        "azimute_direita_graus": 40.0,
+        "alcance_frac": 0.99,
+        "ponta_dos_pes_graus": 12.0,
+        "tronco_a_frente_graus": 12.0,
+        "queixo_erguido_graus": 12.0,
+        "mao_esquerda_na_cintura": true
+      },
+      "malha_look_far_na_busca": {
         "mao_x_cabeca": {
           "pares": 0,
-          "dist_min_mm": 17.1
+          "dist_min_mm": 45.5
         },
         "mao_x_tronco": {
           "pares": 0,
-          "dist_min_mm": 20.1
+          "dist_min_mm": 25.8
         },
         "antebraco_x_cabeca": {
-          "pares": 34,
-          "dist_min_mm": 0.0,
-          "onde": {
-            "grupos": {
-              "skin": 34
-            },
-            "z_m": [
-              0.769,
-              0.824
-            ]
-          }
+          "pares": 0,
+          "dist_min_mm": 24.8
         }
       },
-      "poses_conferidas_na_malha": 84,
       "malha_think_na_busca": {
         "mao_x_cabeca": {
           "pares": 0,
@@ -508,8 +486,7 @@
           "dist_min_mm": 26.2
         }
       },
-      "mao_esquerda_na_cintura": true,
-      "ponta_dos_pes_graus": 12.0
+      "poses_conferidas_na_malha": 35
     },
     "duracao_s": {
       "look_far": 2.0,

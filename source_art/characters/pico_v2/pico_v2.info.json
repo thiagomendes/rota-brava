@@ -472,56 +472,34 @@
         "chin_z": 0.6536,
         "chin_front": 0.1359
       },
-      "palma_testa_m": [
-        0.144,
-        0.2042,
-        0.86
-      ],
-      "dedos_testa_dir": [
-        -0.564,
-        0.82,
-        0.102
-      ],
-      "giro_mao_graus": -90.0,
       "palma_queixo_m": [
         0.015,
         0.1859,
         0.6586
       ],
-      "inclina_cabeca_graus": 32.0,
-      "ergue_ombro_graus": 40.0,
-      "ombro_a_frente_graus": 0.0,
-      "giro_tronco_graus": 28.0,
-      "tronco_a_frente_graus": 9.0,
-      "queixo_erguido_graus": 5.0,
-      "cabeca_vira_graus": 0.0,
-      "erro_palma_testa_m": 0.0,
-      "folga_antebraco_cabeca_m": -0.03,
-      "palma_acima_do_olho_m": -0.0083,
-      "malha_na_busca": {
+      "apontar": {
+        "elevacao_graus": 24.0,
+        "azimute_direita_graus": 40.0,
+        "alcance_frac": 0.99,
+        "ponta_dos_pes_graus": 12.0,
+        "tronco_a_frente_graus": 12.0,
+        "queixo_erguido_graus": 12.0,
+        "mao_esquerda_na_cintura": true
+      },
+      "malha_look_far_na_busca": {
         "mao_x_cabeca": {
           "pares": 0,
-          "dist_min_mm": 1.2
+          "dist_min_mm": 37.2
         },
         "mao_x_tronco": {
           "pares": 0,
-          "dist_min_mm": 4.2
+          "dist_min_mm": 27.5
         },
         "antebraco_x_cabeca": {
-          "pares": 49,
-          "dist_min_mm": 0.0,
-          "onde": {
-            "grupos": {
-              "skin": 49
-            },
-            "z_m": [
-              0.703,
-              0.772
-            ]
-          }
+          "pares": 0,
+          "dist_min_mm": 17.9
         }
       },
-      "poses_conferidas_na_malha": 86,
       "malha_think_na_busca": {
         "mao_x_cabeca": {
           "pares": 0,
@@ -536,8 +514,7 @@
           "dist_min_mm": 40.7
         }
       },
-      "mao_esquerda_na_cintura": true,
-      "ponta_dos_pes_graus": 12.0
+      "poses_conferidas_na_malha": 37
     },
     "duracao_s": {
       "look_far": 2.0,

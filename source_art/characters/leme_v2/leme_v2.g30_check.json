@@ -7,24 +7,15 @@
       "medida": {
         "mao_x_cabeca": {
           "pares": 0,
-          "dist_min_mm": 3.3
+          "dist_min_mm": 48.3
         },
         "mao_x_tronco": {
           "pares": 0,
-          "dist_min_mm": 66.4
+          "dist_min_mm": 85.8
         },
         "antebraco_x_cabeca": {
-          "pares": 44,
-          "dist_min_mm": 0.1,
-          "onde": {
-            "grupos": {
-              "skin": 44
-            },
-            "z_m": [
-              0.793,
-              0.85
-            ]
-          }
+          "pares": 0,
+          "dist_min_mm": 23.0
         }
       },
       "aprovado": true,
@@ -32,17 +23,17 @@
         "mao_x_cabeca": {
           "pares_max": 0,
           "quadro": null,
-          "dist_min_mm": 3.3
+          "dist_min_mm": 48.3
         },
         "mao_x_tronco": {
           "pares_max": 0,
           "quadro": null,
-          "dist_min_mm": 66.4
+          "dist_min_mm": 85.8
         },
         "antebraco_x_cabeca": {
-          "pares_max": 44,
-          "quadro": 23,
-          "dist_min_mm": 0.0
+          "pares_max": 0,
+          "quadro": null,
+          "dist_min_mm": 23.0
         }
       }
     },

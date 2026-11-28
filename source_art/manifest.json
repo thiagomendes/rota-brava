@@ -1261,8 +1261,8 @@
         "source_art/characters/rastro_v2/rastro_v2.g30_check.json"
       ],
       "saida_glb": "game/assets/models/characters/rastro_v2.glb",
-      "glb_sha256": "4596241d0cf9b18befe36601681ed10b58fd74c1630c16c5d522c3eddd400405",
-      "glb_bytes": 7208760,
+      "glb_sha256": "7c84899a10798e88d8a24fc1456a95399381f8113824f43f6f0a696f319b5e6f",
+      "glb_bytes": 7207912,
       "triangulos": 24229,
       "materiais": [
         "mat_rastro_v2_face_dark",
@@ -1460,7 +1460,7 @@
         },
         "auditoria": "source_art/characters/rastro_v2/rastro_v2.g30_check.json"
       },
-      "nota_g30": "RB-R1 G30 (2026-11-28): gestos de fala look_far, think, nod, shrug e explain (1,3-2,0 s, sem laco), comecando e terminando no quadro 0 do idle; mao da testa e do queixo a partir da malha da cabeca, conferida na malha deformada (g30_check.py). Malha, materiais, texturas, ossos e clipes antigos sem mudanca (regravados por build_rastro_v2.py --anim-only; g30_compare_glb.py). PROVISORIO."
+      "nota_g30": "RB-R1 G30 (2026-11-28): gestos de fala look_far, think, nod, shrug e explain (1,3-2,0 s, sem laco), comecando e terminando no quadro 0 do idle; look_far = apontar longe (rodada 3, decisao de Thiago); mao do queixo a partir da malha da cabeca; mao e antebraco sem cruzar cabeca nem tronco em nenhum quadro (g30_check.py). Malha, materiais, texturas, ossos e clipes antigos sem mudanca (regravados por build_rastro_v2.py --anim-only; g30_compare_glb.py). PROVISORIO."
     },
     {
       "id": "pico_v2",
@@ -1506,7 +1506,7 @@
         "source_art/characters/pico_v2/pico_v2.g30_check.json"
       ],
       "saida_glb": "game/assets/models/characters/pico_v2.glb",
-      "glb_sha256": "365f63e55f2e5113195edfb28eb3067cfd4443d24ec5ae36b65c9b9ec2a87782",
+      "glb_sha256": "aa7437a92a4f331c0524bf9c79489ecab3298bd582a7e77046ebd524c2f0701a",
       "glb_bytes": 8142660,
       "triangulos": 24944,
       "materiais": [
@@ -1712,7 +1712,7 @@
         },
         "auditoria": "source_art/characters/pico_v2/pico_v2.g30_check.json"
       },
-      "nota_g30": "RB-R1 G30 (2026-11-28): gestos de fala look_far, think, nod, shrug e explain (1,3-2,0 s, sem laco), comecando e terminando no quadro 0 do idle; mao da testa e do queixo a partir da malha da cabeca, conferida na malha deformada (g30_check.py). Malha, materiais, texturas, ossos e clipes antigos sem mudanca (regravados por build_pico_v2.py --anim-only; g30_compare_glb.py). PROVISORIO."
+      "nota_g30": "RB-R1 G30 (2026-11-28): gestos de fala look_far, think, nod, shrug e explain (1,3-2,0 s, sem laco), comecando e terminando no quadro 0 do idle; look_far = apontar longe (rodada 3, decisao de Thiago); mao do queixo a partir da malha da cabeca; mao e antebraco sem cruzar cabeca nem tronco em nenhum quadro (g30_check.py). Malha, materiais, texturas, ossos e clipes antigos sem mudanca (regravados por build_pico_v2.py --anim-only; g30_compare_glb.py). PROVISORIO."
     },
     {
       "id": "leme_v2",
@@ -1755,7 +1755,7 @@
         "source_art/characters/leme_v2/leme_v2.g30_check.json"
       ],
       "saida_glb": "game/assets/models/characters/leme_v2.glb",
-      "glb_sha256": "be797457fe43cb1dfe9ed3fac1dd48a51c8059299d96f0bc717e371957236c7d",
+      "glb_sha256": "7a93f3a2ff180df2d4261700875002d37c5abeda84bb209da0fd9f2756381e21",
       "glb_bytes": 8567700,
       "triangulos": 24531,
       "materiais": [
@@ -1989,7 +1989,7 @@
         },
         "auditoria": "source_art/characters/leme_v2/leme_v2.g30_check.json"
       },
-      "nota_g30": "RB-R1 G30 (2026-11-28): gestos de fala look_far, think, nod, shrug e explain (1,3-2,0 s, sem laco), comecando e terminando no quadro 0 do idle; mao da testa e do queixo a partir da malha da cabeca, conferida na malha deformada (g30_check.py). Malha, materiais, texturas, ossos e clipes antigos sem mudanca (regravados por build_leme_v2.py --anim-only; g30_compare_glb.py). PROVISORIO."
+      "nota_g30": "RB-R1 G30 (2026-11-28): gestos de fala look_far, think, nod, shrug e explain (1,3-2,0 s, sem laco), comecando e terminando no quadro 0 do idle; look_far = apontar longe (rodada 3, decisao de Thiago); mao do queixo a partir da malha da cabeca; mao e antebraco sem cruzar cabeca nem tronco em nenhum quadro (g30_check.py). Malha, materiais, texturas, ossos e clipes antigos sem mudanca (regravados por build_leme_v2.py --anim-only; g30_compare_glb.py). PROVISORIO."
     },
     {
       "id": "world_v2_static",
