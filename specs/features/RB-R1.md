@@ -1380,3 +1380,122 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
 - **pendente de Thiago:** jogar e sentir.
 
 **Responsável:** `gameplay`, depois do G29, porque os dois mexem em `camera_rig.gd`.
+#### Evidência G30 (`art3d`, branch `feature/rb-r1-g30-gestos`, 2026-11-28, sem merge)
+- **Clipes** (os três heróis, sem laço, 30 ossos, nenhuma malha nova): `look_far` 2,0 s (pose inteira 0,35–1,69 s), `think` 1,8 s, `nod` 1,3 s, `shrug` 1,4 s, `explain` 1,8 s. Código em `source_art/scripts/hero_gestures_g30.py`, ligado em `rv2_anim.py`, `pv2_anim.py` e `lv2_anim.py`; regravado por `build_<heroi>_v2.py --anim-only`.
+- **Começo e fim no idle:** cada clipe é a pose do gesto misturada com o quadro 0 do idle do herói (slerp por osso, pernas de novo por IK). Na Godot, o primeiro e o último quadro ficam a 0,0 mm do idle; o maior passo de um osso entre quadros vai de 3,5 a 70,5 mm (limite do teste: 80 mm a 30 fps).
+- **Olhos:** sem piscada e sem o "alegre" (sorriso de olhos fechados); 0% de olho fechado nos 15 clipes.
+- **Pés:** a bola do pé anda no máximo 10,5 mm (Pico `look_far`) e fica a até 1,7 mm do chão. No `think` o pé esquerdo rola sobre a bola.
+- **Mãos (alvos da malha da cabeça):** a mão da testa fica a 0,9–1,2 mm do ponto medido e a do queixo a 0,0–0,1 mm.
+  - **Achado:** os braços do trio (braço + meia mão: 0,27–0,30 m) não alcançam o meio da testa (0,30–0,38 m do ombro). No `look_far`, a mão faz aba na lateral da testa, com a palma para baixo e os dedos para a frente. Para isso a cabeça inclina 32° para a mão, o ombro sobe 40° e o tronco gira 14–28°; no Rastro e na Leme a cabeça também vira 20° para a direita.
+  - **Altura da palma em relação ao topo do olho:** Rastro +2,8 cm, Leme +1,7 cm (abaixo da aba do boné), Pico −0,8 cm (o braço mais curto). A pose sai de uma grade fixa conferida na malha deformada.
+- **Interpenetração** (`source_art/scripts/g30_check.py`, malha deformada, todos os quadros, teste triângulo a triângulo):
+  - Mão × cabeça/capacete/óculos/cabelo/pescoço e mão × tronco: 0 pares em todos os quadros dos 15 clipes.
+  - Folga mínima da mão à cabeça no quadro principal do `look_far`: Rastro 17,1 mm, Leme 3,3 mm, Pico 0,3 mm.
+  - Folga no `think` (mão ao queixo): 21,1 / 30,5 / 20,2 mm.
+  - Resultado gravado em `source_art/characters/<heroi>_v2/<heroi>_v2.g30_check.json` e conferido pelo `test_characters`.
+  - **Aviso, não aprovado como limpo:** no `look_far` o antebraço passa rente à orelha. No quadro principal, antebraço × pele da cabeça dá 34 pares no Rastro, 49 no Pico e 44 na Leme.
+- **Antigo igual:** `python3 source_art/scripts/g30_compare_glb.py <GLB anterior> <GLB novo>` deu IGUAL nos três heróis. Foram comparadas, com diferença máxima 0:
+  - 7, 6 e 7 malhas (atributos, índices, alvos);
+  - 11, 10 e 11 materiais;
+  - texturas (bytes iguais);
+  - 30 ossos (bind e TRS);
+  - 18, 26 e 19 animações antigas (1656, 2392 e 1748 canais).
+
+  Prova de que o comparador não é vácuo: com 1e-4 somado a um valor do `walk`, ele reprova (código 1). No `info.json` só mudaram `animations` (as novas) e `g30` (na Leme também `botas`, por causa dos clipes novos). O mínimo entre as botas continua 0,0522 m.
+- **Capturas** (`tools/capture_g30.gd`, Vulkan llvmpipe, vila v3 com a luz do jogo, câmera de estudo FOV 30): `captures/g30/` tem frente e 3/4 no quadro principal e uma sequência de 5 instantes por clipe, com pranchas `prancha_principal.png` e `prancha_<heroi>.png`. Vistas `prancha_principal.png` e `prancha_pico.png`:
+  - o `look_far` aparece como mão em aba ao lado da testa, com a cabeça inclinada;
+  - o `think` mostra o punho sob o queixo;
+  - o `shrug` mostra palmas para cima e para os lados;
+  - o `explain` mostra as mãos à frente.
+- **Testes:** `bash tools/test.sh characters,assets` deu `OK (1874 PASS, 0 FALHA(S))`, com 144 checagens G30.
+- **Fraco:**
+  - a mão não fica no meio da testa;
+  - a cabeça inclina muito (32°);
+  - no Pico a palma fica na linha do olho;
+  - o antebraço encosta na orelha no `look_far`;
+  - ninguém viu em movimento: só quadros parados;
+  - suíte completa não rodada.
+
+#### G30, rodada 2 (`art3d`, mesma branch, 2026-11-28; responde à revisão: aprovado com ressalvas)
+- **1. Estalo no `explain` (corrigido).** A causa foi medida no Blender, em `hero_gestures_g30._g_explain` (passo angular por quadro, só a pose do gesto). A ponta da mão saía do repouso em linha reta, com o braço quase esticado. Perto da extensão máxima, o IK de 2 ossos joga o cotovelo para fora de repente: `upper_arm.R` dava 17,6 → 25 → 33,6 → 3,7° por quadro entre 0,30 e 0,40 s.
+  - **Correção:** os braços vão direto para a pose à frente, e a entrada fica só na mistura com o idle, que é por rotação de osso (slerp).
+  - **Depois, no Pico:** `upper_arm.R` dá 1,9 → 5,2 → 7,7 → 9,5 → 10,5 → 10,8 → 10,4 → 9,2 → 7,3 → 4,3°, um arco contínuo.
+  - **Tira:** `captures/g30/tira_explain_pico.png`, 6 quadros de 0,1 a 0,6 s, vista e contínua.
+- **2. Teste de passo angular** (`test_characters`, só clipes G30, todos os ossos): a variação do passo angular global entre quadros consecutivos deve ficar em até 15°. No GLB anterior à correção ele reprovou `pico/explain` (31,0° em `upper_arm.R`, quadro 12). No GLB atual, o pior caso dos 15 clipes é 8,2° (`leme/explain`, `forearm.R`); `pico/explain` dá 4,2°. O tremor da Leme no `explain` saiu com a mesma correção.
+- **3. Limite de posição.** O passo máximo continua 8 cm por quadro, e o porquê ficou escrito no teste:
+  - No `look_far` a mão sobe cerca de 0,6 m do quadril à testa numa entrada de 0,40 s. O clipe tem no máximo 2,0 s e precisa segurar cerca de 1,3 s.
+  - Com rampa smoothstep, o pico é 1,5 × 0,6 / 0,4 = 2,25 m/s, ou 7,5 cm por quadro (medido: 72,5 mm). Para ficar em 4 cm seriam ≥ 0,7 s só de entrada.
+  - Teste novo para provar que é rampa e não salto: a variação do passo de posição entre quadros fica em até 3 cm (aceleração ≤ 27 m/s²). Medido: `look_far` 19,6–24,2 mm, `explain` 16,5–18,0 mm, `think` até 18,9 mm.
+  - Depois da correção, `explain` caiu de 66–70 mm para 40–46 mm de passo máximo.
+- **4. `look_far`: 0 pares de antebraço × cabeça não deu sem mexer na malha.** Buscas por script, todas com conferência na malha deformada:
+  - **(a) Aba à frente da sobrancelha** (palma para baixo, dedos atravessando a testa, cotovelo para fora e para a frente, ombro para a frente, tronco girando, cabeça erguida, inclinada de −20 a 18° e virando de −15 a 45°): 4335 e depois 417 poses alcançáveis no Rastro. Nenhuma das 100 + 150 conferidas na malha ficou sem cruzar: o antebraço passa na frente do rosto (246 a 450 pares, grupos `face`/`skin`).
+  - **(b) Aba na lateral da testa** (a da rodada 1): o antebraço passa pela orelha.
+  - **Conta:** com braço + meia mão de 0,27–0,30 m e a testa a 0,30–0,38 m do ombro, o antebraço só chega à altura da testa colado ao rosto ou à orelha.
+  - **Ficou:** a pose (b), com o que a revisão sugeriu para a leitura: mão esquerda na cintura, ponta dos pés (12°), tronco à frente e queixo erguido.
+  - **Antebraço × cabeça no quadro principal:** Rastro 34 pares (máximo no clipe 43), Pico 49 (70), Leme 44 (44); são a manga/punho contra a orelha.
+  - **Mão × cabeça e mão × tronco:** 0 em todos os quadros. A mão esquerda na cintura fica a 50,9 / 7,6 / 66,4 mm do tronco.
+  - **Para zerar:** é preciso mexer na malha (orelha menor ou mais para trás, braço mais longo) ou aceitar um gesto que não leve a mão à testa. Fica para Thiago decidir.
+- **Prova:**
+  - `g30_compare_glb.py` deu IGUAL nos três (malhas, materiais, texturas, 30 ossos e todas as animações antigas, diferença 0).
+  - `g30_check.py --all-frames`: saída 0 nos três.
+  - `bash tools/test.sh characters,assets`: `OK (1904 PASS, 0 FALHA(S))`.
+  - Capturas novas em `captures/g30/`: `prancha_look_far_explain.png` (frente e 3/4), `tira_explain_<heroi>.png`, `prancha_principal.png`.
+- **Fraco:**
+  - antebraço na orelha no `look_far`, nos três;
+  - a mão esquerda "na cintura" fica mais afastada do corpo que apoiada (Rastro e Leme);
+  - pela leitura de frente, o `look_far` ainda pode ser lido como continência; nas pranchas, a cabeça inclinada e a ponta dos pés ajudam pouco;
+  - nada foi visto em movimento.
+
+#### G30, rodada 3 (`art3d`, mesma branch, 2026-11-28): `look_far` vira "apontar longe" (decisão de Thiago)
+O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substitui o que as rodadas 1 e 2 diziam do `look_far`: a mão na testa, os alvos de palma da testa e o aviso de antebraço na orelha.
+- **Pose** (`_g_look_far`), 2,0 s, sem laço, entrando e saindo do quadro 0 do idle:
+  - na ponta dos pés: 12°, calcanhar a 3,3–3,6 cm do chão no quadro principal;
+  - tronco 12° à frente e queixo erguido 12°;
+  - braço direito esticado (99% do alcance), 24° acima da horizontal e 40° para a direita da frente, com a mão de lado ("fio" para o alvo);
+  - mão esquerda na cintura;
+  - cabeça e tronco virados para o dedo.
+
+  Elevação, azimute e mão na cintura saem de uma lista fixa (elevação 24/30/18°, azimute 40/30/50°, cintura sim ou não). Fica a primeira opção sem cruzamento na malha deformada, conferida no quadro principal e no clipe inteiro, de 2 em 2 quadros. Os três heróis ficaram com 24°, 40° e mão na cintura.
+- **Diferente do `point`** (medido na Godot; o `point` foi comparado pelo seu ponto mais alto e mais afastado):
+
+  | Herói | Altura da ponta da mão (`look_far` / `point`) | Distância ao eixo do corpo (`look_far` / `point`) |
+  |---|---|---|
+  | Rastro | 79 / 71 cm | 44 / 38 cm |
+  | Pico | 74 / 63 cm | 41 / 38 cm |
+  | Leme | 81 / 74 cm | 44 / 38 cm |
+
+  O braço vai de ombro à ponta com o comprimento inteiro (37/37, 34/34, 36/36 cm). O `point` não sobe na ponta dos pés.
+- **Interpenetração** (`g30_check.py --all-frames`, agora reprovando também antebraço × cabeça e o pior quadro): 0 pares em todos os quadros dos 15 clipes, nos três heróis, para mão × cabeça/orelha/cabelo/pescoço, mão × tronco e antebraço × cabeça.
+  - **Folgas no `look_far`** (menor distância em todo o clipe):
+
+    | Herói | Mão à cabeça | Antebraço à cabeça | Mão ao tronco |
+    |---|---|---|---|
+    | Rastro | 45,5 mm | 24,8 mm | 24,0 mm |
+    | Pico | 37,1 mm | 17,9 mm | 35,7 mm |
+    | Leme | 48,3 mm | 23,0 mm | 85,8 mm |
+
+  - **Achado no caminho:** uma ênfase de "lá!" subia o braço 2°, e no Rastro e no Pico o antebraço raspava o cabelo nesse trecho (28 e 29 pares no quadro 16). A ênfase saiu, e por isso a busca passou a conferir o clipe inteiro.
+- **Testes** (`test_characters`):
+  - saíram os alvos de palma na testa (também do `info.json`, que agora tem `g30.parametros.apontar`);
+  - entraram: "aponta mais alto e mais longe que o point", "braço acima da horizontal e na ponta dos pés" e "mão e antebraço não cruzam em nenhum quadro" (lido do `g30_check.json`).
+  - **Passo angular no `look_far`:** até 6,6° de variação entre quadros.
+  - **Aceleração de posição:** até 18,2 mm.
+  - **Passo máximo:** até 66,9 mm.
+- **Prova:**
+  - `g30_compare_glb.py` deu IGUAL nos três (malha, materiais, texturas, 30 ossos e animações antigas, diferença 0);
+  - `bash tools/test.sh characters,assets`: `OK (1904 PASS, 0 FALHA(S))`;
+  - prancha nova `captures/g30/prancha_look_far_explain.png` (frente e 3/4 dos três), vista. O `look_far` aparece como braço esticado para cima e para a direita, na ponta dos pés.
+- **Fraco:**
+  - com braço curto e cabeça grande, o braço esticado chega só um pouco além da largura da cabeça;
+  - sem osso de dedo, o "apontar" é a mão aberta de lado;
+  - no 3/4 pelo lado esquerdo, o tronco virado esconde o braço;
+  - o olhar segue o dedo só pela cabeça; o olho (`look_*`) fica com o G29;
+  - nada foi visto em movimento.
+
+#### Revisão G30, rodadas 2 e 3 (`reviewer`, 2026-11-28, topo `81a5bfc`): APROVADO COM RESSALVAS
+- `bash tools/test.sh characters,assets`: `OK (1904 PASS, 0 FALHA(S))`.
+- Suíte completa `bash tools/test.sh`: `FALHOU (5767 PASS, 1 FALHA(S))` em 651 s. A falha foi `v3 M7: feixe virado para o barquinho 1` (`game/tests/test_ep01_v3_late.gd:237`). Rodado de novo sozinho, `bash tools/test.sh ep01_v3_late` deu `OK (63 PASS)` duas vezes. É instável e não tem relação com a branch, que só mexe nos 3 GLB e em `test_characters.gd`. Não estava na lista de instáveis conhecidos.
+- Comparador `g30_compare_glb.py` contra os GLB do `dfa7f9b`: IGUAL nos três (max dif 0; 18/26/19 animações antigas; 5 novas).
+- Mutação: o `pico_v2.glb` do `a41c000` foi posto no lugar e depois restaurado. `bash tools/test.sh characters` deu `FALHOU (1542 PASS, 4)`, com `pico/explain sem estalo de rotacao (31.0 graus, upper_arm.R q12)` e `passo de posicao muda suave (40.2 mm)`, além das 2 checagens novas do `look_far`. Depois de restaurar, deu `OK (1546 PASS)`.
+- Limites: entraram 15° de passo angular e 3 cm de aceleração (`test_characters.gd:1296-1297`). O passo máximo segue em 8 cm (`:1252`, checagem em `jump < 0.08`). Ressalva: a justificativa em `test_characters.gd:1261-1264` ainda descreve a mão subindo à testa, pose que a rodada 3 removeu. O pior passo medido agora é 66,9 mm. A justificativa precisa ser reescrita para o "apontar longe", ou o limite deve voltar a ficar mais justo (por exemplo, 7 cm).
+- Imagem (só quadros parados; nada visto em movimento): na prancha, o `look_far` lê como braço estendido para cima e para a direita, apontando ao longe. De frente, no Pico, pode lembrar um aceno. A tira do `explain` do Pico (0,1–0,6 s) mostra o antebraço subindo por um arco contínuo, sem pulo. A leitura em movimento fica pendente para Thiago.

@@ -50,7 +50,10 @@
   - Suíte: `OK (4542 PASS)` em 455 s.
   - O build 2 do iPhone rodou sem o travamento.
 - **Em andamento:**
-  - G28 (árvores): Thiago escolheu E (galhos com placas recortadas) na rodada 2; G28b (integrar no jogo) com `art3d`.
+  - G28 (árvores): Thiago escolheu E (galhos com placas recortadas) na rodada 2; G28b (integrar no jogo) com `art3d` em `feature/rb-r1-g28b-arvores`.
+  - G29 (fala de herói com trava e câmera no rosto) rodada 2 com `gameplay` (toque no joystick, `aloft`, cabeça, enquadramento, indicador); depois G31 (câmera volta para trás do herói ao andar), mesmo agente.
+  - G30 (gestos de fala) integrado: `look_far` = "apontar longe" (decisão de Thiago), `explain` sem estalo, re-revisão APROVADO COM RESSALVAS.
+  - M1-I2 integrado (instalador Android; Thiago confirmou nos dois tablets). M1-P1 (desempenho em aparelho fraco: Redmi Pad 2 trava já na intro; meta 30 fps com visual reduzido) com `build-qa` em `feature/rb-m1-p1-desempenho`.
   - G18: varal do M2.
   - G19 e G19b: ações no jogo revisadas e integradas (pausa congela, sem mágica na troca de herói). Lente do M7 na parede da galeria (decisão de Thiago).
   - G21: Lumi aprovado por Thiago. G21i (plano na abertura) revisado e integrado; falas novas pendentes para o lote de 28/11; G23 (pés) revisado e integrado (dívida: build do cabelo do Lumi não determinístico).

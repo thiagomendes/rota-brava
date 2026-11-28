@@ -243,6 +243,10 @@ G19 = ha.g19_clips(WALK, pilot=True)
 CLIPS.update(G19)
 CLIP_SET = ha.g19_names(pilot=True) + CLIP_SET   # G19 antes: o ultimo clipe gravado (pose em que o info.json mede a altura) segue o de antes
 HAND_KEYS = ("fist_R", "fist_L", "thumb_up_R", "thumb_up_L")
+# RB-R1 G30: gestos de fala (look_far, think, nod, shrug, explain), comecando e terminando no quadro 0 do IDLE acima;
+# os alvos de mao vem da malha da cabeca e do capacete (hero_gestures_g30.clips, chamado no author com o rig ja montado)
+import hero_gestures_g30 as g30
+CLIP_SET = list(g30.NAMES) + CLIP_SET
 
 
 def author(rig, face_ob, F, names=CLIP_SET, hand_ob=None, sole=None):
@@ -251,6 +255,9 @@ def author(rig, face_ob, F, names=CLIP_SET, hand_ob=None, sole=None):
     if sole is not None:
         fix_soles(sole)
     ha.add_hold_points(rig)       # G19: HoldPoint/HoldPoint_L (sem deformacao) antes de montar o Rigger
+    g30_clips, g30_rep = g30.clips(rig, F, IDLE[1], IDLE[0], HAND_KEYS)
+    clips = dict(CLIPS)
+    clips.update(g30_clips)
     R = cl.Rigger(rig)
     sk = face_ob.data.shape_keys
     sk.animation_data_create()
@@ -261,7 +268,7 @@ def author(rig, face_ob, F, names=CLIP_SET, hand_ob=None, sole=None):
     prev = {}
     report = {}
     for name in names:
-        dur, loop, fn = CLIPS[name]
+        dur, loop, fn = clips[name]
         if name == "idle":
             dur, fn = IDLE
         act = bpy.data.actions.new(name)
@@ -308,6 +315,7 @@ def author(rig, face_ob, F, names=CLIP_SET, hand_ob=None, sole=None):
             st = tr.strips.new(name, 0, a_)
             st.name = name
     report["g19"] = {n: ha.g19_measure(R, F, n, CLIPS[n][2], CLIPS[n][0]) for n in names if n in G19}
+    report["g30"] = g30_rep
     return report
 
 

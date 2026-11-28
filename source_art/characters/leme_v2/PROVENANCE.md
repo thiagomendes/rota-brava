@@ -126,3 +126,29 @@ Ossos novos, sem deformacao: `HoldPoint` (filho de `hand.R`) e `HoldPoint_L` (fi
   na altura do quadril + 0,17 m, tronco inclinado). Alca: ponto medio dos dois HoldPoints.
 - A altura medida no `info.json` (1,1374 -> 1,1426 m) e a do ultimo quadro gravado, nao da malha; a malha e a
   mesma (hash). Folga minima entre as botas igual (5,22 cm, team_pose).
+
+## G30: gestos de fala (RB-R1, 2026-11-28, PROVISORIO)
+Pedido do G29 (o heroi reage ao que fala). Cinco clipes novos feitos por script (FK + IK, do zero) em
+`source_art/scripts/hero_gestures_g30.py`, ligados pelo modulo de animacao deste heroi; nenhuma malha, material, textura,
+osso ou clipe antigo mudou.
+- `look_far` 2,0 s (pose inteira de 0,35 a 1,69 s), `think` 1,8 s, `nod` 1,3 s, `shrug` 1,4 s, `explain` 1,8 s; sem laco.
+- Cada clipe e a pose do gesto misturada com o QUADRO 0 DO IDLE deste heroi (slerp por osso, pernas de novo por IK): o
+  primeiro e o ultimo quadro sao o idle (desvio 0,0 mm medido na Godot). Sem piscada e sem o sorriso de olhos fechados.
+- Mao da testa (`look_far`) e do queixo (`think`) a partir da malha da cabeca em repouso (topo do olho, frente da testa,
+  aba do bone com fone, queixo). Os bracos sao curtos para a cabeca: a mao so alcanca a lateral da testa com a cabeca inclinada
+  para ela (32 graus) e o ombro erguido; a palma fica a 1,7 cm acima do topo do olho. A pose sai de uma grade fixa conferida na malha
+  deformada (`g30_check.audit`).
+- Interpenetracao (`g30_check.py`, malha deformada, todos os quadros): mao x cabeca/bone com fone e mao x tronco com 0 pares de
+  triangulos em todos os clipes (folga minima da mao a cabeca no look_far: 3,3 mm). AVISO: no `look_far` o antebraco passa
+  rente a orelha (44 pares antebraco x pele da cabeca no quadro principal). Resultado em `leme_v2.g30_check.json`.
+- Clipes antigos, malha, materiais e texturas iguais canal a canal: `source_art/scripts/g30_compare_glb.py` contra o GLB
+  anterior (diferenca maxima 0; texturas com bytes iguais).
+- Regravado por `build_leme_v2.py --anim-only`. Estudo rapido: `g30_dev.py`; capturas na Godot: `tools/capture_g30.gd` +
+  `compose_g30.py` em `captures/g30/` (fora do repositorio).
+
+### G30 rodada 2 (2026-11-28)
+- explain: os bracos vao direto para a pose a frente; a entrada fica so na mistura com o idle (slerp). Antes, a ponta da mao saia do repouso em linha reta com o braco quase esticado e o IK estalava o cotovelo (Pico: 31 graus de variacao de passo angular em upper_arm.R; agora 4,2). Teste novo de passo angular no test_characters.
+- look_far: mao esquerda na cintura e ponta dos pes (12 graus) para a leitura de espiar longe; a aba da mao direita continua na lateral da testa. Busca de aba a frente da sobrancelha (cotovelo para fora e para a frente) nao achou pose sem o antebraco cruzar o rosto; o antebraco continua rente a orelha (aviso no g30_check.json). Zerar pede mudar a malha.
+
+### G30 rodada 3 (2026-11-28): look_far vira apontar longe
+- Decisao de Thiago; o nome do clipe continua look_far (G29). Ponta dos pes 12 graus, tronco 12 graus a frente, queixo erguido 12 graus, braco direito esticado 24 graus acima da horizontal e 40 graus para a direita, mao de lado, mao esquerda na cintura. Sem mao na testa: os alvos de palma na testa sairam do info.json e do teste. Mao e antebraco sem cruzar cabeca nem tronco em nenhum quadro (g30_check.py --all-frames, agora reprova tambem antebraco x cabeca). Clipes antigos, malha e materiais iguais (g30_compare_glb.py).
