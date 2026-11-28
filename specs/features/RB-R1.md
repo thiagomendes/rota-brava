@@ -1726,3 +1726,22 @@ O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substi
 - Rebase do comando a 720°/s: uma virada de 90° leva cerca de 8 quadros. `cut_serial` cobre os cortes, `RC_TOWARD_HOLD` = 1,0 s e os gestos do G30 entraram nas falas (3 clipes que a Leme não tinha foram trocados). Input Map e i18n ok.
 - **Pendente de Thiago:** sentir a volta da câmera (2,42 s), o rebase, o barco e a câmera perto de paredes.
 - Integrado em `feature/rb-r1-reorientacao`.
+
+### G32 · árvore do varal (M2): pontilhado o tempo todo e passagem bloqueada (Thiago, 2026-11-28)
+**Relato de Thiago (Redmi, APK da integração):**
+- "Melhorou bastante, ainda é possível ver alguns lags, mas algo bem baixo."
+- "A árvore do varal está ficando com transparência a todo momento e não consigo passar entre ela e a bancada que existe abaixo do varal."
+
+**Critérios:**
+1. **Pontilhado (gameplay, `camera_occlusion.gd`).** A árvore do varal só fica pontilhada quando de fato tapa o herói na linha câmera→herói.
+   - Copa acima da linha de visão, tronco ao lado e a câmera passando perto não contam.
+   - A troca não pode piscar: precisa de histerese de entrada e saída.
+   - Teste: um percurso no M2 em volta da árvore, com a contagem de quadros pontilhados e de trocas, reprova no código atual.
+   - Vale conferir se a copa larga da árvore E (G28b) entrou no teste de oclusão como volume cheio. Se entrou, a oclusão da copa deve usar o volume real (raio ou forma) e não a AABB.
+2. **Passagem (art3d, mundo).** O herói (cápsula) passa entre o tronco da árvore do varal e a bancada embaixo do varal com folga de pelo menos 0,25 m de cada lado, sem mexer no varal nem no galho onde ele está preso.
+   - A auditoria `prop_overlap` e a `motion_audit` continuam passando.
+   - Teste: o herói anda por essa passagem em linha reta e atravessa.
+3. **Lags restantes no Redmi.** A medição pelo `-Perf` continua com 0 linhas. Fica no M1-P1c.
+
+**Prova:** testes que reprovam no código atual, a suíte completa e uma captura do M2 em volta da árvore.
+- **Pendente de Thiago:** jogar o M2.
