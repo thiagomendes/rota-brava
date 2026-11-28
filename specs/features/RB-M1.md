@@ -321,3 +321,10 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
 - Teste em `game/tests/test_quality.gd`: `baixo` deixa a base e a variante pontilhada das placas em 0,6; `baixo → alto` volta a 1,0 exato; material criado depois já vem em 0,6. Com o gancho desligado, o teste reprova (2 FALHAS, conferido).
 - `bash tools/test.sh quality,trees_g28b` → `OK (86 PASS, 0 FALHA(S))`. Suíte completa `bash tools/test.sh` → `RESULTADO: OK (5858 PASS, 0 FALHA(S))` em 583 s, 0 SCRIPT ERROR.
 - Não mede desempenho nem render (headless); o efeito visual das árvores no `baixo` não foi capturado nesta etapa.
+
+### M1-P1b · revisão (reviewer) e integração (2026-11-28)
+- **Veredito: APROVADO COM RESSALVAS.** `quality,trees_g28b` deu 86 PASS e a suíte completa 5858 PASS, com 0 SCRIPT ERROR. O `alto` fica em 1,0 exatos. Nenhum caminho de carregamento deixa a densidade errada.
+- **Dívida pequena, para a próxima vez que alguém mexer na `Quality`:**
+  - O teste apaga `wv2_leafcard` do cache estando em `baixo`, e o material antigo fica órfão em 0,6. É preciso voltar ao `alto` antes do `erase`, ou recolocar o material original no cache.
+  - A `Quality` lê `WV2Materials._cache`, que é privado. Trocar por um método público (`has_leafcard()`).
+- Integrado em `feature/rb-r1-reorientacao`.
