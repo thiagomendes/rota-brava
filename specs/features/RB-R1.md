@@ -1745,3 +1745,9 @@ O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substi
 
 **Prova:** testes que reprovam no código atual, a suíte completa e uma captura do M2 em volta da árvore.
 - **Pendente de Thiago:** jogar o M2.
+
+### Integração G31: suíte com 2 falhas (2026-11-28)
+- Em `71d69ae` a suíte completa deu `FALHOU (5937 PASS, 2)`:
+  - `radio nivel` (call_climber −9,3 LUFS): falha instável já conhecida.
+  - `G24d`, com pares novos no M1: o Actor_pilot atravessa as boias flutuantes `float_buoy#0/#1` em 15–16 cm. Também aparece o M7 × `tree_c#73`, que já está em correção com o art3d.
+- O par das boias no M1 não aparecia antes do G31. A suspeita é que a guinada do comando (`current_move_yaw`/rebase) mudou a trajetória. A correção é o **G31b**, com o `gameplay`, em `feature/rb-r1-g31b-m1-boias`.
