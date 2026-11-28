@@ -3955,7 +3955,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35.372, 22.929, -71.971)
 shape = SubResource("CylinderShape3D_418")
 
 [node name="tree_c_73_0" type="CollisionShape3D" parent="Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.3, 2.3, -25.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.3, 3.345, -25.5)
 shape = SubResource("CylinderShape3D_350")
 
 [node name="tree_c_74_0" type="CollisionShape3D" parent="Props"]

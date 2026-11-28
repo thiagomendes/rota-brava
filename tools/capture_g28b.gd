@@ -8,7 +8,7 @@ extends SceneTree
 ## luz ambiente leva quadros para assentar depois de set_night; ver docs/proposals/g28_arvores.md).
 ## Uso (Linux, Vulkan por software):
 ##   xvfb-run -a -s "-screen 0 1600x900x24" bash tools/godot.sh --path game --rendering-driver vulkan --resolution 1600x900 \
-##     --script res://../tools/capture_g28b.gd -- --out=/abs/dir [--tag=antes|depois] [--density=0.6]
+##     --script res://../tools/capture_g28b.gd -- --out=/abs/dir [--tag=antes|depois] [--density=0.6] [--only=farol,trio]
 ## Imprime "[G28B] <tag> <tomada> draw_calls=.. primitives=.. objects=.." e grava <out>/<tag>_<tomada>.png. Nao e teste.
 
 const WORLD := "res://worlds/village_v3/village_world.tscn"
@@ -22,11 +22,13 @@ const VIEWS := [
 	["margem", Vector2(0.9, 3.4), 240.0, 0.0],
 	["rua", Vector2(-4.0, -14.6), 95.0, 0.0],
 	["morro", Vector2(2.0, 16.5), 180.0, 1.2],
+	["farol", Vector2(27.6, -23.1), 52.0, 1.0],   # G28b-fix: caminho do M7 junto da tree_c#73 (24,3; -25,5)
 ]
 
 var out_dir := ""
 var tag := "antes"
 var density := 1.0
+var only: PackedStringArray = []   ## --only=farol,trio: so essas tomadas (sem o pontilhado)
 var world: VillageWorld
 var cam: Camera3D
 var extra: Array[Node] = []
@@ -38,6 +40,8 @@ func _initialize() -> void:
 			out_dir = a.trim_prefix("--out=")
 		elif a.begins_with("--tag="):
 			tag = a.trim_prefix("--tag=")
+		elif a.begins_with("--only="):
+			only = a.trim_prefix("--only=").split(",")
 		elif a.begins_with("--density="):
 			density = float(a.trim_prefix("--density="))
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -107,6 +111,8 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	for v: Array in VIEWS:
+		if not only.is_empty() and not String(v[0]) in only:
+			continue
 		var p: Vector2 = v[1]
 		var target := Vector3(p.x, _ground(p.x, p.y), p.y)
 		var camp := target + Basis(Vector3.UP, deg_to_rad(float(v[2]))) * OFFSET
@@ -128,7 +134,7 @@ func _run() -> void:
 		await _clear()
 	# pontilhado: copia da arvore G do kit entre a camera e o heroi, variante pontilhada com o fade cheio
 	var mmi := world.get_node_or_null("Kit/tree_a") as MultiMeshInstance3D
-	if mmi != null:
+	if mmi != null and (only.is_empty() or "pontilhado" in only):
 		var b2 := Basis(Vector3.UP, deg_to_rad(15.0))
 		var tg := Vector3(TRIO_P.x, _ground(TRIO_P.x, TRIO_P.z), TRIO_P.z)
 		_game_cam(tg, 15.0, 0.0)
