@@ -5,8 +5,8 @@ Para cada clipe G30 no quadro principal (hero_gestures_g30.MAIN_T) e, como medid
     pescoco (peso dominante em head/neck): pares que se cruzam (BVHTree.overlap, teste triangulo a triangulo) e a menor
     distancia de um vertice da mao a essa superficie;
   - mao x tronco (chest/spine/hips) e antebraco x cabeca, do mesmo jeito.
-Aprovado: 0 pares mao x cabeca e mao x tronco no quadro principal. Antebraco x cabeca e medido e relatado (aviso), sem
-reprovar: no look_far o antebraco passa rente a orelha (ver ticket G30).
+Aprovado: 0 pares mao x cabeca, mao x tronco e antebraco x cabeca no quadro principal E em todos os quadros (com
+--all-frames). Rodada 3 do G30: o look_far virou "apontar longe" e o antebraco nao passa mais pela orelha.
 
 Uso (le o .blend versionado; nao grava nada):
   bash tools/blender.sh --background source_art/characters/rastro_v2/rastro_v2.blend \
@@ -151,7 +151,7 @@ def main():
         fr = int(round(g30.MAIN_T[name] * FPS))
         sc.frame_set(fr)
         main_rep = audit(rig, dom)
-        ok = all(main_rep[a + "_x_" + b]["pares"] == 0 for a, b in PAIRS if a == "mao")
+        ok = all(main_rep[a + "_x_" + b]["pares"] == 0 for a, b in PAIRS)
         entry = {"quadro_principal": fr, "t_s": g30.MAIN_T[name], "medida": main_rep, "aprovado": ok}
         if all_frames:
             n = int(round(g30.DUR[name] * FPS))
@@ -166,6 +166,8 @@ def main():
                     if v.get("dist_min_mm", 9e9) < w["dist_min_mm"]:
                         w["dist_min_mm"] = v["dist_min_mm"]
             entry["todos_os_quadros"] = worst
+            ok = ok and all(v["pares_max"] == 0 for v in worst.values())
+            entry["aprovado"] = ok
         result["clipes"][name] = entry
         result["aprovado"] = result["aprovado"] and ok
         print("G30_CHECK", rig.name, name, "quadro", fr, json.dumps(main_rep), "OK" if ok else "REPROVADO")

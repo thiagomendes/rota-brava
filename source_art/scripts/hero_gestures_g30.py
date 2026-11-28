@@ -1,7 +1,9 @@
 """RB-R1 G30: gestos de fala dos herois v2 (Rastro, Pico, Leme). FK + IK de 2 ossos, 30 fps, sem root motion. PROVISORIO.
 
 Clipes (sem laco, mesmos 30 ossos do G19, nenhuma malha nova):
-  look_far 2,0 s  mao aberta na testa fazendo sombra, tronco levemente a frente, olha longe; segura ~1,5 s e volta.
+  look_far 2,0 s  APONTA LONGE (rodada 3, decisao de Thiago; o nome fica por causa do G29): ponta dos pes, tronco a
+                  frente, braco esticado para o horizonte um pouco acima dos olhos, mao esquerda na cintura, queixo
+                  erguido e cabeca virada para o dedo; segura ~1,3 s e volta.
   think    1,8 s  mao no queixo, cabeca inclinada, peso numa perna (a outra solta, ponta do pe no chao).
   nod      1,3 s  concorda com a cabeca duas vezes, com um leve balanco do corpo.
   shrug    1,4 s  ombros e maos para cima ("nao sei").
@@ -12,9 +14,9 @@ misturada com o quadro 0 do idle do proprio heroi pelo peso w(t) (0 no primeiro 
 rotacao absoluta de cada osso (slerp) e posicao do quadril (lerp); as pernas sao resolvidas de novo por IK com o tornozelo
 interpolado, para os pes nao patinarem. Assim o primeiro e o ultimo quadro sao identicos ao quadro 0 do idle.
 
-As posicoes de mao junto a cabeca (testa, queixo) vem da malha do heroi em repouso (`head_geo`): topo dos olhos, frente da
-testa/franja/capacete e frente do queixo, medidos nos vertices com peso dominante na cabeca. A mao fica abaixo da aba do
-capacete (Pico, Leme) e dos oculos erguidos (Rastro); a auditoria de interpenetracao fica em g30_check.py.
+A mao do queixo (think) vem da malha do heroi em repouso (`head_geo`: frente e base do queixo, vertices com peso dominante
+na cabeca). As opcoes de cada heroi sao conferidas na malha deformada (`solve_params`); a auditoria completa de
+interpenetracao fica em g30_check.py.
 """
 import math
 
@@ -163,34 +165,31 @@ def face(**kw):
 
 # ------------------------------------------------------------------ poses inteiras de cada gesto (w = 1)
 def _g_look_far(R, F, t, T, G):
-    """Mao direita aberta em aba na testa (palma para baixo, abaixo da aba), cabeca inclinada para a mao e queixo um pouco
-    erguido, tronco a frente; mao esquerda na cintura e NA PONTA DOS PES (rodada 2: le "espiar longe", nao continencia);
-    varre o horizonte devagar."""
-    scan = math.sin(2 * math.pi * (t - 0.35) / 2.6) * smooth(t, 0.3, 0.6)
-    toes = G.get("toes", 0.0)
-    R.hips_off = Vector((-0.010, 0.012, -0.014 + 0.30 * toes / 12.0 * 0.05))
-    R.rel("hips", eul(z=-4.0, y=-2.0))
-    # o tronco gira para a esquerda (o ombro direito vem para a frente, perto da testa) e o pescoco devolve o rosto
-    # a cabeca pode virar para a direita (olha longe para o lado da mao): a testa direita vai para perto do ombro
-    torso(R, lean=G["lean"], yaw=G["yaw"] + 2.0 * scan, roll=-3.0, head_pitch=G["hp"],
-          head_yaw=-G["yaw"] + G["hyaw"] + 5.0 * scan, head_roll=G["roll"])
-    R.rel("shoulder.R", eul(y=-G["sh_up"], z=G["sh_fwd"]))
+    """Aponta longe (rodada 3, decisao de Thiago; o nome do clipe continua look_far por causa do G29): na ponta dos pes,
+    tronco inclinado para a frente, braco direito esticado apontando o horizonte um pouco acima da linha dos olhos (mais
+    alto e mais longe que o `point`), mao esquerda na cintura (ou solta), queixo erguido e cabeca virada para o dedo.
+    Sem enfase no braco ao chegar: o "la!" subia o braco 2 graus e o antebraco do Rastro e do Pico raspava o cabelo."""
+    el, az = G["elev"], G["azim"]
+    toes = G["toes"]
+    nod = math.sin(math.pi * min(max((t - 0.42) / 0.24, 0.0), 1.0))      # so no rosto (sobrancelha)
+    R.hips_off = Vector((0.004, 0.012, -0.012 + 0.0011 * toes))
+    R.rel("hips", eul(z=-0.25 * az))
+    torso(R, lean=G["lean"], yaw=-0.30 * az, roll=2.0, head_pitch=G["chin"], head_yaw=-0.45 * az,
+          head_roll=3.0)
+    R.rel("shoulder.R", eul(y=-12.0, z=8.0))
     arms_rest(R, bend=18.0, out=8.0)
-    R.rel("upper_arm.L", eul(x=-4.0, y=12.0))
     R.evaluate()
-    palm = head_point(R, G["palm"])
-    hd = head_dir(R, G["dir"])
-    palm_reach(R, "R", palm, hd, pole=G["pole"], roll=G["wrist_roll"])
-    if G.get("hip_L"):
-        # ponta dos dedos na lateral da cintura (como a team_pose do Rastro), cotovelo para tras e para fora
+    sh = R.pos["upper_arm.R"]
+    L = R.length("upper_arm.R") + R.length("forearm.R") + R.length("hand.R")
+    e, a_ = math.radians(el), math.radians(az)
+    d = Vector((math.sin(a_) * math.cos(e), math.cos(a_) * math.cos(e), math.sin(e)))
+    reach(R, "R", sh + d * (L * G["reach"]), d, pole=(0.4, -0.3, -1.0), roll=150.0)   # mao de lado (fio para o alvo): le "aponta", nao aceno
+    if G["hip_L"]:
         reach(R, "L", Vector((-(F.v["belly"] + 0.045), 0.005, F.hz + 0.065)), (0.45, 0.05, -0.9), pole=(-1.0, -0.9, 0.3))
-    if toes > 0.1:
-        for s in "RL":
-            sx = 1 if s == "R" else -1
-            put_foot(R, s, R.rest_head["heel." + s].y, -toes, "ball", pole=(sx * 0.05, 1.0, 0.0))
-    else:
-        plant(R, heel_dy=(0.0, -0.01), dx=(0.0, 0.0))
-    return face(atenta=0.55 + 0.1 * scan), {"fist_R": 0.0, "fist_L": 0.30 if G.get("hip_L") else 0.12}
+    for s_ in "RL":
+        sx = 1 if s_ == "R" else -1
+        put_foot(R, s_, R.rest_head["heel." + s_].y, -toes, "ball", pole=(sx * 0.05, 1.0, 0.0))
+    return face(atenta=0.6, surpresa=0.15 * nod), {"fist_R": 0.0, "fist_L": 0.30 if G["hip_L"] else 0.12}
 
 
 def _g_think(R, F, t, T, G):
@@ -317,29 +316,6 @@ def make_clip(name, idle_fn, idle_T, G, hand_keys):
 
 
 # ------------------------------------------------------------------ parametros por heroi (a partir da malha)
-# mao da testa: (direcao pulso->dedos no referencial da cabeca, giro da mao) -- palma para baixo fazendo aba:
-# dedos para a frente saindo da tempora, ou dedos para dentro sobre a testa
-HAND_OPTS = (((-0.30, 0.94, 0.10), -90.0), ((-0.55, 0.80, 0.10), -90.0))
-POLES = ((1.0, -0.1, -0.1), (1.0, -0.3, 0.35), (0.6, 0.8, -0.3), (0.6, 0.5, 0.6), (1.0, 0.0, 0.8))
-LIMB_R = {"forearm": 0.048, "hand": 0.032}      # raio de folga (m) da manga/antebraco e do dorso da luva ate a cabeca
-
-
-def _clearance(R, kd):
-    """Menor folga (m) do antebraco direito e do pulso->palma ate a malha da cabeca (pontos em repouso, levados pela
-    rotacao atual da cabeca): distancia ao vertice mais proximo menos o raio do membro."""
-    inv = R.acc["head"].inverted()
-    worst = 9.0
-    segs = (("forearm", R.pos["forearm.R"].lerp(R.pos["hand.R"], 0.25), R.pos["hand.R"], 6),
-            ("hand", R.pos["hand.R"], palm_of(R, "R"), 3))
-    for kind, a, b, n in segs:
-        for i in range(n + 1):
-            p = a.lerp(b, i / n)
-            q = R.rest_head["head"] + inv @ (p - R.pos["head"])
-            _, _, d = kd.find(q)
-            worst = min(worst, d - LIMB_R[kind])
-    return worst
-
-
 def pose_rig(R):
     """Poe a pose do Rigger no Armature sem chaves (para medir a malha deformada)."""
     R.evaluate()
@@ -363,86 +339,49 @@ def _mesh_pairs(R, dom):
 
 
 def solve_params(rig, F, idle_fn, idle_T):
-    """Alvos de mao a partir da cabeca medida.
-
-    look_far: os bracos do trio sao curtos para a cabeca grande (a testa fica 0,30-0,38 m do ombro e braco + meia mao
-    medem 0,27-0,30 m), entao a mao nao alcanca o meio da testa. A cabeca inclina para a mao e pode virar para o lado
-    dela (olha longe para a direita), o ombro sobe, o tronco gira, e a mao faz aba na lateral da testa, palma para baixo e
-    dedos para a frente, abaixo da aba do capacete/oculos. Busca numa grade fixa (deterministica): o IK leva a mao ate
-    onde o braco alcanca (alvo 3 cm acima do olho); vale o ponto REAL da palma no referencial da cabeca (que passa a ser o
-    alvo do clipe). As poses de maior folga do antebraco ate a cabeca (pontos da malha) sao conferidas na malha deformada
-    (g30_check.audit); entre as sem nenhum cruzamento fica a de palma mais alta; se nenhuma, a de menos cruzamentos.
-    think: punho sob o queixo; primeira opcao (ordem fixa) sem cruzar cabeca, pescoco nem tronco na malha.
-    """
-    import os
+    """Parametros que dependem do heroi, conferidos na malha deformada (g30_check.audit), em ordem fixa (deterministico):
+    look_far (apontar longe): elevacao e azimute do braco, mao esquerda na cintura; fica a primeira opcao sem nenhum
+    triangulo da mao ou do antebraco cruzando cabeca/orelha/cabelo/pescoco, nem da mao cruzando o tronco, no quadro
+    principal (g30_check confere depois todos os quadros).
+    think: punho sob o queixo; primeira opcao sem cruzar cabeca, pescoco nem tronco."""
     import char_lib as cl
     import g30_check
-    from mathutils.kdtree import KDTree
-    pts, _ = _dominant_head_points(rig)
-    kd = KDTree(len(pts))
-    for i, p in enumerate(pts):
-        kd.insert(p, i)
-    kd.balance()
     g = head_geo(rig)
     dom = g30_check.classify(rig)
-
-    def front_at(z, x):
-        s = [p.y for p in pts if z - 0.04 <= p.z <= z + 0.03 and x - 0.07 <= p.x <= x + 0.045]
-        return max(s) if s else g["brow_front"]
-
-    G = {"geo": {k: round(v, 4) for k, v in g.items()}}
+    G = {"geo": {k: round(v, 4) for k, v in g.items()}, "toes": 12.0, "lean": 12.0, "chin": 12.0, "reach": 0.99}
     R = cl.Rigger(rig)
-    # Grade fixa: o IK leva a mao ate onde o braco alcanca (alvo 3 cm acima do olho, a frente da testa); vale a posicao
-    # REAL da palma no referencial da cabeca. Ordem: mais alta acima do olho (de 5 em 5 mm), depois maior folga do
-    # antebraco ate a cabeca; as melhores sao conferidas na malha deformada e fica a primeira sem cruzar nada.
-    combos = [(y, u, f, h) for y in (0.0, 14.0, 28.0) for u in (40.0, 55.0) for f in (0.0, 12.0) for h in (0.0, -20.0, -40.0)]
-    palm_z = min(g["eye_top"] + 0.030, g["brim_z"] - 0.026)
-    cands = []
-    for roll in (8.0, 14.0, 20.0, 26.0, 32.0):
-        for yaw, sh_up, sh_fwd, hyaw in combos:
-            for px in (0.10, 0.16, 0.22):
-                for hd, wr in HAND_OPTS:
-                    for pole in POLES:
-                        palm = Vector((px, front_at(palm_z, px) + 0.045, palm_z))
-                        G2 = dict(G, palm=palm, dir=Vector(hd).normalized(), wrist_roll=wr, roll=roll, sh_up=sh_up,
-                                  sh_fwd=sh_fwd, yaw=yaw, hyaw=hyaw, pole=pole, lean=9.0, hp=5.0)
-                        R.reset()
-                        _g_look_far(R, F, 1.0, DUR["look_far"], G2)
-                        R.evaluate()
-                        ph = R.rest_head["head"] + R.acc["head"].inverted() @ (palm_of(R, "R") - R.pos["head"])
-                        c = _clearance(R, kd)
-                        if ph.y < g["eye_front"] - 0.02 or ph.x > g["brow_side_x"] + 0.05 or ph.z > g["brim_z"] - 0.02:
-                            continue
-                        G2["palm"] = ph.copy()          # o alvo passa a ser o ponto alcancado (o clipe chega exatamente nele)
-                        G2["dz_eye"] = round(ph.z - g["eye_top"], 4)
-                        cands.append((-round(c, 3), -round(ph.z / 0.005), roll, len(cands), G2))
-    cands.sort(key=lambda c: c[:4])
-    if os.environ.get("G30_DEBUG"):
-        print("G30_DEBUG candidatos", len(cands), "melhor altura", cands[0][4]["dz_eye"] if cands else None)
     chosen, chosen_rep, tested = None, None, 0
     fallback = (10 ** 9, None, None)
-    for c in cands[:80]:
-        R.reset()
-        _g_look_far(R, F, 1.0, DUR["look_far"], c[4])
-        n, rep = _mesh_pairs(R, dom)
-        tested += 1
-        if n == 0 and (chosen is None or c[4]["dz_eye"] > chosen["dz_eye"] + 1e-6):
-            chosen, chosen_rep = c[4], rep
-        if n < fallback[0]:
-            fallback = (n, c[4], rep)
+    for hip in (True, False):
+        for el in (24.0, 30.0, 18.0):
+            for az in (40.0, 30.0, 50.0):
+                G2 = dict(G, elev=el, azim=az, hip_L=hip)
+                R.reset()
+                _g_look_far(R, F, MAIN_T["look_far"], DUR["look_far"], G2)
+                n, rep = _mesh_pairs(R, dom)
+                tested += 1
+                if n == 0:
+                    # o clipe inteiro (com a mistura do idle), de 2 em 2 quadros: a subida do braco tambem nao pode raspar
+                    fn = make_clip("look_far", idle_fn, idle_T, G2, ())
+                    T = DUR["look_far"]
+                    for i in range(0, int(round(T * 30)) + 1, 2):
+                        fn(R, F, T * i / round(T * 30), T)
+                        n_i, _ = _mesh_pairs(R, dom)
+                        tested += 1
+                        if n_i:
+                            n = n_i
+                            break
+                if n == 0:
+                    chosen, chosen_rep = G2, rep
+                    break
+                if n < fallback[0]:
+                    fallback = (n, G2, rep)
+            if chosen:
+                break
+        if chosen:
+            break
     if chosen is None:
         chosen, chosen_rep = fallback[1], fallback[2]
-    # leitura (rodada 2): mao esquerda na cintura e ponta dos pes, se a mao esquerda nao cruzar o tronco
-    for extra in ({"hip_L": True, "toes": 12.0}, {"hip_L": False, "toes": 12.0}):
-        G4 = dict(chosen, **extra)
-        R.reset()
-        _g_look_far(R, F, 1.0, DUR["look_far"], G4)
-        n4, rep4 = _mesh_pairs(R, dom)
-        tested += 1
-        base_n = sum(chosen_rep[k]["pares"] for k in ("mao_x_cabeca", "mao_x_tronco", "antebraco_x_cabeca"))
-        if rep4["mao_x_cabeca"]["pares"] == 0 and rep4["mao_x_tronco"]["pares"] == 0 and n4 <= base_n:
-            chosen, chosen_rep = G4, rep4
-            break
     # think: punho sob o queixo, a frente; procura o primeiro sem cruzar cabeca/pescoco/tronco na malha
     th_best, th_rep, th_fb = None, None, (10 ** 9, None, None)
     for zoff in (0.005, -0.012):
@@ -468,15 +407,8 @@ def solve_params(rig, F, idle_fn, idle_T):
             break
     if th_best is None:
         th_best, th_rep = th_fb[1], th_fb[2]
-    chosen = dict(chosen, chin_palm=th_best["chin_palm"], chin_dir=th_best["chin_dir"], chin_pole=th_best["chin_pole"])
-    chosen["think_rep"] = th_rep
-    R.reset()
-    _g_look_far(R, F, 1.0, DUR["look_far"], chosen)
-    R.evaluate()
-    chosen["palm_err_m"] = round((palm_of(R, "R") - head_point(R, chosen["palm"])).length, 4)
-    chosen["clear_m"] = round(_clearance(R, kd), 4)
-    chosen["mesh_rep"] = chosen_rep
-    chosen["tested"] = tested
+    chosen = dict(chosen, chin_palm=th_best["chin_palm"], chin_dir=th_best["chin_dir"], chin_pole=th_best["chin_pole"],
+                  think_rep=th_rep, mesh_rep=chosen_rep, tested=tested)
     for pb in rig.pose.bones:
         pb.rotation_quaternion = (1, 0, 0, 0)
         pb.location = (0, 0, 0)
@@ -488,15 +420,13 @@ def clips(rig, F, idle_fn, idle_T, hand_keys=("fist_R", "fist_L")):
     """{nome: (duracao, laco, fn)} e o relatorio dos parametros (vai para o info.json em "g30")."""
     G = solve_params(rig, F, idle_fn, idle_T)
     out = {n: (DUR[n], False, make_clip(n, idle_fn, idle_T, G, hand_keys)) for n in NAMES}
-    rep = {"parametros": {"cabeca_m": G["geo"], "palma_testa_m": [round(v, 4) for v in G["palm"]],
-                          "dedos_testa_dir": [round(v, 3) for v in G["dir"]], "giro_mao_graus": G["wrist_roll"],
-                          "palma_queixo_m": [round(v, 4) for v in G["chin_palm"]], "inclina_cabeca_graus": G["roll"],
-                          "ergue_ombro_graus": G["sh_up"], "ombro_a_frente_graus": G["sh_fwd"],
-                          "giro_tronco_graus": G["yaw"], "tronco_a_frente_graus": G["lean"], "queixo_erguido_graus": G["hp"], "cabeca_vira_graus": G["hyaw"], "erro_palma_testa_m": G["palm_err_m"],
-                          "folga_antebraco_cabeca_m": G["clear_m"], "palma_acima_do_olho_m": G["dz_eye"],
-                          "malha_na_busca": G["mesh_rep"], "poses_conferidas_na_malha": G["tested"],
-                          "malha_think_na_busca": G["think_rep"], "mao_esquerda_na_cintura": bool(G.get("hip_L")),
-                          "ponta_dos_pes_graus": G.get("toes", 0.0)},
+    rep = {"parametros": {"cabeca_m": G["geo"], "palma_queixo_m": [round(v, 4) for v in G["chin_palm"]],
+                          "apontar": {"elevacao_graus": G["elev"], "azimute_direita_graus": G["azim"],
+                                      "alcance_frac": G["reach"], "ponta_dos_pes_graus": G["toes"],
+                                      "tronco_a_frente_graus": G["lean"], "queixo_erguido_graus": G["chin"],
+                                      "mao_esquerda_na_cintura": bool(G["hip_L"])},
+                          "malha_look_far_na_busca": G["mesh_rep"], "malha_think_na_busca": G["think_rep"],
+                          "poses_conferidas_na_malha": G["tested"]},
            "duracao_s": dict(DUR), "quadro_principal_s": dict(MAIN_T),
            "pose_inteira_s": {n: [round(v, 3) for v in hold_window(n)] for n in NAMES}}
     return out, rep

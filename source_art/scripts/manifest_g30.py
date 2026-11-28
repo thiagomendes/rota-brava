@@ -11,8 +11,8 @@ import os
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MAN = os.path.join(REPO, "source_art", "manifest.json")
 NOTE = ("RB-R1 G30 (2026-11-28): gestos de fala look_far, think, nod, shrug e explain (1,3-2,0 s, sem laco), comecando e "
-        "terminando no quadro 0 do idle; mao da testa e do queixo a partir da malha da cabeca, conferida na malha "
-        "deformada (g30_check.py). Malha, materiais, texturas, ossos e clipes antigos sem mudanca (regravados por "
+        "terminando no quadro 0 do idle; look_far = apontar longe (rodada 3, decisao de Thiago); mao do queixo a partir "
+        "da malha da cabeca; mao e antebraco sem cruzar cabeca nem tronco em nenhum quadro (g30_check.py). Malha, materiais, texturas, ossos e clipes antigos sem mudanca (regravados por "
         "build_%s_v2.py --anim-only; g30_compare_glb.py). PROVISORIO.")
 NEW_SRC = ["source_art/scripts/hero_gestures_g30.py", "source_art/scripts/g30_check.py", "source_art/scripts/g30_compare_glb.py",
            "source_art/scripts/g30_dev.py", "source_art/scripts/compose_g30.py", "tools/capture_g30.gd"]
