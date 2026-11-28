@@ -182,6 +182,7 @@ func _apply_global() -> void:
 	vp.msaa_3d = int(_pick(p, "msaa_3d", o["msaa_3d"])) as Viewport.MSAA
 	vp.mesh_lod_threshold = float(_pick(p, "lod_threshold", o["lod_threshold"]))
 	Engine.max_fps = int(_pick(p, "max_fps", o["max_fps"]))
+	_apply_foliage_density()
 	# Sombra direcional: so chama o RenderingServer quando o nivel pede (alto nao toca no atlas).
 	if p.get("dir_shadow_size") != null:
 		RenderingServer.directional_shadow_atlas_set_size(mini(int(p["dir_shadow_size"]), int(o["dir_shadow_size"])), bool(o["dir_shadow_16"]))
@@ -222,6 +223,7 @@ func _apply_tree(root: Node) -> void:
 func apply_node(n: Node) -> void:
 	var p := params()
 	if n is WorldEnvironment:
+		_apply_foliage_density()  # mundo carregando: material das placas (se ja existe) acompanha o nivel
 		var env := (n as WorldEnvironment).environment
 		if env == null:
 			return
@@ -266,6 +268,19 @@ func apply_node(n: Node) -> void:
 		var end := float(n.get_meta(META)["end"])
 		if end > 0.0:
 			g.visibility_range_end = end * float(_pick(p, "foliage_range_scale", 1.0))
+
+
+## M1-P1b: densidade das placas de folhagem das arvores (G28b). Fonte unica: WV2Materials.FOLIAGE_DENSITY (tabela do
+## dono do material, junto do shader que a usa); aqui so se escolhe a linha pelo nivel. Nivel sem linha = 1,0. O valor
+## estatico tambem vale para o material criado depois (o mundo carregando em seguida le WV2Materials.foliage_density).
+func foliage_density_for(lv: String) -> float:
+	return float(WV2Materials.FOLIAGE_DENSITY.get(lv, 1.0))
+
+
+func _apply_foliage_density() -> void:
+	var d := foliage_density_for(level)
+	if not is_equal_approx(WV2Materials.foliage_density, d) or WV2Materials._cache.has("wv2_leafcard"):
+		WV2Materials.set_foliage_density(d)
 
 
 static func _radiance_enum(px: int) -> int:
