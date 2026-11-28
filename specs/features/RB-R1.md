@@ -1326,3 +1326,33 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
   - o antebraço encosta na orelha no `look_far`;
   - ninguém viu em movimento: só quadros parados;
   - suíte completa não rodada.
+
+#### G30, rodada 2 (`art3d`, mesma branch, 2026-11-28; responde à revisão: aprovado com ressalvas)
+- **1. Estalo no `explain` (corrigido).** A causa foi medida no Blender, em `hero_gestures_g30._g_explain` (passo angular por quadro, só a pose do gesto). A ponta da mão saía do repouso em linha reta, com o braço quase esticado. Perto da extensão máxima, o IK de 2 ossos joga o cotovelo para fora de repente: `upper_arm.R` dava 17,6 → 25 → 33,6 → 3,7° por quadro entre 0,30 e 0,40 s.
+  - **Correção:** os braços vão direto para a pose à frente, e a entrada fica só na mistura com o idle, que é por rotação de osso (slerp).
+  - **Depois, no Pico:** `upper_arm.R` dá 1,9 → 5,2 → 7,7 → 9,5 → 10,5 → 10,8 → 10,4 → 9,2 → 7,3 → 4,3°, um arco contínuo.
+  - **Tira:** `captures/g30/tira_explain_pico.png`, 6 quadros de 0,1 a 0,6 s, vista e contínua.
+- **2. Teste de passo angular** (`test_characters`, só clipes G30, todos os ossos): a variação do passo angular global entre quadros consecutivos deve ficar em até 15°. No GLB anterior à correção ele reprovou `pico/explain` (31,0° em `upper_arm.R`, quadro 12). No GLB atual, o pior caso dos 15 clipes é 8,2° (`leme/explain`, `forearm.R`); `pico/explain` dá 4,2°. O tremor da Leme no `explain` saiu com a mesma correção.
+- **3. Limite de posição.** O passo máximo continua 8 cm por quadro, e o porquê ficou escrito no teste:
+  - No `look_far` a mão sobe cerca de 0,6 m do quadril à testa numa entrada de 0,40 s. O clipe tem no máximo 2,0 s e precisa segurar cerca de 1,3 s.
+  - Com rampa smoothstep, o pico é 1,5 × 0,6 / 0,4 = 2,25 m/s, ou 7,5 cm por quadro (medido: 72,5 mm). Para ficar em 4 cm seriam ≥ 0,7 s só de entrada.
+  - Teste novo para provar que é rampa e não salto: a variação do passo de posição entre quadros fica em até 3 cm (aceleração ≤ 27 m/s²). Medido: `look_far` 19,6–24,2 mm, `explain` 16,5–18,0 mm, `think` até 18,9 mm.
+  - Depois da correção, `explain` caiu de 66–70 mm para 40–46 mm de passo máximo.
+- **4. `look_far`: 0 pares de antebraço × cabeça não deu sem mexer na malha.** Buscas por script, todas com conferência na malha deformada:
+  - **(a) Aba à frente da sobrancelha** (palma para baixo, dedos atravessando a testa, cotovelo para fora e para a frente, ombro para a frente, tronco girando, cabeça erguida, inclinada de −20 a 18° e virando de −15 a 45°): 4335 e depois 417 poses alcançáveis no Rastro. Nenhuma das 100 + 150 conferidas na malha ficou sem cruzar: o antebraço passa na frente do rosto (246 a 450 pares, grupos `face`/`skin`).
+  - **(b) Aba na lateral da testa** (a da rodada 1): o antebraço passa pela orelha.
+  - **Conta:** com braço + meia mão de 0,27–0,30 m e a testa a 0,30–0,38 m do ombro, o antebraço só chega à altura da testa colado ao rosto ou à orelha.
+  - **Ficou:** a pose (b), com o que a revisão sugeriu para a leitura: mão esquerda na cintura, ponta dos pés (12°), tronco à frente e queixo erguido.
+  - **Antebraço × cabeça no quadro principal:** Rastro 34 pares (máximo no clipe 43), Pico 49 (70), Leme 44 (44); são a manga/punho contra a orelha.
+  - **Mão × cabeça e mão × tronco:** 0 em todos os quadros. A mão esquerda na cintura fica a 50,9 / 7,6 / 66,4 mm do tronco.
+  - **Para zerar:** é preciso mexer na malha (orelha menor ou mais para trás, braço mais longo) ou aceitar um gesto que não leve a mão à testa. Fica para Thiago decidir.
+- **Prova:**
+  - `g30_compare_glb.py` deu IGUAL nos três (malhas, materiais, texturas, 30 ossos e todas as animações antigas, diferença 0).
+  - `g30_check.py --all-frames`: saída 0 nos três.
+  - `bash tools/test.sh characters,assets`: `OK (1904 PASS, 0 FALHA(S))`.
+  - Capturas novas em `captures/g30/`: `prancha_look_far_explain.png` (frente e 3/4), `tira_explain_<heroi>.png`, `prancha_principal.png`.
+- **Fraco:**
+  - antebraço na orelha no `look_far`, nos três;
+  - a mão esquerda "na cintura" fica mais afastada do corpo que apoiada (Rastro e Leme);
+  - pela leitura de frente, o `look_far` ainda pode ser lido como continência; nas pranchas, a cabeça inclinada e a ponta dos pés ajudam pouco;
+  - nada foi visto em movimento.
