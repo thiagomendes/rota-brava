@@ -1306,3 +1306,18 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
   - tabela de custo contra a árvore atual e LOD distante para celular;
   - pontilhado G24a2 funcionando;
   - um close a 3 m do herói.
+
+### G30 · decisão de Thiago sobre o `look_far` (2026-11-28)
+- A rodada 2 corrigiu o estalo do `explain` e criou o teste de passo angular. No `look_far` sobrou um problema: o antebraço atravessa a orelha (34, 49 e 44 pares). A conta mostra que não existe pose com a mão na testa sem mexer na malha, porque braço + meia mão mede 0,27–0,30 m e a testa está a 0,30–0,38 m do ombro. Visto de frente, o gesto ainda parece continência.
+- **Decisão de Thiago:** trocar por **"apontar longe"**. O herói fica na ponta dos pés, com o tronco inclinado e o braço esticado para o horizonte, e não leva mais a mão à testa. O nome do clipe continua `look_far`. A rodada 3 fica com o art3d.
+
+### G29 · revisão 1 (reviewer): APROVADO COM RESSALVAS → rodada 2
+- **Defeito:** qualquer toque na tela pula a fala, até no joystick (`touch_controls.gd:297-303`).
+- **Riscos e ajustes pedidos:**
+  - `aloft` só é limpo em dois lugares;
+  - o teste do M5 mede o corpo, não a cabeça;
+  - o rosto sai fora do centro na captura;
+  - o indicador do aside fica alto demais.
+- **Instabilidade:** `test_audio_radio_level` e `test_cutscene_g21i` (9b/9c) falharam às vezes na suíte cheia. Ainda não foi apurado se já falhavam na base.
+- O ERROR `village_world.tscn:7` no filtro `ui_glyphs,ui_study` foi confirmado como já existente na base `dfa7f9b`.
+- A rodada 2 fica com o gameplay.
