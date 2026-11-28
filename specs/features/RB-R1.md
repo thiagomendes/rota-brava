@@ -1417,3 +1417,13 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
   - não medi em GPU real.
 - **Suíte completa:** `bash tools/test.sh` deu `RESULTADO: OK (5528 PASS, 0 FALHA(S))` em 587 s, com 0 SCRIPT ERROR.
 - **Pendente de Thiago:** ver no jogo e no tablet.
+
+#### G28b · parecer do reviewer (2026-11-28, `ca5e721`): APROVADO COM RESSALVAS
+- **Suíte:** `bash tools/test.sh` → `RESULTADO: OK (5528 PASS, 0 FALHA(S))`, sem instável a repetir.
+- **Determinismo:** rebuild numa cópia limpa (`git archive HEAD`; `build_world_v2.py -- --no-tex`, rc 0). Os GLBs, o `village_collision.tscn` e os sha do manifesto saíram iguais aos commitados. O `village_world.tscn` difere só em ruído de float (`-4.37e-08` ↔ `6.12e-17`, `0` ↔ `-0`), e o `.blend` difere em bytes, como é normal. O ruído descartado não esconde mudança necessária. Diff do `village_collision.tscn`: renumeração de sub-recursos e alturas dos cilindros.
+- **Colisão:** os troncos têm 2,0 a 2,85 m antes da escala, e o pulo é de 0,42 m (`member_actor.gd:33`). Ninguém sobe neles. `test_motion_audit` passou. `bash tools/prop-overlap.sh` deu 0 pares, 0 flutuando e 0 partes soltas em M1–M8, e o varal do M2 (G18) continua preso na corda real.
+- **Shader:** scissor sem blend e sem `depth_draw`/`blend`. A sombra usa o mesmo fragment com `ALPHA_SCISSOR_THRESHOLD`. A variante pontilhada é coberta pelo `test_occlusion_shaders`. Densidade: a base e a pontilhada são atualizadas (`wv2_materials.gd:172-179`), e a sombra herda do mesmo material. Noite e festival não tocam o leafcard, como o critério pede.
+- **Ressalva 1:** `source_art/environment_v2/PROVENANCE.md` não lista `wv2_tree_e.py` nem `wv2_leafcard.py` na tabela "Fontes" (o manifesto lista). Retorno: art3d acrescenta as 2 linhas.
+- **Ressalva 2:** no "trio dia/noite depois", a copa no canto superior esquerdo vem da tomada de captura (`tools/capture_g28b.gd:18,21`: trio em (-1, 11,8), yaw 15°). Não é o enquadramento fixo de uma cutscene. Um jogador pode parar ali, e a copa não tem colisor, então a câmera não desvia. Pendente: Thiago julga no jogo.
+- **Observação (anterior ao G28b):** o build não regrava `nota_arte_cenas` em `world_v3_village_scenes` no manifesto. O commit preservou a nota à mão.
+- **Pendente de Thiago:** visual, densidade 0,6 e tablet.
