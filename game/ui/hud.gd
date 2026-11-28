@@ -127,6 +127,8 @@ var options_open: bool = false
 var _queue: Array[Dictionary] = []
 var _speaking: bool = false
 var _skip_current: bool = false
+## G29: chave em exibicao ("" se nenhuma).
+var _current_key: String = ""
 ## C2: fim da ultima fala (ms) e janela em que `interact` e ignorado depois dela (o mesmo E nao vira acao).
 const SPEECH_GRACE_MS := 250
 var _speech_end_ms: int = -100000
@@ -1058,6 +1060,33 @@ static func line_seconds(key: String, voice_s: float = 0.0, params: Dictionary =
 	return line_seconds_for_text(Loc.t(key, params), voice_s + extra)
 
 
+## G29: retangulo da caixa da legenda na tela (vazio se escondida).
+func subtitle_rect() -> Rect2:
+	return _sub_panel.get_global_rect() if _sub_panel != null and _sub_panel.is_visible_in_tree() else Rect2()
+
+
+## G29: chave da proxima fala na fila ("" se vazia).
+func next_key() -> String:
+	return String(_queue[0]["key"]) if not _queue.is_empty() else ""
+
+
+## G29: tira da fila (sem tocar) as falas cuja chave `drop.call(key)` aceita; devolve quantas saiu.
+func drop_queued(drop: Callable) -> int:
+	var before := _queue.size()
+	_queue = _queue.filter(func(e: Dictionary) -> bool: return not bool(drop.call(String(e["key"]))))
+	return before - _queue.size()
+
+
+## G29: a chave esta na fila ou em exibicao?
+func has_pending(key: String) -> bool:
+	if _speaking and _current_key == key:
+		return true
+	for e in _queue:
+		if String(e["key"]) == key:
+			return true
+	return false
+
+
 func skip_line() -> void:
 	_skip_current = true
 	if voice_stop_hook.is_valid():
@@ -1134,6 +1163,7 @@ func _pump() -> void:
 		var text := _sub_text.text
 		_hint_active = bool(entry["hint"])
 		_skip_current = false
+		_current_key = String(entry["key"])
 		line_started.emit(String(entry["key"]))
 		var voice_len := 0.0
 		if voice_hook.is_valid():
@@ -1147,6 +1177,7 @@ func _pump() -> void:
 			if not pause_open:
 				t += get_process_delta_time()
 		_hint_active = false
+		_current_key = ""
 		line_finished.emit()
 	_sub_panel.visible = false
 	_speaking = false

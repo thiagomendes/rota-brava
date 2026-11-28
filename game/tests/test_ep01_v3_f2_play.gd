@@ -255,6 +255,11 @@ func _look_and_ring() -> void:
 	await _wait(Hud.HANDOFF_MIN_SECONDS + 0.1)
 	main.hud._confirm_handoff()
 	await _wait(Ep01V3Main.TEAM_POSE_SECONDS + 0.2)
+	# G29: fala de historia travada (aqui a do inicio do M2) segura o olhar; ele vem logo depois dela
+	var t3 := 0.0
+	while (main.speech_locked or not g.looking) and t3 < 8.0:
+		await r.tree.process_frame
+		t3 += r.tree.root.get_process_delta_time()
 	r.check(main.active_member == &"climber" and g.looks_done == before + 1 and g.looking,
 		"f2 P2: depois da troca de heroi a camera mostra o alvo (%d -> %d)" % [before, g.looks_done])
 	await _free(main)

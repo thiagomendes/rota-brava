@@ -1571,3 +1571,97 @@ O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substi
 - **Ressalva 2:** no "trio dia/noite depois", a copa no canto superior esquerdo vem da tomada de captura (`tools/capture_g28b.gd:18,21`: trio em (-1, 11,8), yaw 15°). Não é o enquadramento fixo de uma cutscene. Um jogador pode parar ali, e a copa não tem colisor, então a câmera não desvia. Pendente: Thiago julga no jogo.
 - **Observação (anterior ao G28b):** o build não regrava `nota_arte_cenas` em `world_v3_village_scenes` no manifesto. O commit preservou a nota à mão.
 - **Pendente de Thiago:** visual, densidade 0,6 e tablet.
+#### Evidência G29 (`gameplay`, 2026-11-28, branch `feature/rb-r1-g29-fala-foco`, sem merge; nada foi ouvido nem jogado no aparelho)
+- **Classificação** (`class` em cada fala do trio em `ep01_v3_dialogue.json`, revisável à mão): **39 story / 86 aside**. Regra aplicada: falas de herói em `mission_start`/`mission_done`/`step_done`, chamados `ep01.call.*` e descobertas (`paw_examined`, `boot_examined`, `paw_followed`, `piece_found`, `piece_hung`, `stream_followed`, `icons_read`, `feather_followed`, `compass_read`, `fish_recovered`, `fish_recovered:end`, `lens_found`, `pup_rescued`) → story. Apontar passo, ponte, troca, sucesso/oops/torcida e reações curtas do meio da ação (`piece_freed`, `leaves_pulled`, `take_cart`, `boat_boarded`, `buoy_passed`, `rope_thrown`, `boat_lit`) → aside. Rádio (Lumi), narrador e figurantes não têm `class`.
+- **Story com `look_at` e `gesture`** (gesto tocado agora = primeiro clipe que o modelo tem; "desejado G30" entra sozinho quando o clipe existir; sem nenhum, idle):
+
+| Fala | olha para | gesto agora | desejado (G30) |
+|---|---|---|---|
+| `ep01.arrival.pilot.no_captain` | M0_BoatDocked | react_surprise | - |
+| `ep01.dock.tracker.small_print` | câmera | idle | - |
+| `ep01.dock.tracker.boot_captain` | M1_EmptyMooring | point | - |
+| `ep01.dock.tracker.two_trails` | M1_BootPrint | inspect | - |
+| `ep01.bank.tracker.pup_village` | M2_Clothesline | point | - |
+| `ep01.bank.pilot.pup_clothes` | M2_Clothesline | react_surprise | - |
+| `ep01.bank.tracker.wet_paw` | M2_ReedsPiece | point | - |
+| `ep01.bank.tracker.next_clue` | câmera | inspect | think |
+| `ep01.bank.pilot.m2_done` | câmera | celebrate | - |
+| `ep01.plaza.tracker.no_water` | M3_UpperBasin | react_surprise | - |
+| `ep01.plaza.tracker.dry_stream` | M3_ChannelStart | inspect | - |
+| `ep01.plaza.tracker.ball_stuck` | M3_Grate | point | - |
+| `ep01.plaza.climber.m3_done` | câmera | celebrate | - |
+| `ep01.market.tracker.read_icon` | M4_Stall_Apple | point | explain |
+| `ep01.street.climber.gull_fish` | M5_ShedRoof | point | - |
+| `ep01.street.tracker.feathers` | M5_FeatherTrail_1 | inspect | - |
+| `ep01.street.pilot.compass_west` | M5_ShedRoof | point | - |
+| `ep01.street.climber.fish_got` | câmera | idle (peixe na mão) | - |
+| `ep01.street.climber.sees_boat` | M6_Dinghy | point | look_far |
+| `ep01.bay.tracker.go_boat` | M6_BoatStart | point | - |
+| `ep01.lighthouse.pilot.lamp_off` | M7_LanternPivot | look_up | - |
+| `ep01.lighthouse.tracker.lens` | M7_Lens | point | - |
+| `ep01.lighthouse.climber.pup_safe` | câmera | idle (filhote na mão) | - |
+| `ep01.festival.tracker.cheer` | câmera | celebrate | - |
+| `ep01.bank.tracker.pup_to_line` | M2_Clothesline | point | - |
+| `ep01.arrival.tracker.clue_dock` | M1_BenchClue | point | - |
+| `ep01.dock.pilot.captain_rowed` | M1_EmptyMooring | point | explain |
+| `ep01.dock.climber.go_line` | câmera | wave | nod |
+| `ep01.team.tracker.follow_1` | câmera | idle | - |
+| `ep01.plaza.tracker.ball_rolls` | câmera | react_surprise | - |
+| `ep01.market.pilot.we_help` | câmera | wave | nod |
+| `ep01.market.tracker.gull_where` | câmera | look_up | think |
+| `ep01.market.climber.see_gull` | M5_Weathervane | look_up | look_far |
+| `ep01.street.tracker.captain_knows` | câmera | idle | think |
+| `ep01.bay.climber.lighthouse_high` | M7_Gallery | look_up | look_far |
+| `ep01.lighthouse.climber.pup_hug` | câmera | idle | - |
+| `ep01.lighthouse.pilot.to_party` | M8_FestaPlaza | point | - |
+| `ep01.festival.tracker.pup_home` | câmera | wave | explain |
+| `ep01.call.team_go` | câmera | team_pose | - |
+
+- **Como ficou.**
+  - Fala story de herói fora de cena (`Ep01V3Main._on_line_started`): trava (`speech_locked`; `blocked()` verdadeiro), o herói em controle e o falante param (`MemberActor.speech_hold`: sem andar e sem pulo; seguidores continuam na formação), o falante vira para `look_at` (ou para a câmera) e toca o gesto, e o `CameraRig` entra no foco (`focus_on`): rosto a 2,1 m, um pouco de lado e do lado do olhar, mistura de 0 a 1 em 1,1 s (0,7 s linear com movimento reduzido), passo da câmera limitado a 0,24 m por quadro de física, `avoid()` contra estrutura. A trava solta no `line_finished` (a menos que a próxima da fila também seja story) e a câmera volta pelo mesmo limite. Fala durante cena, a bordo ou com o barco em controle não trava.
+  - `interact` (Input Map) pula a fala travada; no toque, um toque em qualquer lugar da tela manda `interact` (`TouchControls`).
+  - Fila: continua a fila única do HUD (duas falas nunca juntas). Regra nova: quando entra uma story, os comentários (aside) de herói ainda na fila saem; comentários novos esperam a vez.
+  - Aside: indicador sobre a cabeça do falante (retrato da legenda num disco com aro na cor do herói, `Sprite3D` sem teste de profundidade); some com a fala.
+  - Ações: `Ep01V3Land._speech_gate()` antes de cada `_act_begin` (a ação pedida espera a fala acabar; a Land fica ocupada na espera). Falas story ditas no meio de uma ação esperam sair (`say_and_wait`): `fish_got`, `sees_boat` (no telhado, antes da descida), `pup_safe`, `wet_paw`. `next_clue` ficou com `say` (dita no fim do pendurar; com espera o G19 passava de 3 s).
+  - Olhar dirigido (`guide`) não começa com a fala travada; começa depois dela.
+  - Bot: escuta 0,8 s e pula a fala travada (`speech_skips`).
+- **Leme no telhado (causa).** O teleporte de reagrupar seguidor (`_update_followers` → `follower_teleport_point`) aceitava qualquer ponto no nível do líder; com o Pico parado no telhado, a Leme longe ou fora da vista ia para o telhado. A troca de herói (`handoff_point`) fazia o mesmo. Agora `MemberActor.aloft` (liga em `_climb_chain` acima de 0,6 m de onde subiu; `teleport` desliga) bloqueia o teleporte de seguidor, o reagrupar da ponte e o teleporte da troca. Medido no código antigo com o mesmo teste: seguidores subiram 0,68 m (M2), 1,48 m (M3), 2,90 m (M5), 6,93 m (M7) e a Leme na troca 0,68/1,44/7,03 m; agora 0,00 m nos quatro.
+- **Fala fora de hora (M5).** Com `say` simples (código antigo), "Daqui de cima vejo o bote" começava com o Pico a 4,4 m de onde foi dita (já descido); agora começa no telhado (2,92 m acima da rua), com trava, olhando o bote (0,0°) e o gesto `point`.
+- **Testes.** `game/tests/test_ep01_v3_g29.gd` (50 PASS): classificação; trava, andar/pular sem efeito, `interact` pula; trava dura a fala (3,07 s normal, 3,05 s reduzido; `Hud.line_seconds` 3,00 s); foco chega ao rosto; maior passo da câmera 0,240 m nos dois modos (≤ 0,25); rádio e narrador sem trava nem foco; indicador do aside; fila com 0 sobreposições e o aside velho fora; 0 ações começadas com trava; pausa no foco; cena sem trava; M5 bote; posição do falante no início de toda story do M5 (< 1 m de onde foi dita); seguidores no chão em M2, M3, M5, M7. No código antigo o arquivo nem carrega (usa a API nova); os números "antigos" acima vieram de desligar só a correção correspondente.
+- Ajustes em testes antigos pelo comportamento novo: `test_ep01_v3_f2_play` (o olhar depois da troca espera a fala story do M2), `test_movement` (limpa as falas do M0 antes de medir) e `test_prop_overlap` (`_m2_act` pula a fala travada).
+- **Capturas** (câmera do jogo, `tests/capture_g29.tscn`, `captures/g29/`): `g29_b_inicio_foco_rosto.png` (início do M5, Pico em foco com a legenda) e `g29_d_aside_indicador.png` (comentário do Rastro com o indicador acima dele). Também `g29_a_*` e `g29_c_*` (entrada do foco e volta ao seguir).
+- **Fraco / falta:**
+  - O falante vira o corpo inteiro; a cabeça não gira à parte (não há osso de cabeça controlado).
+  - Indicador do aside em captura: legível, mas parece "quadro" sobre o cenário; `ux` deve revisar tamanho e altura (1,5 m).
+  - O passo da câmera bate no limite (0,240 m) na ida: em distâncias grandes a transição fica mais longa que 1,1 s. Com movimento reduzido a transição não é "curta" quando a câmera está longe.
+  - Clipes do G30 (`look_far`, `think`, `nod`, `explain`) ainda não existem; só a reserva toca. Não verifiquei clipe por herói além do `point` do Pico.
+  - Fala story dita fora de ação, com a fila cheia, ainda pode sair um pouco depois do momento (a trava garante que o herói não se mexe durante ela, não que ela comece na hora).
+- **Suíte:** `bash tools/test.sh ep01_v3_g29` → `OK (50 PASS)`. `bash tools/test.sh` (completa, Linux, no `9412fdf`) → `RESULTADO: OK (5554 PASS, 0 FALHA(S))` em 737 s. `bash tools/test.sh ep01_v3,cutscene,camera,ui` → 1103 PASS e 0 falha de teste, mas reprovado por 1 `ERROR: Parse Error ... village_world.tscn:7` no fim do processo. **Esse erro não é do G29:** `bash tools/test.sh ui_glyphs,ui_study` reprova igual na base `98dbcf6` (2 de 2 vezes). O menu do `test_ui_study` deixa um carregamento em segundo plano da vila, e o processo sai no meio dele quando esse arquivo é o último do processo. Na base, o mesmo filtro passou porque a divisão em processos foi outra. Dono sugerido: `build-qa` (esperar o `SceneLoader` antes de sair, em `run_tests.gd`).
+- **G30 (aviso do lead, 2026-11-28):** `look_far`/`explain` voltaram para correção. As falas continuam marcadas com o gesto desejado; enquanto o clipe não existe, toca a reserva da ficha ou idle. O teste do M5 aceita `look_far` ou `point` e não depende do G30. Atenção: quando `look_far` entrar no modelo, ele toca direto no foco; se ainda não estiver corrigido, tirar `look_far` da ficha.
+
+#### G29 rodada 2 (ressalvas da revisão, `gameplay`, 2026-11-28)
+1. **Toque que pula a fala:** só pula no botão agir (com a camada de toque visível) ou na caixa da legenda (`TouchControls.skips_speech_at`, `Hud.subtitle_rect`). Joystick, pulo e arrasto de câmera não pulam. O teste `G29 r2 toque` reprova no código da rodada 1: 3 falhas (joystick, pulo e câmera pulavam a fala).
+2. **`aloft` limpo:** `MemberActor.refresh_aloft()` desliga quando o herói já não está 0,6 m acima de onde subiu. É chamado na escalada abortada (`_climb_chain`, `return false`), no `_act_end`, no `clear()` e a cada quadro com `is_on_floor()`. Ele só desliga, nunca liga: se a ação terminar com o Pico ainda no telhado, ele continua "no alto". Medido:
+   - descida abortada perto do chão: `aloft` false;
+   - o reagrupar volta a trazer a Leme (1,6 m do Pico);
+   - queda da beirada até o chão: `aloft` false.
+3. **Cabeça:** o teste mede o osso `head`. O eixo da frente é calibrado na pose de repouso. Resultado: 3,7° até o bote (antes medíamos o corpo, 0,0°).
+4. **Enquadramento:** o foco usa a altura do osso `head` (`Ep01V3Main.head_height`) e mira 0,42 m abaixo do rosto. Na `g29_b_inicio_foco_rosto.png` o rosto ficou centrado na horizontal, no terço superior (y ≈ 200 de 720).
+5. **Indicador do aside:**
+   - retrato de 0,26 m num disco com aro e cauda na cor do falante, apontando para ele;
+   - centro a 0,35 m acima do topo da cabeça (`g29_d_aside_indicador.png`).
+6. **Instabilidade:** `bash tools/test.sh audio_radio_level,cutscene_g21i` deu 3 de 3 OK (62 PASS) na base `dfa7f9b` e 3 de 3 OK na branch. Não reproduzi a falha nem aqui nem na base.
+- **Ruído no log:** as linhas `ERROR: Lambda capture at index 0 was freed` já vinham da base: `test_ep01_v3_g19` gera 21 delas na `dfa7f9b` e 22 na branch. A suíte não conta essas linhas.
+- **Suíte:**
+  - `bash tools/test.sh ep01_v3_g29`: OK, 60 PASS;
+  - `bash tools/test.sh` (completa): `RESULTADO: OK (5564 PASS, 0 FALHA(S))` em 765 s.
+
+### G29 · re-revisão da rodada 2 (reviewer): **APROVADO** (2026-11-28)
+- `ep01_v3_g29` deu 60 PASS e a suíte completa 5564 PASS, com 0 SCRIPT ERROR.
+- Mutação: `skips_speech_at` retornando `true` gerou 3 falhas (joystick, pulo e câmera).
+- O `aloft` não fica preso em escada, rampa, queda nem escalada abortada.
+- Risco não auditado: sair andando do alto para outro terreno mais de 0,6 m acima da base deixa o `aloft` ligado até descer.
+- Sugestão, sem bloqueio: o toque pode chamar `_send(&"interact")` em vez de `skip_story_line()` direto, para ficar mais fiel à regra da Input Map.
+- Capturas: o rosto aparece no terço superior, e o indicador do aside está pequeno, com cauda.
+- Integrado em `feature/rb-r1-reorientacao`.
+- **Pendente de Thiago:** jogar.

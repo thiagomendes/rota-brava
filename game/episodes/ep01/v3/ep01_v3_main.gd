@@ -329,6 +329,7 @@ func _settle_trio() -> void:
 		if p != Vector3.INF and p.distance_to(a.global_position) > 0.3:
 			a.teleport(p + Vector3(0, 0.05, 0))
 	camera_rig.follow(controlled_node, true)
+	_refocus()
 
 
 ## Onde o heroi chamado aparece ao lado do lider (F2): o lugar de sempre (a direita, um pouco atras na vista) se tiver
@@ -535,6 +536,7 @@ func _process(delta: float) -> void:
 
 func blocked() -> bool:
 	return hud.handoff_open or hud.pause_open or hud.complete_open or posing or land.busy or controlled_node == null \
+		or speech_locked \
 		or (cutscene != null and cutscene.playing)
 
 
@@ -638,7 +640,225 @@ func say(key: String) -> void:
 	if _said_at.has(key) and _clock - float(_said_at[key]) < SAY_REPEAT_S:
 		return
 	_said_at[key] = _clock
+	var who := Ep01V3Dialogue.speaker_of(key)
+	if actors.has(who):
+		_said_pos[key] = (actors[who] as MemberActor).global_position
+	# G29 (fila): fala de historia substitui os comentarios de heroi ainda na fila (nunca toca depois de um comentario
+	# velho); comentarios novos esperam a vez como sempre. A fala de heroi so comeca quando a anterior termina (fila unica).
+	if Ep01V3Dialogue.is_story(key):
+		speech_dropped += hud.drop_queued(func(k: String) -> bool:
+			return Ep01V3Dialogue.line_class(k) == &"aside")
 	hud.say(key)
+
+
+# ---------- G29: fala de historia (trava, heroi parado, camera no rosto) e comentario (indicador) ----------
+
+## Trava ligada (fala de historia de heroi em exibicao, fora de cena).
+var speech_locked: bool = false
+var speech_speaker: MemberActor = null
+## Registro para testes: {key, speaker, story, locked, t0, t1, said_pos, start_pos}.
+var speech_log: Array[Dictionary] = []
+var speech_dropped: int = 0
+var _said_pos: Dictionary = {}
+var _aside_badge: Sprite3D
+var aside_badge_for: StringName = &""
+## Altura do indicador acima do topo da cabeca (m).
+const BADGE_ABOVE_HEAD := 0.35
+
+
+## Diz `key` e espera ela sair inteira (ou ser pulada). Usada dentro das acoes: a acao continua so depois da fala.
+func say_and_wait(key: String) -> void:
+	say(key)
+	while is_inside_tree() and hud.has_pending(key):
+		await get_tree().process_frame
+
+
+## Espera a trava soltar (as acoes nao comecam no meio de uma fala travada).
+func speech_clear() -> void:
+	while speech_locked and is_inside_tree():
+		await get_tree().process_frame
+
+
+func _story_can_lock(key: String) -> MemberActor:
+	if not Ep01V3Dialogue.is_story(key):
+		return null
+	if cutscene != null and cutscene.playing:
+		return null   # a cena tem camera propria
+	var a := actors.get(Ep01V3Dialogue.speaker_of(key)) as MemberActor
+	if a == null or a.riding_on != null or land.sailing or controlled_node == boat:
+		return null
+	return a
+
+
+func _on_line_started(key: String) -> void:
+	var who := Ep01V3Dialogue.speaker_of(key)
+	var a := _story_can_lock(key)
+	var entry := {"key": key, "speaker": who, "story": Ep01V3Dialogue.is_story(key), "locked": a != null,
+		"t0": Time.get_ticks_msec(), "t1": -1, "said_pos": _said_pos.get(key, Vector3.INF),
+		"start_pos": (actors[who] as MemberActor).global_position if actors.has(who) else Vector3.INF}
+	speech_log.append(entry)
+	_hide_badge()
+	if a != null:
+		_speech_lock(a, key)
+	else:
+		if speech_locked:
+			_speech_release()
+		if actors.has(who) and Ep01V3Dialogue.line_class(key) == &"aside":
+			_show_badge(actors[who] as MemberActor, who)
+
+
+func _on_line_finished() -> void:
+	if not speech_log.is_empty():
+		speech_log[-1]["t1"] = Time.get_ticks_msec()
+	_hide_badge()
+	# fala de historia seguida de outra: a trava continua (a camera troca de rosto sem voltar ao seguir)
+	if speech_locked and _story_can_lock(hud.next_key()) == null:
+		_speech_release()
+
+
+func _speech_lock(a: MemberActor, key: String) -> void:
+	speech_locked = true
+	speech_speaker = a
+	if guide.looking:
+		guide.end_look(false)   # sem corte: a camera sai do olhar suave para o rosto
+	hud.hide_prompt()
+	# o heroi em controle e quem fala param; os outros seguem na formacao (param sozinhos perto do lider)
+	for m: StringName in actors:
+		var o := actors[m] as MemberActor
+		if o != a and o != controlled_node:
+			continue
+		o.speech_hold = true
+		if not o.scripted and not o.airborne:
+			o.velocity.x = 0.0
+			o.velocity.z = 0.0
+	var look := Vector3.INF
+	var mk := Ep01V3Dialogue.look_at_of(key)
+	if mk != &"" and world.marker(mk) != null:
+		look = world.marker(mk).global_position
+	var cam := camera_rig.camera.global_position
+	var dir := Vector3.ZERO
+	if look != Vector3.INF:
+		dir = look - a.global_position
+		dir.y = 0.0
+	if a.scripted:
+		a.face_now(look if look != Vector3.INF else cam)
+	else:
+		a.face_point(look if look != Vector3.INF else cam)
+	for clip: StringName in Ep01V3Dialogue.gesture_clips(key):
+		if a.model != null and a.model.has_animation(clip):
+			a.play_action(clip)
+			break
+	_speech_dir = dir
+	camera_rig.focus_on(a, dir, head_height(a))
+
+
+## G29: depois de um corte de camera do proprio jogo (retomada assenta o trio), a fala travada volta ao rosto.
+var _speech_dir: Vector3 = Vector3.ZERO
+
+
+## Altura do centro do rosto (osso `head` na pose de repouso, mais metade do osso) acima dos pes; sem osso, a do rig.
+func head_height(a: MemberActor) -> float:
+	var sk: Skeleton3D = a.model.skeleton() if a != null and a.model != null else null
+	var i := sk.find_bone("head") if sk != null else -1
+	if i < 0:
+		return CameraRig.FOCUS_HEAD
+	var rest := sk.global_transform * sk.get_bone_global_rest(i)
+	return clampf(rest.origin.y - a.global_position.y + 0.08, 0.5, 2.0)
+
+
+func _refocus() -> void:
+	if speech_locked and speech_speaker != null:
+		camera_rig.focus_on(speech_speaker, _speech_dir, head_height(speech_speaker))
+
+
+func _speech_release() -> void:
+	speech_locked = false
+	speech_speaker = null
+	for m: StringName in actors:
+		(actors[m] as MemberActor).speech_hold = false
+	camera_rig.focus_off()
+
+
+## Pula a fala travada (o mesmo "agir"); false se nao ha trava.
+func skip_story_line() -> bool:
+	if not speech_locked:
+		return false
+	hud.skip_line()
+	return true
+
+
+## Indicador do comentario: retrato do falante numa plaquinha acima da cabeca (mesma imagem da legenda).
+func _show_badge(a: MemberActor, who: StringName) -> void:
+	if _aside_badge == null:
+		_aside_badge = Sprite3D.new()
+		_aside_badge.name = "AsideBadge"
+		_aside_badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_aside_badge.no_depth_test = true
+		_aside_badge.fixed_size = false
+		_aside_badge.pixel_size = 0.00012
+		_aside_badge.render_priority = 10
+		_aside_badge.shaded = false
+	var tex := hud.speaker_texture(who)
+	if tex == null:
+		return
+	if _aside_badge.get_parent() != a:
+		if _aside_badge.get_parent() != null:
+			_aside_badge.get_parent().remove_child(_aside_badge)
+		a.add_child(_aside_badge)
+	_aside_badge.texture = tex
+	_aside_badge.pixel_size = BADGE_SIZE / maxf(tex.get_width(), 1.0)
+	_badge_disc(hud.speaker_color(who))
+	# G29 r2: centro do retrato ~0,35 m acima do topo da cabeca; a cauda do disco aponta o falante
+	_aside_badge.position = Vector3(0, head_height(a) + 0.12 + BADGE_ABOVE_HEAD, 0)
+	_aside_badge.modulate = Color(1, 1, 1, 1)
+	_aside_badge.visible = true
+	aside_badge_for = who
+	_aside_badge.scale = Vector3.ONE * 0.6
+	var tw := _aside_badge.create_tween()
+	tw.tween_property(_aside_badge, "scale", Vector3.ONE, 0.2 if Options.reduced_motion() else 0.25) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Fundo do indicador: disco branco com aro na cor do falante (como o retrato da legenda), atras do retrato.
+const BADGE_SIZE := 0.26
+var _badge_ring: Sprite3D
+
+
+func _badge_disc(color: Color) -> void:
+	if _badge_ring == null:
+		_badge_ring = Sprite3D.new()
+		_badge_ring.name = "Ring"
+		_badge_ring.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_badge_ring.no_depth_test = true
+		_badge_ring.shaded = false
+		_badge_ring.render_priority = 9
+		_aside_badge.add_child(_badge_ring)
+	# disco (n x n) com cauda para baixo apontando o falante (TAIL px)
+	var n := 96
+	var tail := 26
+	var img := Image.create(n, n + tail, false, Image.FORMAT_RGBA8)
+	var c := Vector2(n, n) * 0.5
+	for y in n + tail:
+		for x in n:
+			var col := Color(0, 0, 0, 0)
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(c) / (n * 0.5)
+			if d <= 1.0:
+				col = color if d > 0.86 else Color(1, 1, 1, 0.95)
+			elif y >= n * 0.8:
+				# cauda: triangulo na cor do aro, do pe do disco ate a ponta
+				var half := (1.0 - float(y - n * 0.8) / float(n * 0.2 + tail)) * n * 0.18
+				if absf(x + 0.5 - n * 0.5) <= half:
+					col = color
+			img.set_pixel(x, y, col)
+	_badge_ring.texture = ImageTexture.create_from_image(img)
+	_badge_ring.pixel_size = BADGE_SIZE * 1.12 / n
+	_badge_ring.offset = Vector2(0, -tail * 0.5)
+
+
+func _hide_badge() -> void:
+	aside_badge_for = &""
+	if _aside_badge != null:
+		_aside_badge.visible = false
 
 
 # ---------- troca de heroi contextual ----------
@@ -673,7 +893,8 @@ func _on_handoff_confirmed() -> void:
 		return
 	var a := actors[hero] as MemberActor
 	var lead := controlled_node as MemberActor
-	if lead != null and a.global_position.distance_to(lead.global_position) > 4.0 and lead.is_on_floor():
+	# G29: com o lider no alto (escalou), o novo heroi fica no chao onde esta (nada de aparecer no telhado)
+	if lead != null and a.global_position.distance_to(lead.global_position) > 4.0 and lead.is_on_floor() and not lead.aloft:
 		a.teleport(handoff_point(lead, a))
 	posing = true
 	active_member = hero
@@ -716,7 +937,9 @@ func _update_followers() -> void:
 			hidden_for = float(_hidden_stuck.get(m, 0.0)) + dt
 		_hidden_stuck[m] = hidden_for
 		var far := d.length() > FOLLOW_FAR
-		if (far or hidden_for >= GAVE_UP_HIDDEN) and lead.is_on_floor() and not lead.airborne and not lead.scripted:
+		# G29: o lider escalou (telhado, toldo, galpao, farol): o seguidor espera no chao, nunca vai la para cima
+		if (far or hidden_for >= GAVE_UP_HIDDEN) and lead.is_on_floor() and not lead.airborne and not lead.scripted \
+				and not lead.aloft:
 			var to: Variant = follower_teleport_point(lead, a, m)
 			if to != null:
 				a.teleport(to as Vector3)
@@ -754,7 +977,7 @@ func in_camera_view(feet: Vector3) -> bool:
 ## esta no nivel do lider volta para o chao ao lado dele.
 func _regroup_followers() -> void:
 	var lead := controlled_node as MemberActor
-	if lead == null or lead.riding_on != null or not lead.is_on_floor():
+	if lead == null or lead.riding_on != null or not lead.is_on_floor() or lead.aloft:
 		return
 	for m: StringName in actors:
 		var a := actors[m] as MemberActor
@@ -884,6 +1107,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not blocked():
 			help_now()
 	elif event.is_action_pressed(&"interact"):
+		# G29: na fala travada o "agir" pula a fala e devolve o controle
+		if skip_story_line():
+			get_viewport().set_input_as_handled()
+			return
 		# G19: durante uma acao (pegar, pendurar, escalar) o mesmo "agir" acelera o resto dela.
 		if land.busy and land.skip_action():
 			get_viewport().set_input_as_handled()
@@ -910,6 +1137,8 @@ func _setup_speech() -> void:
 		return float(audio.play_line(id if id != "" else key).get("duration", 0.0))
 	hud.voice_stop_hook = func() -> void:
 		audio.stop_voice()
+	hud.line_started.connect(_on_line_started)
+	hud.line_finished.connect(_on_line_finished)
 
 
 # ---------- controle ----------

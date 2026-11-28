@@ -51,7 +51,7 @@
   - O build 2 do iPhone rodou sem o travamento.
 - **Em andamento:**
   - G28b integrado: árvore E (galhos + placas recortadas) no jogo, −33% tris, revisão APROVADO COM RESSALVAS; pendente de Thiago: visual no jogo (copa perto da câmera no trio) e densidade 0,6 no tablet.
-  - G29 (fala de herói com trava e câmera no rosto) rodada 2 com `gameplay` (toque no joystick, `aloft`, cabeça, enquadramento, indicador); depois G31 (câmera volta para trás do herói ao andar), mesmo agente.
+  - G29 integrado (fala com trava, foco no rosto, indicador do aside, aloft). G31 (câmera volta para trás do herói) rodada 2 com `gameplay` (rebase suave do latch, latch após corte, 1,0 s de frente).
   - G30 (gestos de fala) integrado: `look_far` = "apontar longe" (decisão de Thiago), `explain` sem estalo, re-revisão APROVADO COM RESSALVAS.
   - M1-I2 integrado (instalador Android; Thiago confirmou nos dois tablets). M1-P1 integrado (níveis alto/medio/baixo, detecção por GPU, descida automática única, `-Perf`); falta ligar a densidade das árvores (G28b) ao nível; pendente de Thiago medir nos tablets.
   - G18: varal do M2.

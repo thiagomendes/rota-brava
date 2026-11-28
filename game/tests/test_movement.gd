@@ -18,6 +18,7 @@ func run(runner) -> void:
 	await r.frames(3)
 	# Sem missao ativa: nenhum gatilho, gesto de ajuda ou pose interfere na medida do movimento.
 	main.current = null
+	main.hud.clear_speech()   # G29: nenhuma fala de historia trava ou vira o lider no meio da medida
 	r.check(InputMap.has_action(&"run") and InputMap.has_action(&"jump"), "mov: acoes `run` e `jump` na Input Map")
 	await _gait_and_formation(false)
 	await _gait_and_formation(true)

@@ -349,6 +349,7 @@ func clear() -> void:
 	for a in _act_actors:
 		if is_instance_valid(a):
 			a.scripted = false
+			a.refresh_aloft()   # G29: acao desmontada no meio da escalada
 			_anim_rate(a, 1.0)
 	_act_actors.clear()
 	_acts = 0
@@ -1082,6 +1083,7 @@ func _act_lift_box(a: MemberActor, stall: StringName) -> void:
 	var box := cargo_box(stall)
 	if a == null or box == null:
 		return
+	await _speech_gate()
 	var s := _act_begin(a)
 	_release_cart()
 	_update_take_cart()
@@ -1111,6 +1113,7 @@ func _act_drop_box(a: MemberActor, stall: StringName) -> void:
 	var box := carried
 	if a == null or box == null:
 		return
+	await _speech_gate()
 	var s := _act_begin(a)
 	var to := stall_drop_xf(stall, box)
 	var away := a.global_position - to.origin
@@ -1154,6 +1157,7 @@ func _act_boot(a: MemberActor) -> void:
 	if a == null or boot == null:
 		return
 	var home := boot.global_transform
+	await _speech_gate()
 	var s := _act_begin(a)
 	a.face_now(boot.global_position)
 	var L := _clip(a, &"pick_up", 1.0)
@@ -1185,6 +1189,7 @@ func _act_pull_leaves(a: MemberActor) -> void:
 	var leaves := _pieces[0] if not _pieces.is_empty() else null
 	if a == null or leaves == null:
 		return
+	await _speech_gate()
 	var s := _act_begin(a)
 	a.face_now(leaves.global_position)
 	var L := _clip(a, &"pick_up", 1.0)
@@ -1233,6 +1238,7 @@ func _act_pull_leaves(a: MemberActor) -> void:
 func _act_free_piece(a: MemberActor, piece: Node3D, down: Array) -> void:
 	if a == null:
 		return
+	await _speech_gate()
 	var s := _act_begin(a)
 	var at := piece.global_position
 	var near := Vector3(at.x, a.global_position.y, at.z)
@@ -1264,6 +1270,7 @@ func _act_free_piece(a: MemberActor, piece: Node3D, down: Array) -> void:
 func _act_find_reeds(a: MemberActor, it: Ep01Interactable, piece: Node3D) -> void:
 	if a == null:
 		return
+	await _speech_gate()
 	var s := _act_begin(a)
 	a.face_now(piece.global_position)
 	if not await _wait(_clip(a, &"inspect", 1.8), s):
@@ -1275,7 +1282,7 @@ func _act_find_reeds(a: MemberActor, it: Ep01Interactable, piece: Node3D) -> voi
 		return
 	piece.set_meta(&"freed", true)
 	_take(a, piece, true, _flat_local(piece, BASKET_FOLD[2]))
-	main.say("ep01.bank.tracker.wet_paw")
+	await main.say_and_wait("ep01.bank.tracker.wet_paw")
 	if not await _wait(L * 0.5, s):
 		_act_end(a, s)
 		return
@@ -1290,6 +1297,7 @@ func _act_to_basket(a: MemberActor) -> void:
 	var piece := carried
 	if a == null or piece == null:
 		return
+	await _speech_gate()
 	var s := _act_begin(a)
 	var target := basket_xf(piece)
 	a.face_now(target.origin)
@@ -1320,6 +1328,7 @@ func _act_from_basket(a: MemberActor) -> void:
 			piece = p
 	if piece == null:
 		return
+	await _speech_gate()
 	var s := _act_begin(a)
 	a.face_now(piece.global_position)
 	var L := _clip(a, &"pick_up", 1.0)
@@ -1343,6 +1352,7 @@ func _act_hang(a: MemberActor) -> void:
 		return
 	# cada roupa tem a vaga dela no varal (camiseta, lenco, meia: como no G18), qualquer que seja a ordem de pegar
 	var k := clampi(_pieces.find(piece), 0, 2)
+	await _speech_gate()
 	var s := _act_begin(a)
 	var back := -bench_xf().basis.z
 	if not await _step_walk(a, bench_point(k, BENCH_GROUND), s):
@@ -1439,6 +1449,7 @@ func _act_set_down(a: MemberActor) -> void:
 	var piece := carried
 	if a == null or piece == null:
 		return
+	await _speech_gate()
 	var s := _act_begin(a)
 	var to := ground_xf(piece, a)
 	a.face_now(to.origin)
@@ -1471,6 +1482,7 @@ func _act_pick_ground(a: MemberActor) -> void:
 	var piece := ground_piece
 	if a == null or piece == null or not is_instance_valid(piece) or carried != null:
 		return
+	await _speech_gate()
 	var s := _act_begin(a)
 	var at := piece.global_position
 	var away := a.global_position - at
@@ -1595,7 +1607,27 @@ func _set_busy(on: bool) -> void:
 	_sync_busy()
 
 
+## G29: subiu mais que isto escalando = no alto (seguidores esperam no chao).
+const ALOFT_DY := MemberActor.ALOFT_DY
+## G29 (teste): acoes que comecaram com a fala de historia travada (deve ficar 0).
+var acts_begun_locked: int = 0
+
+
+## G29: a acao pedida durante a fala travada espera a fala acabar; a Land fica ocupada na espera (quem espera a acao
+## acabar, como o bot e os testes, ve a espera como parte dela).
+func _speech_gate() -> void:
+	if main == null or not main.speech_locked:
+		return
+	_acts += 1
+	_sync_busy()
+	await main.speech_clear()
+	_acts = maxi(0, _acts - 1)
+	_sync_busy()
+
+
 func _act_begin(a: MemberActor) -> int:
+	if main != null and main.speech_locked:
+		acts_begun_locked += 1
 	_acts += 1
 	if a != null and is_instance_valid(a):
 		a.scripted = true
@@ -1614,6 +1646,7 @@ func _act_end(a: MemberActor, serial: int) -> void:
 	if a != null and is_instance_valid(a):
 		a.scripted = false
 		a.velocity = Vector3.ZERO
+		a.refresh_aloft()   # G29: terminou no chao = nao esta mais no alto
 		_act_actors.erase(a)
 		_anim_rate(a, 1.0)
 	if _acts == 0:
@@ -1978,8 +2011,14 @@ func _climb_to(a: MemberActor, to: Vector3, serial: int, depth: int = 0) -> bool
 
 ## Escalada do Pico por uma lista de apoios (um "agir"): trecho a trecho, sem salto. Dentro de uma acao ja aberta.
 func _climb_chain(a: MemberActor, targets: Array, serial: int) -> bool:
+	if not a.aloft:
+		a.climb_base_y = a.global_position.y
 	for p: Vector3 in targets:
-		if not await _climb_to(a, p, serial):
+		var ok: bool = await _climb_to(a, p, serial)
+		# G29: no alto (acima de ALOFT_DY do chao de onde subiu) os seguidores nao vem atras
+		a.aloft = a.global_position.y - a.climb_base_y > ALOFT_DY
+		if not ok:
+			a.refresh_aloft()   # abortou: so fica no alto se de fato ficou la em cima
 			return false
 		climb_log.append({"member": a.member, "to": p, "at": a.global_position})
 	return true
@@ -1989,6 +2028,7 @@ func _climb_chain(a: MemberActor, targets: Array, serial: int) -> bool:
 func _act_climb(a: MemberActor, targets: Array) -> void:
 	if a == null:
 		return
+	await _speech_gate()
 	var s := _act_begin(a)
 	await _climb_chain(a, targets, s)
 	_act_end(a, s)

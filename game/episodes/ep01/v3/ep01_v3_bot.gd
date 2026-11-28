@@ -42,6 +42,10 @@ var _stuck_from: Vector3 = Vector3.ZERO
 var _replans: int = 0
 var _press_t: float = 0.0
 var _hand_t: float = 0.0
+## G29: tempo escutando a fala travada antes de pular, e quantas pulou.
+const SPEECH_LISTEN_S := 0.8
+var _speech_t: float = 0.0
+var speech_skips: int = 0
 ## Depois de travar no caminho reto, este alvo so vai por A*.
 var _force_route: bool = false
 var nav: Ep01V3Nav
@@ -81,6 +85,16 @@ func _physics_process(delta: float) -> void:
 	_hand_t = 0.0
 	# F2: enquanto a camera mostra o alvo (olhar dirigido, 1,5 s) o bot espera, como quem assiste (nao pula).
 	# G9: missao concluida = conversa da ponte; o bot escuta parado (antes saia atras de emblemas da missao velha).
+	# G29: fala de historia travada: o bot escuta um pouco e pula (como o "agir" do jogador)
+	if main.speech_locked:
+		_walk(Vector3.ZERO)
+		_speech_t += delta
+		if _speech_t > SPEECH_LISTEN_S:
+			_speech_t = 0.0
+			speech_skips += 1
+			main.skip_story_line()
+		return
+	_speech_t = 0.0
 	if main.blocked() or main.current == null or main.guide.looking or not main.current.is_active():
 		_walk(Vector3.ZERO)
 		_stuck_t = 0.0

@@ -130,6 +130,20 @@ var gave_up: bool = false
 ## `airborne`, mas sem salto): sem fisica, sem selecao automatica de clipe e sem entrada. Ninguem fica preso: quem liga
 ## desliga (Ep01V3Land._act_end e clear()).
 var scripted: bool = false
+## RB-R1 G29: fala de historia travada. Sem entrada (o controlado para) e o seguidor fica parado; o corpo continua com
+## fisica (gravidade) e o clipe do gesto da fala. Quem liga desliga (Ep01V3Main._speech_release).
+var speech_hold: bool = false
+## G29: subiu por escalada (telhado, toldo, galpao, galeria): seguidores nao vem atras nem por teleporte. Liga e desliga
+## em Ep01V3Land._climb_chain; teleport() desliga.
+var aloft: bool = false
+var climb_base_y: float = 0.0
+## G29: acima disto (m) do chao de onde subiu = no alto.
+const ALOFT_DY := 0.6
+
+
+## G29: recalcula `aloft` pela altura atual (so desliga se ja nao esta no alto; nunca liga: so a escalada liga).
+func refresh_aloft() -> void:
+	aloft = aloft and global_position.y - climb_base_y > ALOFT_DY
 ## G19: o que as maos fazem ao andar e parar: &"" (nada), &"carry" (objeto nas duas maos: carry_walk/carry_idle) ou
 ## &"push" (alca do carrinho: push_cart ao andar).
 var hands: StringName = &""
@@ -174,6 +188,11 @@ func _mount_model(member_id: StringName) -> void:
 
 
 ## Toca um clipe de uma vez (agachar, tocar a pista, olhar, susto); a selecao automatica espera o fim. Retorna a duracao.
+## G29: clipe de acao/gesto tocando agora (&"" se nenhum).
+func action_playing() -> StringName:
+	return _action_anim if Time.get_ticks_msec() / 1000.0 < _action_until else &""
+
+
 func play_action(anim: StringName, speed: float = 1.0) -> float:
 	if model == null or not model.has_animation(anim):
 		return 0.0
@@ -326,7 +345,9 @@ func _physics_process(delta: float) -> void:
 		return
 	var dir := Vector2.ZERO
 	var world := Vector3.ZERO
-	if controlled:
+	if speech_hold:
+		world = Vector3.ZERO
+	elif controlled:
 		dir = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 		running = Input.is_action_pressed(&"run")
 		world = Basis(Vector3.UP, move_yaw) * Vector3(dir.x, 0.0, dir.y)
@@ -339,7 +360,7 @@ func _physics_process(delta: float) -> void:
 	var planar_v := step_planar(Vector3(velocity.x, 0.0, velocity.z), want, delta)
 	velocity.x = planar_v.x
 	velocity.z = planar_v.z
-	if controlled and Input.is_action_just_pressed(&"jump") and not MouseLock.jump_suppressed() and can_jump():
+	if controlled and not speech_hold and Input.is_action_just_pressed(&"jump") and not MouseLock.jump_suppressed() and can_jump():
 		velocity.y = JUMP_VELOCITY
 		jumping = true
 		jumps += 1
@@ -350,6 +371,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= GRAVITY * delta
 	move_and_slide()
+	# G29: voltou ao chao (caiu da beirada, desceu por fora da acao): os seguidores voltam a vir atras
+	if aloft and is_on_floor():
+		refresh_aloft()
 	if jumping and is_on_floor() and velocity.y <= 0.0:
 		jumping = false
 		_action_until = 0.0
@@ -656,6 +680,7 @@ func teleport(pos: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
 	jumping = false
+	aloft = false
 	_following = false
 	_settled = true
 	_prev_pos = pos

@@ -195,6 +195,14 @@ func button_at(p: Vector2) -> StringName:
 	return &""
 
 
+## G29: um toque em `p` pula a fala travada? So no botao agir (camada visivel) ou na caixa da legenda.
+func skips_speech_at(p: Vector2) -> bool:
+	if main == null or not main.speech_locked or hud == null:
+		return false
+	var b := button_at(p) if visible else &""
+	return b == &"act" or (b == &"" and hud.subtitle_rect().has_point(p))
+
+
 ## Botoes do HUD que continuam sendo da GUI (o dedo neles nao vira joystick nem camera).
 func _hud_owns(p: Vector2) -> bool:
 	if hud == null:
@@ -294,6 +302,13 @@ func _input(event: InputEvent) -> void:
 			_refresh()
 		return
 	_refresh()
+	# G29: na fala travada de heroi, o toque na legenda (caixa da fala) ou no botao agir pula a fala (o mesmo "agir").
+	# Joystick, outros botoes e arrasto de camera nunca pulam.
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed \
+			and skips_speech_at((event as InputEventScreenTouch).position):
+		main.skip_story_line()
+		get_viewport().set_input_as_handled()
+		return
 	if not visible:
 		_tap_skips_cutscene(event)
 		return
