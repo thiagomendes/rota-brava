@@ -19,6 +19,11 @@
      (adb logcat, a cada -PerfPoll s, por -PerfSeconds s; Ctrl+C para antes). Mostra na tela e grava em
      logs/perf-<modelo>-<data>.txt; no fim, resumo (fps medio, pior fps, p95, niveis, descidas automaticas).
 
+  7. -PerfSweep (M1-P2): varredura sem ninguem jogando. Para cada configuracao da escada (padrao abaixo, ou
+     -SweepFile com uma lista JSON), envia rb_override.json para a pasta externa do app (adb push), reinicia o
+     jogo (que vai direto para a vila com o bot), espera -SweepWarmup s, mede -SweepSeconds s lendo rb_perf.log e
+     no fim grava logs/sweep-<modelo>-<data>.md com a tabela comparativa. Apaga o override ao terminar.
+
   Codigos de saida:
     0  tudo instalado (ou -DryRun)
     1  erro (adb, gh, download, SHA-256 divergente, APK inexistente)
@@ -36,6 +41,7 @@
   pwsh tools/android-install.ps1 -DryRun
   pwsh tools/android-install.ps1 -Perf                   # instala, abre e grava as linhas RB_PERF por 5 min
   pwsh tools/android-install.ps1 -Perf -PerfSeconds 600 -All
+  pwsh tools/android-install.ps1 -PerfSweep              # instala, roda a escada de cortes na vila e grava a tabela
 #>
 [CmdletBinding()]
 param(
@@ -50,6 +56,10 @@ param(
     [switch]$Perf,
     [int]$PerfSeconds = 300,
     [int]$PerfPoll = 5,
+    [switch]$PerfSweep,
+    [string]$SweepFile = '',
+    [int]$SweepWarmup = 40,
+    [int]$SweepSeconds = 60,
     # --- so para testes (tools/tests/android-install.Tests.ps1) ---
     [Parameter(DontShow)][string]$AdbPath = '',
     [Parameter(DontShow)][string]$GhPath = '',
@@ -57,7 +67,9 @@ param(
     [Parameter(DontShow)][string[]]$Answers = $null,
     [Parameter(DontShow)][int]$WaitSeconds = 60,
     [Parameter(DontShow)][string]$BuildDir = '',
-    [Parameter(DontShow)][string]$PerfDir = ''
+    [Parameter(DontShow)][string]$PerfDir = '',
+    # tempo maximo (s) de cada chamada ao adb (install usa 10x); travou, avisa e segue
+    [int]$AdbTimeout = 60
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -65,6 +77,7 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path $PSScriptRoot -Parent
 $Tools = Join-Path $Root '.tools'
 $Package = 'com.thiagomendes.rotabrava'
+$OverrideFile = "/sdcard/Android/data/$Package/files/rb_override.json"  # igual a perf_log.android_override no JSON
 $Artifact = 'rota-brava-android-apk'
 $WantAbi = 'arm64-v8a'
 if (-not $BuildDir) { $BuildDir = Join-Path $Root 'build/android' }
@@ -140,9 +153,22 @@ $script:AdbExit = 0
 function Adb {
     # sem param(): assim "-s <serial>" passa direto ao adb em $args
     if (-not $script:HasAdb) { Write-Host "[dry-run] adb $($args -join ' ')"; $script:AdbExit = 0; return '' }
-    $out = & $adb @args 2>&1 | Out-String
-    $script:AdbExit = $LASTEXITCODE
-    return $out
+    # M1-P2r2: cada chamada com tempo maximo (adb que trava no Xiaomi nao prende a varredura)
+    $limit = if ($args -contains 'install') { $AdbTimeout * 10 } else { $AdbTimeout }
+    $job = Start-ThreadJob -ScriptBlock {
+        param($exe, [string[]]$argv)
+        $o = & $exe @argv 2>&1 | Out-String
+        [pscustomobject]@{ Out = $o; Code = $LASTEXITCODE }
+    } -ArgumentList $adb, ([string[]]$args)
+    if (-not (Wait-Job $job -Timeout $limit)) {
+        Stop-Job $job; Remove-Job $job -Force
+        Write-Warning "adb $($args -join ' ') sem resposta em $limit s; seguindo."
+        $script:AdbExit = 124
+        return ''
+    }
+    $res = Receive-Job $job; Remove-Job $job -Force
+    $script:AdbExit = if ($null -ne $res.Code) { [int]$res.Code } else { 0 }
+    return "$($res.Out)"
 }
 
 # ---------- 2. APK ----------
@@ -371,6 +397,22 @@ if ($DryRun) {
     exit 0
 }
 
+## M1-P2r2: override de medicao esquecido no tablet faria o jogo abrir direto na vila com o bot. Avisa e apaga.
+function Clear-StaleOverride([string]$serial) {
+    $null = Adb -s $serial shell ls $OverrideFile
+    if ($script:AdbExit -ne 0) { return }
+    Write-Warning "Ha um rb_override.json esquecido no aparelho $serial ($OverrideFile): sobra de uma medicao interrompida."
+    $a = Ask 'Apagar agora? (S/n)'
+    if ($a -match '^(n|nao)$') { Write-Host '  mantido (o jogo ignora o arquivo depois de 2 h).'; return }
+    $null = Adb -s $serial shell rm -f $OverrideFile
+    Write-Host '  apagado.'
+}
+function New-OverrideFile([System.Collections.IDictionary]$cfg, [string]$dir, [string]$label, [int]$validSeconds) {
+    $cfg['expires'] = [int64]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + $validSeconds)
+    $tmp = Join-Path $dir "rb_override-$label.json"
+    ($cfg | ConvertTo-Json -Compress) | Set-Content -Path $tmp -NoNewline
+    return $tmp
+}
 function Install-One($t) {
     if ($t.Abi -ne $WantAbi) { return "pulado (ABI $($t.Abi), o APK e so $WantAbi)" }
     Step "Instalando em $($t.Serial) (adb install -r)"
@@ -392,9 +434,15 @@ Para instalar esta, e preciso DESINSTALAR a anterior. Isso APAGA O SAVE do jogo 
         if ($okInst) { Write-Host 'Reinstalado (save anterior apagado).' }
     }
     if (-not $okInst) { return "falhou (adb codigo $script:AdbExit)" }
+    Clear-StaleOverride $t.Serial
     if ($Perf) {
         $null = Adb -s $t.Serial logcat -G 4M   # buffer maior (alguns Xiaomi vem com 256K); nao precisa de root; falha e ignorada
         $null = Adb -s $t.Serial logcat -c
+        # liga a medicao de render no jogo (so com override); apagado no fim do -Perf
+        $pd = if ($PerfDir) { $PerfDir } else { Join-Path $Root 'logs' }; New-Item -ItemType Directory -Force -Path $pd | Out-Null
+        $tmp = New-OverrideFile ([ordered]@{ measure = $true }) $pd 'measure' ($PerfSeconds + 3600)
+        $null = Adb -s $t.Serial push $tmp $OverrideFile
+        Remove-Item $tmp -ErrorAction SilentlyContinue
     }
     if (-not $NoLaunch) {
         $null = Adb -s $t.Serial shell monkey -p $Package -c android.intent.category.LAUNCHER 1
@@ -457,6 +505,16 @@ function Show-NoLinesDiagnosis($m) {
     elseif ($st -eq 'behind' -or $st -eq 'diverged') { Write-Host "    este APK e anterior ao M1-P1 (commit sem $M1P1Commit): ele nao escreve RB_PERF. Gere um APK novo." -ForegroundColor Yellow }
     else { Write-Host "    nao deu para comparar com $M1P1Commit (gh api respondeu '$st')." }
 }
+## M1-P2: so linhas com RB_PERF em MAIUSCULAS (o -match do PowerShell ignora caixa: "rb_perf.log" em mensagem do
+## sistema casava e o IndexOf devolvia -1 -> Substring(-1) quebrava o resumo no Redmi).
+function Get-PerfTexts([string]$raw) {
+    $out = @()
+    foreach ($l in @($raw -split "`r?`n")) {
+        $i = $l.IndexOf('RB_PERF', [StringComparison]::Ordinal)
+        if ($i -ge 0) { $out += $l.Substring($i).Trim() }
+    }
+    return $out
+}
 function Show-PerfSummary($m) {
     $lines = @($m.Lines)
     $rows = @($lines | Where-Object { $_ -match '^RB_PERF t=' })
@@ -491,8 +549,7 @@ if ($Perf) {
                     # copia em arquivo que o jogo grava na pasta externa do app (funciona em APK release, sem run-as)
                     $fileRaw = Adb -s $m.Serial shell cat $PerfFile
                     if ($script:AdbExit -ne 0) { $fileRaw = '' } else { $m.FileSeen = $true }
-                    foreach ($l in @("$raw`n$fileRaw" -split "`r?`n" | Where-Object { $_ -match 'RB_PERF' })) {
-                        $text = $l.Substring($l.IndexOf('RB_PERF')).Trim()
+                    foreach ($text in @(Get-PerfTexts "$raw`n$fileRaw")) {
                         if (-not $m.Seen.Add($text)) { continue }
                         Write-Host ("  [{0}] {1}" -f $m.Model, $text)
                         Add-Content -Path $m.File -Value $text
@@ -503,9 +560,98 @@ if ($Perf) {
                 Start-Sleep -Seconds ([math]::Max(1, $PerfPoll))
             } while ((Get-Date) -lt $end)
         } finally {
+            foreach ($m in $meas) { $null = Adb -s $m.Serial shell rm -f $OverrideFile }
             Step 'Resumo da medicao'
             foreach ($m in $meas) { Show-PerfSummary $m }
         }
+    }
+}
+
+# ---------- 7. Varredura (-PerfSweep, M1-P2) ----------
+$DefaultSweep = @(
+    [ordered]@{ label = 'base_baixo'; level = 'baixo' },
+    [ordered]@{ label = 'sem_sombra'; level = 'baixo'; sun_shadows = $false },
+    [ordered]@{ label = 'luzes_8'; level = 'baixo'; max_omni = 8 },
+    [ordered]@{ label = 'sem_grama'; level = 'baixo'; grass = $false },
+    [ordered]@{ label = 'escala_035'; level = 'baixo'; scale = 0.35 },
+    [ordered]@{ label = 'tudo_junto'; level = 'baixo'; sun_shadows = $false; max_omni = 8; grass = $false; scale = 0.35; post = $false; foliage_density = 0.3 }
+)
+function Get-SweepStats([string[]]$rows, [int]$fromT) {
+    $use = @($rows | Where-Object { $_ -cmatch '^RB_PERF t=(\d+)' -and [int]$Matches[1] -gt $fromT })
+    $val = { param($k) @($use | ForEach-Object { if ($_ -match " $k=([\d.]+)") { [double]$Matches[1] } }) }
+    $avg = { param($k) $v = @(& $val $k); if ($v.Count -eq 0) { $null } else { ($v | Measure-Object -Average).Average } }
+    $mn = @(& $val 'fps_min')
+    $px = @(& $val 'p95_ms')
+    return [pscustomobject]@{ N = $use.Count; Fps = (& $avg 'fps_avg'); FpsMin = $(if ($mn.Count) { ($mn | Measure-Object -Minimum).Minimum } else { $null })
+        P95 = $(if ($px.Count) { ($px | Measure-Object -Maximum).Maximum } else { $null }); Cpu = (& $avg 'cpu_ms'); RCpu = (& $avg 'rcpu_ms')
+        RGpu = (& $avg 'rgpu_ms'); Draws = (& $avg 'draws'); Prims = (& $avg 'prims'); Lights = (& $avg 'lights') }
+}
+function Format-Cell($v, [string]$fmt = '{0:N1}') { if ($null -eq $v) { return '-' }; return ($fmt -f $v) }
+if ($PerfSweep) {
+    $okDev = @($summary | Where-Object { $_.Result -like 'ok*' })
+    $configs = if ($SweepFile) { @((Get-Content $SweepFile -Raw | ConvertFrom-Json)) } else { $DefaultSweep }
+    $logs = if ($PerfDir) { $PerfDir } else { Join-Path $Root 'logs' }; New-Item -ItemType Directory -Force -Path $logs | Out-Null
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
+    $total = $configs.Count * ($SweepWarmup + $SweepSeconds + 5)
+    Step ("Varredura: {0} configuracoes, cerca de {1} min por aparelho. Deixe o tablet na mesa, tela ligada, sem mexer." -f $configs.Count, [math]::Ceiling($total / 60))
+    foreach ($dev in $okDev) {
+        $name = ($dev.Model -replace '[^\w.-]+', '_')
+        $raw = Join-Path $logs "sweep-$name-$stamp.txt"
+        $table = @()
+        # tela acesa durante toda a varredura (desfeito no finally) e desbloqueada
+        $null = Adb -s $dev.Serial shell input keyevent KEYCODE_WAKEUP
+        $null = Adb -s $dev.Serial shell svc power stayon usb
+        try {
+        $win = "$(Adb -s $dev.Serial shell dumpsys window)"
+        if ($win -match 'mDreamingLockscreen=true|isKeyguardShowing=true|mShowingLockscreen=true') {
+            Write-Warning "A tela de $($dev.Model) esta bloqueada."
+            $null = Ask 'Desbloqueie a tela do tablet e tecle Enter'
+        }
+        foreach ($c in $configs) {
+            $cfg = [ordered]@{}
+            if ($c -is [System.Collections.IDictionary]) { foreach ($k in @($c.Keys)) { $cfg[$k] = $c[$k] } }
+            else { foreach ($pr in $c.PSObject.Properties) { $cfg[$pr.Name] = $pr.Value } }  # -SweepFile (ConvertFrom-Json)
+            if (-not $cfg.Contains('start')) { $cfg['start'] = 'vila' }
+            if (-not $cfg.Contains('bot')) { $cfg['bot'] = $true }
+            $label = if ($cfg.Contains('label')) { "$($cfg['label'])" } else { "cfg$($table.Count + 1)" }
+            $tmp = New-OverrideFile $cfg $logs $label ($SweepWarmup + $SweepSeconds + 1800)
+            Write-Host ("  [{0}] {1}: {2}" -f $dev.Model, $label, (Get-Content $tmp -Raw))
+            $null = Adb -s $dev.Serial shell am force-stop $Package
+            $null = Adb -s $dev.Serial push $tmp $OverrideFile
+            if ($script:AdbExit -ne 0) { Write-Host "    adb push falhou; pulando $label"; continue }
+            $null = Adb -s $dev.Serial shell monkey -p $Package -c android.intent.category.LAUNCHER 1
+            Start-Sleep -Seconds $SweepWarmup
+            $gpid = Get-GamePid $dev.Serial
+            $act = "$(Adb -s $dev.Serial shell dumpsys activity activities)"
+            if (-not $gpid) { Write-Warning "    $label : o jogo nao esta rodando (pidof vazio)." }
+            elseif ($act -notmatch "(mResumedActivity|topResumedActivity)[^\r\n]*$([regex]::Escape($Package))") { Write-Warning "    $label : o jogo nao esta em primeiro plano (tela apagou ou outro app por cima)." }
+            Start-Sleep -Seconds $SweepSeconds
+            $rows = @(Get-PerfTexts "$(Adb -s $dev.Serial shell cat $PerfFile)")
+            Add-Content -Path $raw -Value (@("## $label") + $rows)
+            $st = Get-SweepStats $rows $SweepWarmup
+            $table += [pscustomobject]@{ Label = $label; Stats = $st }
+            if ($st.N -eq 0) { Write-Host "    AVISO: $label terminou com 0 janelas medidas: este degrau nao vale (o jogo nao gravou RB_PERF depois do aquecimento)." -ForegroundColor Yellow }
+            Write-Host ("    {0} janelas | fps {1} | pior {2} | p95 {3} ms | cpu {4} | render cpu {5} | gpu {6} ms" -f $st.N, (Format-Cell $st.Fps), (Format-Cell $st.FpsMin), (Format-Cell $st.P95), (Format-Cell $st.Cpu), (Format-Cell $st.RCpu), (Format-Cell $st.RGpu))
+            Remove-Item $tmp -ErrorAction SilentlyContinue
+        }
+        } finally {
+            # sempre: tira o override (senao a crianca abre o jogo na vila com o bot) e devolve a tela ao normal
+            $null = Adb -s $dev.Serial shell am force-stop $Package
+            $null = Adb -s $dev.Serial shell rm -f $OverrideFile
+            $null = Adb -s $dev.Serial shell svc power stayon false
+        }
+        $md = @("# Varredura $($dev.Model) $stamp", '', "Aquecimento $SweepWarmup s, medicao $SweepSeconds s por configuracao (vila, bot).", '',
+            '| config | janelas | fps medio | pior fps | pior p95 ms | cpu ms | render cpu ms | gpu ms | draws | prims | luzes |',
+            '|---|---|---|---|---|---|---|---|---|---|---|')
+        foreach ($row in $table) {
+            $t = $row.Stats
+            $md += ('| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} |' -f $row.Label, $t.N, (Format-Cell $t.Fps), (Format-Cell $t.FpsMin),
+                (Format-Cell $t.P95), (Format-Cell $t.Cpu), (Format-Cell $t.RCpu), (Format-Cell $t.RGpu), (Format-Cell $t.Draws '{0:N0}'), (Format-Cell $t.Prims '{0:N0}'), (Format-Cell $t.Lights '{0:N0}'))
+        }
+        $mdFile = Join-Path $logs "sweep-$name-$stamp.md"
+        Set-Content -Path $mdFile -Value $md
+        Step "Tabela: $mdFile (linhas brutas em $raw)"
+        $md | ForEach-Object { Write-Host "  $_" }
     }
 }
 if (@($summary | Where-Object { $_.Result -notlike 'ok*' }).Count -gt 0) { exit 4 }

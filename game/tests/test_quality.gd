@@ -24,6 +24,11 @@ func run(runner) -> void:
 	_test_auto_down()
 	_test_foliage_density()
 	_test_perf_file()
+	_test_override_absent()
+	await _test_override_applied()
+	_test_perf_extra()
+	_test_override_expiry()
+	await _test_lights_list()
 	q.source = saved_source
 	q.set_level(saved_level, false, false)
 	q.save_enabled = saved_save
@@ -300,3 +305,136 @@ func _test_perf_file() -> void:
 	q.perf_file_path = ""
 	q._perf_file_tried = false
 	DirAccess.remove_absolute(path)
+
+
+## M1-P2: sem rb_override.json nada muda (headless nao le; arquivo ausente ou invalido = {}).
+func _test_override_absent() -> void:
+	r.check(q.override.is_empty() and QualityService.dev_start == "" and not QualityService.dev_bot,
+		"M1-P2 headless sem --rb-override: override vazio, sem start/bot")
+	r.check(q.override_path(true) == "", "M1-P2 headless nao procura o arquivo do aparelho")
+	r.check(QualityService.load_override("").is_empty() and QualityService.load_override("user://nao_existe_rb.json").is_empty(),
+		"M1-P2 arquivo ausente = override vazio")
+	var bad := "user://rb_override_bad.json"
+	var f := FileAccess.open(bad, FileAccess.WRITE)
+	f.store_string("[1, 2")
+	f.close()
+	r.check(QualityService.load_override(bad).is_empty(), "M1-P2 arquivo invalido = override vazio")
+	for lv: String in QualityService.LEVELS:
+		r.check(q.params(lv) == (q.profiles["levels"] as Dictionary)[lv], "M1-P2 sem override params(%s) = perfil do JSON" % lv)
+	var good := "user://rb_override_ok.json"
+	f = FileAccess.open(good, FileAccess.WRITE)
+	f.store_string('{"level": "baixo", "sun_shadows": false, "start": "vila", "bot": true}')
+	f.close()
+	var o := QualityService.load_override(good)
+	r.check(o.get("level") == "baixo" and o.get("sun_shadows") == false and o.get("bot") == true, "M1-P2 override lido do arquivo")
+	DirAccess.remove_absolute(bad)
+	DirAccess.remove_absolute(good)
+
+
+func _test_override_applied() -> void:
+	var saved_level := q.level
+	var saved_source := q.source
+	q.set_level("baixo", false, false)
+	var world := (load(WORLD) as PackedScene).instantiate() as VillageWorld
+	r.tree.root.add_child(world)
+	await r.frames(2)
+	var sun := world.get_node(^"Sun") as DirectionalLight3D
+	var env := (world.get_node(^"WorldEnvironment") as WorldEnvironment).environment
+	var grass := world.find_child("grass_tuft", true, false) as MultiMeshInstance3D
+	var omnis: Array[OmniLight3D] = []
+	for n in world.find_children("*", "OmniLight3D", true, false):
+		if (n as OmniLight3D).visible:
+			omnis.append(n)
+	r.check(sun.shadow_enabled and grass.visible and env.adjustment_enabled and omnis.size() > 8,
+		"M1-P2 baixo sem override: sol com sombra, grama visivel, ajuste de cor, %d omni acesas" % omnis.size())
+	q.override = {"scale": 0.35, "sun_shadows": false, "grass": false, "post": false, "foliage_density": 0.3,
+		"max_fps": 20, "msaa": 0, "max_omni": 8}
+	q.set_level("baixo", false, false)
+	q.limit_omni(8)
+	var vp: Window = r.tree.root
+	# conta em toda a arvore: outra cena de teste ainda viva tambem tem OmniLight (as 8 mais perto podem ser dela)
+	var lit := 0
+	for n in r.tree.root.find_children("*", "OmniLight3D", true, false):
+		lit += int((n as OmniLight3D).is_visible_in_tree())
+	r.check(is_equal_approx(vp.scaling_3d_scale, 0.35) and Engine.max_fps == 20, "M1-P2 override: escala 0,35 e max_fps 20")
+	r.check(not sun.shadow_enabled and not grass.visible and not env.glow_enabled and not env.adjustment_enabled,
+		"M1-P2 override: sol sem sombra, grama oculta, sem pos-processamento")
+	r.check(is_equal_approx(WV2Materials.foliage_density, 0.3), "M1-P2 override: densidade da folhagem 0,3")
+	r.check(lit == 8, "M1-P2 override max_omni=8: %d omni acesas" % lit)
+	q.override = {}
+	q.set_level("baixo", false, false)
+	lit = 0
+	for l in omnis:
+		lit += int(l.visible)
+	r.check(sun.shadow_enabled and grass.visible and env.adjustment_enabled and lit == omnis.size()
+		and is_equal_approx(vp.scaling_3d_scale, 0.5) and Engine.max_fps == 30 and is_equal_approx(WV2Materials.foliage_density, 0.6),
+		"M1-P2 override removido: tudo volta ao baixo (%d omni)" % lit)
+	# nivel pelo override
+	q.override = {"level": "medio"}
+	var old_save := q.save_enabled
+	q.save_enabled = false
+	q._resolve_start_level()
+	r.check(q.level == "medio" and q.source == "override", "M1-P2 override level=medio forca o nivel (fonte override)")
+	q.override = {}
+	q.save_enabled = old_save
+	q.source = saved_source
+	q.set_level(saved_level, false, false)
+	world.queue_free()
+	await r.frames(1)
+
+
+func _test_perf_extra() -> void:
+	var line := QualityService.format_perf_line(10.0, 12.0, 8.0, 120.0, "baixo", 0.5, "Ep01",
+		{"cpu_ms": 9.04, "phys_ms": 1.2, "rcpu_ms": 6.5, "rgpu_ms": 70.25, "draws": 300.4, "prims": 500000.0, "objs": 210.0,
+		"lights": 12, "fps_cap": 30})
+	r.check(line.ends_with("scene=Ep01 cpu_ms=9.0 phys_ms=1.2 rcpu_ms=6.5 rgpu_ms=70.2 draws=300 prims=500000 objs=210 lights=12 fps_cap=30")
+		or line.ends_with("rgpu_ms=70.3 draws=300 prims=500000 objs=210 lights=12 fps_cap=30"),
+		"M1-P2 RB_PERF com CPU, GPU, draws, luzes e fps_cap: " + line)
+	var old := q.monitor_enabled
+	q.monitor_enabled = false
+	q._log_t = 0.0
+	for i in 160:
+		q.feed(1.0 / 30.0)
+	r.check(q.last_perf_line.contains(" cpu_ms=") and q.last_perf_line.contains(" rgpu_ms=") and q.last_perf_line.contains(" lights=")
+		and q.last_perf_line.contains(" fps_cap="), "M1-P2 linha real traz os campos novos: " + q.last_perf_line)
+	q.monitor_enabled = old
+
+
+## M1-P2r2: override esquecido no tablet nao vale depois de 2 h (expires ou idade do arquivo); medicao de render so com override.
+func _test_override_expiry() -> void:
+	var path := "user://rb_override_exp.json"
+	var now := Time.get_unix_time_from_system()
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string('{"start": "vila", "bot": true, "expires": %d}' % int(now - 10))
+	f.close()
+	r.check(QualityService.load_override(path).is_empty(), "M1-P2r2 override com expires no passado e ignorado")
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string('{"start": "vila", "bot": true, "expires": %d}' % int(now + 3600))
+	f.close()
+	r.check(QualityService.load_override(path).get("bot") == true, "M1-P2r2 override dentro do prazo vale")
+	# sem expires: so a idade do arquivo (mtime) pode recusar
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string('{"bot": true}')
+	f.close()
+	r.check(not QualityService.load_override(path).is_empty(), "M1-P2r2 arquivo novo sem expires vale")
+	var mt := float(FileAccess.get_modified_time(path))
+	r.check(QualityService.load_override(path, mt + 3.0 * 3600.0).is_empty(), "M1-P2r2 arquivo sem expires com mais de 2 h e ignorado (mtime)")
+	DirAccess.remove_absolute(path)
+	r.check(not QualityService.measure_wanted({}) and QualityService.measure_wanted({"measure": true})
+		and QualityService.measure_wanted({"level": "baixo"}), "M1-P2r2 medicao de render so com override")
+	r.check(not q.measure_render, "M1-P2r2 sem override (jogo comum/headless) a medicao de render fica desligada")
+
+
+func _test_lights_list() -> void:
+	await r.frames(1)
+	var base := q._pos_lights.size()
+	var sizes: Array[int] = []
+	for i in 3:
+		var w := (load(WORLD) as PackedScene).instantiate()
+		r.tree.root.add_child(w)
+		await r.frames(1)
+		sizes.append(q._pos_lights.size())
+		w.free()
+		await r.frames(1)
+	r.check(sizes[0] > base and sizes[0] == sizes[1] and sizes[1] == sizes[2] and q._pos_lights.size() == base,
+		"M1-P2r2 lista de luzes nao cresce ao carregar a vila 3 vezes (%d -> %s -> %d)" % [base, sizes, q._pos_lights.size()])

@@ -42,6 +42,8 @@ func _ready() -> void:
 		_start_episode.call_deferred()
 	elif OS.get_cmdline_user_args().has("--ref-demo") or OS.get_cmdline_args().has("--ref-demo"):
 		_open_reference_demo.call_deferred()
+	elif QualityService.dev_start != "":
+		_start_dev_measure.call_deferred(QualityService.dev_start)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -84,6 +86,23 @@ func _close_slots() -> void:
 func _start_episode() -> void:
 	var target := GameIntroScene.play_target()
 	SceneLoaderService.go(target if target != GameIntroScene.EP01_SCENE else PLAY_SCENE)
+
+
+## M1-P2: medicao no aparelho pedida por rb_override.json (start=vila|intro; so existe com o arquivo, ferramenta de
+## desenvolvimento). Comeca do zero e nao grava cenas vistas; na vila as cutscenes sao puladas (medida repetivel).
+func _start_dev_measure(where: String) -> void:
+	print("[RB] dev_start=%s bot=%s" % [where, QualityService.dev_bot])
+	# a abertura do menu ainda segura o carregador (palco 3D da tela inicial): espera ficar livre
+	var loader := get_tree().root.get_node_or_null(^"SceneLoader") as SceneLoaderService
+	while loader != null and loader.is_busy():
+		await get_tree().process_frame
+	Ep01V3Cutscene.seen_path = ""
+	if where == "intro":
+		GameIntroScene.next_scene = GameIntroScene.EP01_SCENE
+		SceneLoaderService.go(GameIntroScene.SELF_SCENE)
+	else:
+		Ep01V3Cutscene.auto_skip = true
+		SceneLoaderService.go(PLAY_SCENE)
 
 
 func _on_intro_pressed() -> void:

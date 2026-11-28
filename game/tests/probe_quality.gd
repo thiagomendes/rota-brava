@@ -46,6 +46,7 @@ func _lights(n: Node) -> String:
 
 
 func _run() -> void:
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	var q := root.get_node(^"Quality") as QualityService
 	print("[PROBE] nivel=", q.level, " escala=", root.scaling_3d_scale, " gpu=", RenderingServer.get_video_adapter_name(),
 		" metodo=", RenderingServer.get_current_rendering_method())
@@ -60,6 +61,10 @@ func _run() -> void:
 	for i in 20:
 		await process_frame
 	print("[PROBE] vila   ", _info(), " ", _lights(world))
+	var vp := root.get_viewport_rid()
+	print("[PROBE] tempo de render do viewport (M1-P2): cpu_ms=%.2f gpu_ms=%.2f metodo=%s" % [
+		RenderingServer.viewport_get_measured_render_time_cpu(vp), RenderingServer.viewport_get_measured_render_time_gpu(vp),
+		RenderingServer.get_current_rendering_method()])
 	world.queue_free()
 	await process_frame
 	var intro := (load(INTRO) as PackedScene).instantiate()
