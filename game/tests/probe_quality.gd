@@ -48,7 +48,7 @@ func _lights(n: Node) -> String:
 func _run() -> void:
 	var q := root.get_node(^"Quality") as QualityService
 	print("[PROBE] nivel=", q.level, " escala=", root.scaling_3d_scale, " gpu=", RenderingServer.get_video_adapter_name(),
-		" metodo=", ProjectSettings.get_setting_with_override(&"rendering/renderer/rendering_method"))
+		" metodo=", RenderingServer.get_current_rendering_method())
 	var world := (load(WORLD) as PackedScene).instantiate() as VillageWorld
 	root.add_child(world)
 	var cam := Camera3D.new()

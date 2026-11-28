@@ -49,6 +49,10 @@ func _test_detect() -> void:
 		[_hw("Android", "Samsung Xclipse 540", 4), "medio", "GPU boa com 4 nucleos desce um"],
 		[_hw("Android", "Mali-G57 MC2", 4), "baixo", "nunca abaixo de baixo"],
 		[_hw("Android", "Adreno (TM) 740", 8, Vector2i(3000, 2000)), "medio", "tela acima de 4,5 Mpx desce um"],
+		[_hw("Android", "Adreno (TM) 642L"), "medio", "Adreno 642L (letra depois do numero)"],
+		[_hw("Android", "PowerVR B-Series BXM-8-256"), "baixo", "PowerVR B-Series"],
+		[_hw("Android", "Mali-G610 MC6"), "medio", "Mali-G610 MC6"],
+		[_hw("Android", "Mali-G615 MC2"), "baixo", "Mali-G615 MC2"],
 		[_hw("Windows", "Mali-G57 MC2", 2), "alto", "desktop e sempre alto"],
 		[_hw("Linux", "llvmpipe (LLVM 15.0.7, 256 bits)", 4), "alto", "Linux desktop"],
 	]
@@ -173,28 +177,78 @@ func _test_levels_on_scenes() -> void:
 	await r.frames(1)
 
 
+func _fresh_auto() -> void:
+	q.source = "auto"
+	q.auto_checked = false
+	q._warm_t = 0.0
+	q._scene_t = 99.0
+	q.set_level("alto", false, false)
+	q.source = "auto"
+
+
+func _feed(fps: float, seconds: float) -> void:
+	for i in int(fps * seconds):
+		q.feed(1.0 / fps)
+
+
 func _test_auto_down() -> void:
 	var old_monitor := q.monitor_enabled
 	q.monitor_enabled = false  # so os feed() abaixo contam
 	q.playing_check = func() -> bool: return true
-	q.source = "auto"
-	q.set_level("alto", false, false)
-	for i in 22 * 25:  # 25 s a 22 fps
-		q.feed(1.0 / 22.0)
-	r.check(q.level == "medio" and q.source == "auto_down", "M1-P1 descida automatica: 22 fps por 20 s -> medio (%s)" % q.level)
+	_fresh_auto()
+	_feed(22.0, 9.0)
+	r.check(q.level == "alto" and q._win_t == 0.0, "M1-P1 primeiros 10 s apos a 1a cena 3D (shaders) nao contam")
+	_feed(22.0, 25.0)
+	r.check(q.level == "medio" and q.source == "auto_down" and q.auto_checked, "M1-P1 primeira janela a 22 fps -> medio, marca avaliado (%s)" % q.level)
 	r.check(q.last_perf_line.begins_with("RB_PERF t=") and q.last_perf_line.contains("fps_avg=22.0"),
 		"M1-P1 linha RB_PERF a cada 5 s: " + q.last_perf_line)
-	for i in 29 * 25:
-		q.feed(1.0 / 29.0)
-	r.check(q.level == "medio", "M1-P1 29 fps em medio nao desce")
-	q.set_level("alto", false, false)
+	q.source = "auto"  # mesmo como deteccao, com a marca nao avalia de novo
+	_feed(10.0, 60.0)
+	r.check(q.level == "medio", "M1-P1 no maximo uma descida: depois de avaliado nao desce de novo")
+	_fresh_auto()
+	_feed(40.0, 35.0)
+	r.check(q.level == "alto" and q.auto_checked, "M1-P1 primeira janela boa marca avaliado sem descer")
+	_feed(10.0, 60.0)
+	r.check(q.level == "alto", "M1-P1 janela ruim depois da primeira avaliada nao conta")
+	_fresh_auto()
 	q.source = "manual"
-	for i in 15 * 25:
-		q.feed(1.0 / 15.0)
-	r.check(q.level == "alto", "M1-P1 nivel escolhido a mao nao desce sozinho")
-	q.source = "auto"
-	for i in 30 * 25:
+	_feed(15.0, 60.0)
+	r.check(q.level == "alto" and not q.auto_checked, "M1-P1 nivel escolhido a mao nao desce sozinho")
+	_fresh_auto()
+	q._warm_t = 99.0
+	for i in 1500:
 		q.feed(1.0 if i % 2 == 0 else 1.0 / 60.0)
-	r.check(q.level == "alto", "M1-P1 travadas de carregamento (> 0,5 s) nao contam na media")
+	r.check(q.level == "alto", "M1-P1 quadros > 0,5 s (carregamento) nao contam na media")
+	r.check(q.skip_reason(0.6) == "quadro_longo", "M1-P1 motivo: quadro longo")
+	# pausa
+	_fresh_auto()
+	q._warm_t = 99.0
+	r.tree.paused = true
+	r.check(q.skip_reason(0.05) == "pausa", "M1-P1 motivo: pausa")
+	_feed(10.0, 30.0)
+	r.tree.paused = false
+	r.check(q.level == "alto" and not q.auto_checked, "M1-P1 tempo em pausa nao conta")
+	# cutscene
+	var cs := Node.new()
+	r.tree.root.add_child(cs)
+	cs.add_to_group(&"rb_cutscene_playing")
+	r.check(q.skip_reason(0.05) == "cutscene", "M1-P1 motivo: cutscene")
+	_feed(10.0, 30.0)
+	r.check(q.level == "alto" and not q.auto_checked, "M1-P1 tempo em cutscene nao conta")
+	cs.free()
+	# carregamento (SceneLoader ocupado)
+	var sl := r.tree.root.get_node(^"SceneLoader") as SceneLoaderService
+	var old_phase := sl.phase
+	sl.phase = SceneLoaderService.Phase.LOADING
+	r.check(q.skip_reason(0.05) == "carregando", "M1-P1 motivo: carregando")
+	_feed(10.0, 30.0)
+	r.check(q.level == "alto" and not q.auto_checked, "M1-P1 tempo de carregamento nao conta")
+	sl.phase = old_phase
+	# sem camera 3D
+	q.playing_check = func() -> bool: return false
+	r.check(q.skip_reason(0.05) == "sem_camera_3d", "M1-P1 motivo: sem camera 3D")
+	q.playing_check = func() -> bool: return true
+	r.check(q.skip_reason(0.05) == "", "M1-P1 quadro normal conta")
+	q.auto_checked = false
 	q.playing_check = Callable()
 	q.monitor_enabled = old_monitor

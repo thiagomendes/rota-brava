@@ -56,7 +56,8 @@ param(
     [Parameter(DontShow)][string]$WingetPath = '',
     [Parameter(DontShow)][string[]]$Answers = $null,
     [Parameter(DontShow)][int]$WaitSeconds = 60,
-    [Parameter(DontShow)][string]$BuildDir = ''
+    [Parameter(DontShow)][string]$BuildDir = '',
+    [Parameter(DontShow)][string]$PerfDir = ''
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -427,7 +428,7 @@ if ($Perf) {
     $ok = @($summary | Where-Object { $_.Result -like 'ok*' })
     if ($ok.Count -gt 0) {
         Step "Medicao: lendo RB_PERF por $PerfSeconds s (Ctrl+C para antes). Jogue a intro e uns 2 min na vila."
-        $logs = Join-Path $Root 'logs'; New-Item -ItemType Directory -Force -Path $logs | Out-Null
+        $logs = if ($PerfDir) { $PerfDir } else { Join-Path $Root 'logs' }; New-Item -ItemType Directory -Force -Path $logs | Out-Null
         $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
         $meas = @($ok | ForEach-Object {
             $name = ($_.Model -replace '[^\w.-]+', '_')
@@ -437,12 +438,12 @@ if ($Perf) {
         try {
             do {
                 foreach ($m in $meas) {
-                    $all = Read-PerfLines $m.Serial
-                    if ($all.Count -gt $m.Lines.Count) {
-                        $new = $all[$m.Lines.Count..($all.Count - 1)]
+                    $got = Read-PerfLines $m.Serial
+                    if ($got.Count -gt $m.Lines.Count) {
+                        $new = $got[$m.Lines.Count..($got.Count - 1)]
                         foreach ($l in $new) { Write-Host ("  [{0}] {1}" -f $m.Model, $l) }
                         Add-Content -Path $m.File -Value $new
-                        $m.Lines = $all
+                        $m.Lines = $got
                     }
                 }
                 if ((Get-Date) -ge $end) { break }

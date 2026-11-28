@@ -5,8 +5,10 @@ extends Node
 ## baixam a escala 3D, sombras, glow, ceu e alcance da folhagem e travam em 30 fps.
 ## - Primeiro uso: detecta pela GPU (nome/fabricante), nucleos de CPU e tela, e grava em user://options.cfg
 ##   ([video] quality / quality_source). Sem aviso nem pergunta para a crianca.
-## - Depois de 20 s de jogo com camera 3D, media abaixo de 27 fps desce um nivel sozinho e grava (so se o nivel veio da
-##   deteccao; nivel escolhido a mao nao muda).
+## - So a PRIMEIRA janela valida de 20 s de jogo e avaliada, uma vez (marca auto_checked gravada; zera so numa deteccao
+##   nova): media abaixo de 27 fps desce UM nivel e grava. Nao contam pausa, cutscene, carregamento, os 10 s depois da
+##   primeira cena 3D da sessao (shaders compilando), os 2 s apos trocar de cena e quadros acima de 0,5 s. So vale para
+##   nivel vindo da deteccao (escolhido a mao nao muda).
 ## - A cada 5 s escreve no log uma linha RB_PERF (fps medio e minimo, p95 do quadro, nivel, escala 3D, cena). So log:
 ##   nada aparece na tela. No Android sai no `adb logcat` (tag godot); tools/android-install.ps1 -Perf le essas linhas.
 ## - Linha de comando (testes, capturas, medicao): --rb-quality=alto|medio|baixo forca o nivel sem gravar.
@@ -109,12 +111,14 @@ func _resolve_start_level() -> void:
 	if saved in LEVELS:
 		level = saved
 		source = str(Options.cfg().get_value(SECTION, "quality_source", "auto"))
+		auto_checked = bool(Options.cfg().get_value(SECTION, "auto_checked", false))
 		detect_reason = "salvo"
 		return
 	var r := detect(hardware(), profiles)
 	level = str(r[0])
 	detect_reason = str(r[1])
 	source = "auto"
+	auto_checked = false  # deteccao nova (primeiro uso ou dados apagados): a primeira janela volta a valer
 	_save()
 
 
@@ -123,6 +127,7 @@ func _save() -> void:
 		return
 	Options.cfg().set_value(SECTION, "quality", level)
 	Options.cfg().set_value(SECTION, "quality_source", source)
+	Options.cfg().set_value(SECTION, "auto_checked", auto_checked)
 	Options.save_file()
 
 
@@ -335,8 +340,35 @@ func _reset_window() -> void:
 	_win_frames = 0
 
 
+## Marca gravada: a primeira janela valida ja foi avaliada (desceu ou nao). So volta a false numa deteccao nova.
+var auto_checked := false
+var _warm_t := 0.0
+
+
+## Por que este quadro nao conta na media (vazio = conta). Testavel.
+func skip_reason(delta: float) -> String:
+	var a: Dictionary = profiles["auto_down"]
+	if delta > float(a["stall_s"]):
+		return "quadro_longo"
+	if get_tree().paused:
+		return "pausa"
+	if get_tree().has_group(&"rb_cutscene_playing"):
+		return "cutscene"
+	var sl := get_tree().root.get_node_or_null(^"SceneLoader")
+	if sl != null and sl.has_method(&"is_busy") and bool(sl.call(&"is_busy")):
+		return "carregando"
+	if not _playing():
+		return "sem_camera_3d"
+	if _warm_t < float(a["warmup_s"]):
+		_warm_t += delta
+		return "aquecimento"
+	if _scene_t < float(a["skip_after_scene_s"]):
+		return "troca_de_cena"
+	return ""
+
+
 func _watch(delta: float) -> void:
-	if not (source in ["auto", "auto_down", "default"]) or level == LEVELS[0]:
+	if auto_checked or source != "auto" or level == LEVELS[0]:
 		return
 	var a: Dictionary = profiles["auto_down"]
 	var scene := get_tree().current_scene
@@ -345,21 +377,25 @@ func _watch(delta: float) -> void:
 		_scene_id = sid
 		_scene_t = 0.0
 	_scene_t += delta
-	if _scene_t < float(a["skip_after_scene_s"]) or delta > float(a["stall_s"]) or not _playing():
+	if skip_reason(delta) != "":
 		return
 	_win_t += delta
 	_win_frames += 1
 	if _win_t >= float(a["window_s"]):
 		var avg := _win_frames / _win_t
 		_reset_window()
+		auto_checked = true
 		if avg < float(a["min_fps"]):
 			var from := level
 			source = "auto_down"
 			set_level(LEVELS[LEVELS.find(level) - 1])
 			print("RB_PERF_DOWN from=%s to=%s fps_avg=%.1f" % [from, level, avg])
+		else:
+			_save()
+			print("RB_PERF_OK level=%s fps_avg=%.1f" % [level, avg])
 
 
-## Considera "jogo" quando ha camera 3D ativa e nenhuma tela de carregamento (testes podem trocar).
+## Considera "jogo" quando ha camera 3D ativa (testes podem trocar).
 var playing_check: Callable = Callable()
 
 
