@@ -11,6 +11,7 @@ const GRASS := preload("res://lookdev/world_v2/wv2_grass.gdshader")
 const TERRAIN := preload("res://lookdev/world_v2/wv2_terrain.gdshader")
 const PAPER := preload("res://lookdev/world_v2/wv2_paper.gdshader")
 const BEAM := preload("res://lookdev/world_v2/wv2_beam.gdshader")
+const LEAFCARD := preload("res://lookdev/world_v2/wv2_leafcard.gdshader")
 
 ## nome -> [textura, metros, parametros]. Tamanho em metros igual ao de wv2_textures.SPECS.
 const SURF := {
@@ -117,6 +118,16 @@ static func _build(mat_name: String) -> Material:
 			var bm := ShaderMaterial.new()
 			bm.shader = BEAM
 			return bm
+		"wv2_leafcard":
+			# G28b: placas de folhagem das arvores (alpha scissor com cobertura no mipmap; densidade por nivel)
+			var lc := ShaderMaterial.new()
+			lc.shader = LEAFCARD
+			lc.set_shader_parameter("leaf_tex", load(TEX % ["leafcard", "albedo.png"]) as Texture2D)
+			var leaf_params: Dictionary = TRI["wv2_leaf"][2]
+			for k: String in ["backlight_color", "wind", "specular_amount"]:
+				lc.set_shader_parameter(k, leaf_params[k])
+			lc.set_shader_parameter("foliage_density", foliage_density)
+			return lc
 		"wv2_lamp":
 			var l := StandardMaterial3D.new()
 			l.albedo_color = Color("ffe6b0")
@@ -148,6 +159,24 @@ static func set_night(night: bool) -> void:
 	lit.set_shader_parameter("emission_energy", LIT_NIGHT if night else LIT_DAY)
 	var lamp := get_material("wv2_lamp") as StandardMaterial3D
 	lamp.emission_energy_multiplier = LAMP_NIGHT if night else LAMP_DAY
+
+
+## RB-R1 G28b + M1-P1: densidade das placas de folhagem das arvores (1 = todas). Gancho para o nivel de qualidade:
+## o dono dos niveis (build-qa, feature/rb-m1-p1-desempenho) chama set_foliage_density(FOLIAGE_DENSITY[nivel]). Placa
+## com ordem (alpha da cor de vertice) acima da densidade nao rasteriza; as de estrutura da copa (ordem 0) ficam sempre.
+## Vale para a variante pontilhada ja criada (G24a2). Nao troca o nivel aqui.
+const FOLIAGE_DENSITY := {"alto": 1.0, "medio": 0.6, "baixo": 0.6}
+static var foliage_density := 1.0
+
+
+static func set_foliage_density(d: float) -> void:
+	foliage_density = clampf(d, 0.0, 1.0)
+	if not _cache.has("wv2_leafcard"):
+		return
+	var lc := _cache["wv2_leafcard"] as ShaderMaterial
+	lc.set_shader_parameter("foliage_density", foliage_density)
+	if _occl_mats.has(lc):
+		(_occl_mats[lc] as ShaderMaterial).set_shader_parameter("foliage_density", foliage_density)
 
 
 ## Noite de festa (E3, M8): acende as lanternas de papel penduradas e dos barquinhos (material compartilhado).

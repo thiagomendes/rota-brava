@@ -32,6 +32,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 import build_boat_wv2 as BOAT  # noqa: E402
 import wv2_houses as HS  # noqa: E402
 import wv2_kit as KIT  # noqa: E402
+import wv2_tree_e as TREE_E  # noqa: E402
 import wv2_textures as TX  # noqa: E402
 import wv3_collision as COL  # noqa: E402
 import wv3_glb  # noqa: E402
@@ -53,6 +54,7 @@ MAT_PREVIEW = {
     "wv2_rock": "#A9A3B8", "wv2_terrain": "#7CB850", "wv2_glass": "#355A78", "wv2_glass_lit": "#FFD9A0", "wv2_lamp": "#FFE3A6",
     "wv2_glossy": "#FFFFFF", "wv2_paw": "#5A3B2A", "wv2_burlap": "#C8A878", "wv2_interior": "#E8D8C0",
     "wv2_interior_lit": "#FFD9A0", "wv2_paper": "#FFD9A0", "wv2_beam": "#FFF2C0",
+    "wv2_leafcard": "#6DBA48",   # G28b: placas de folhagem (alpha scissor na Godot; textura leafcard_albedo.png)
 }
 
 PAL = {
@@ -430,7 +432,7 @@ def build_plaza():
     W3.fountain(m, random.Random(33))
     W3.stall_icons(m, random.Random(34))
     tx, tz = -24.0, -4.0
-    put("tree_a", tx, 0.0, tz, 15, 1.2)
+    put("tree_a", tx, 0.0, tz, 105, 1.05)   # G28b: copa de galhos mais larga que a bola antiga; girada para o lado ralo dar na barraca amarela
     m.lathe((tx, 0, tz), [(0.0, 0.0), (1.0, 0.0), (1.0, 0.3), (0.0, 0.3)], "wv2_stone", (1, 1, 1), seg=24)
     for k in range(10):
         a = k / 10 * 2 * math.pi
@@ -749,7 +751,7 @@ G6_MOVES = {
     ("rock_b", 27): (24.76, "head", -15.35),       # pedra 30 cm dentro do poste
     ("barrel", 6): (22.4, 0.0, -17.2),             # barril 25 cm na pedra e 23 cm na parede da casa: para a rua
     ("tree_b", 102): (25.0, "head_tree", -26.6),   # tronco 46 cm dentro de duas pedras
-    ("tree_b", 103): (35.8, "head_tree", -18.6),   # tronco 38 cm dentro da pedra
+    ("tree_b", 103): (35.5, "head_tree", -18.9),   # tronco 38 cm dentro da pedra; G28b: raizes da arvore de galhos, mais 0,4 m longe
     ("pot_b", 3): (-27.6, 0.0, -12.6),             # vaso sem chao embaixo (1,5 m no vazio)
     ("parasol", 1): (19.95, 0.0, -15.5),           # lonas dos dois guarda-sois do cafe 8 cm uma na outra
     ("cafe_set", 1): (19.95, 0.0, -15.5),
@@ -1192,6 +1194,7 @@ MANIFEST = os.path.join(REPO, "source_art", "manifest.json")
 SOURCES = ["source_art/environment_v2/build_world_v2.py", "source_art/environment_v2/build_boat_wv2.py", "source_art/environment_v2/wv2lib.py",
            "source_art/environment_v2/wv3_world.py", "source_art/environment_v2/wv3_collision.py", "source_art/environment_v2/wv3_glb.py",
            "source_art/environment_v2/wv2_houses.py", "source_art/environment_v2/wv2_kit.py",
+           "source_art/environment_v2/wv2_tree_e.py", "source_art/environment_v2/wv2_leafcard.py",
            "source_art/environment_v2/wv2_textures.py", "source_art/environment_v2/render_world_v2.py",
            "source_art/environment_v2/world_v2.blend", "source_art/environment_v2/PROVENANCE.md"]
 
@@ -1380,6 +1383,7 @@ def main():
     for name, mb in kit.items():
         mb.name = "kit_" + name
         ob = mb.to_object(mats, col_kit)
+        TREE_E.card_normals(ob, mb)   # G28b: normais das placas para fora da copa (so nas arvores)
         kit_objs.append(ob)
         xs = [v.x for v in mb.verts]
         ys = [v.y for v in mb.verts]

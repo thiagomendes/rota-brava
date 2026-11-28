@@ -322,10 +322,12 @@ def bank_extras(m, ground, rng):
         pts.append((tx + dirx * (0.15 + 1.7 * t), gy + 1.3 + 0.32 * math.sin(t * 1.4), tz + dirz * (0.15 + 1.7 * t)))
     m.tube(pts, lambda t: 0.16 - 0.08 * t, "wv2_bark", hexc("#7A5636"), seg=8)
     ex, ey, ez = pts[-1]
-    m.sphere((ex + dirx * 0.2, ey + 0.35, ez + dirz * 0.2), 0.5, "wv2_leaf", hexc("#5DAE40"), subd=2, scale=(1.2, 0.75, 1.0),
-             seed=17, amp=0.22)
-    m.sphere((ex - dirx * 0.4, ey + 0.45, ez - dirz * 0.3), 0.38, "wv2_leaf", hexc("#58A83F"), subd=1, scale=(1.1, 0.7, 1.0),
-             seed=18, amp=0.25)
+    # G28b: o tufo da ponta do galho vira placas de folhagem, como as arvores novas (antes: 2 bolas de wv2_leaf). As duas
+    # esferas antigas tiravam 2 valores cada do random global (deslocamento de UV): continuam tirando, para o resto do
+    # cenario sair identico.
+    for _ in range(4):
+        random.uniform(0, 4)
+    KIT.TREE_E.cluster_cards(m, (ex + dirx * 0.1, ey + 0.3, ez + dirz * 0.1), 9, 0.8, 17, out_dir=(dirx, 0.5, dirz))
     return {"branch": pts}
 
 
