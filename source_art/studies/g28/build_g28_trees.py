@@ -416,4 +416,5 @@ def main():
     print("G28 ok", glb)
 
 
-main()
+if __name__ == "__main__":  # importavel pela rodada 2 (build_g28_galhos.py)
+    main()

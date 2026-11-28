@@ -1,0 +1,182 @@
+{
+ "estudo": "RB-R1 G28 rodada 2 (galhos com folhas)",
+ "status": "estudo (provisorio), nao entra no jogo",
+ "arvores": {
+  "g28_D_G": {
+   "estilo": "D",
+   "tamanho": "G",
+   "triangulos": 13336,
+   "tris_por_material": {
+    "wv2_bark": 2176,
+    "wv2_leaf": 11160
+   },
+   "tamanho_m": [
+    5.409,
+    5.557,
+    6.064
+   ],
+   "materiais": [
+    "wv2_bark",
+    "wv2_leaf"
+   ],
+   "alpha": false,
+   "folhas": 2790,
+   "galhinhos": 45,
+   "niveis": 3
+  },
+  "g28_D_M": {
+   "estilo": "D",
+   "tamanho": "M",
+   "triangulos": 10164,
+   "tris_por_material": {
+    "wv2_bark": 1812,
+    "wv2_leaf": 8352
+   },
+   "tamanho_m": [
+    4.178,
+    4.384,
+    4.641
+   ],
+   "materiais": [
+    "wv2_bark",
+    "wv2_leaf"
+   ],
+   "alpha": false,
+   "folhas": 2088,
+   "galhinhos": 36,
+   "niveis": 3
+  },
+  "g28_E_G": {
+   "estilo": "E",
+   "tamanho": "G",
+   "triangulos": 2596,
+   "tris_por_material": {
+    "wv2_bark": 2176,
+    "g28_leafcard": 420
+   },
+   "tamanho_m": [
+    6.514,
+    6.085,
+    6.727
+   ],
+   "materiais": [
+    "wv2_bark",
+    "g28_leafcard"
+   ],
+   "alpha": "scissor",
+   "cartoes": 210,
+   "galhinhos": 45,
+   "niveis": 3
+  },
+  "g28_E_M": {
+   "estilo": "E",
+   "tamanho": "M",
+   "triangulos": 2148,
+   "tris_por_material": {
+    "wv2_bark": 1812,
+    "g28_leafcard": 336
+   },
+   "tamanho_m": [
+    4.896,
+    4.826,
+    5.16
+   ],
+   "materiais": [
+    "wv2_bark",
+    "g28_leafcard"
+   ],
+   "alpha": "scissor",
+   "cartoes": 168,
+   "galhinhos": 36,
+   "niveis": 3
+  },
+  "g28_F_G": {
+   "estilo": "F",
+   "tamanho": "G",
+   "triangulos": 7268,
+   "tris_por_material": {
+    "wv2_bark": 2176,
+    "wv2_leaf": 5092
+   },
+   "tamanho_m": [
+    5.432,
+    5.49,
+    5.915
+   ],
+   "materiais": [
+    "wv2_bark",
+    "wv2_leaf"
+   ],
+   "alpha": false,
+   "miolos": 15,
+   "folhas": 973,
+   "galhinhos": 45,
+   "niveis": 3
+  },
+  "g28_F_M": {
+   "estilo": "F",
+   "tamanho": "M",
+   "triangulos": 5108,
+   "tris_por_material": {
+    "wv2_bark": 1812,
+    "wv2_leaf": 3296
+   },
+   "tamanho_m": [
+    4.029,
+    4.279,
+    4.404
+   ],
+   "materiais": [
+    "wv2_bark",
+    "wv2_leaf"
+   ],
+   "alpha": false,
+   "miolos": 12,
+   "folhas": 584,
+   "galhinhos": 36,
+   "niveis": 3
+  },
+  "g28_far_G": {
+   "estilo": "far",
+   "tamanho": "G",
+   "triangulos": 1496,
+   "tris_por_material": {
+    "wv2_bark": 296,
+    "wv2_leaf": 1200
+   },
+   "tamanho_m": [
+    4.814,
+    5.3,
+    5.524
+   ],
+   "materiais": [
+    "wv2_bark",
+    "wv2_leaf"
+   ],
+   "alpha": false
+  },
+  "g28_far_M": {
+   "estilo": "far",
+   "tamanho": "M",
+   "triangulos": 1210,
+   "tris_por_material": {
+    "wv2_bark": 250,
+    "wv2_leaf": 960
+   },
+   "tamanho_m": [
+    3.446,
+    4.119,
+    4.2
+   ],
+   "materiais": [
+    "wv2_bark",
+    "wv2_leaf"
+   ],
+   "alpha": false
+  }
+ },
+ "glb_sha256": "7ad6dd82c2f2acff573d0a86d2079b7f0d1981847c9c7fd940de3eb9843a2d41",
+ "glb_bytes": 4189344,
+ "blend_sha256": "d297a8cdf7b9bb9bc8e2b70da71c1954af40eb2f137c79ac6434128f8113a39b",
+ "blend_bytes": 1400408
+}
