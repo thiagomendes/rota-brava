@@ -245,3 +245,45 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
 - Suíte completa OK com 0 SCRIPT ERROR.
 - Capturas da intro e da vila em `alto` e em `baixo`, para comparar o visual.
 - **Pendente de Thiago:** gerar o APK, instalar com `-Perf` nos dois tablets, jogar a intro e 2 min na vila e mandar as linhas. Teste headless e Vulkan por software não medem o desempenho real.
+
+### Evidência M1-P1 (build-qa, 2026-11-28, branch `feature/rb-m1-p1-desempenho`)
+**Onde estava o custo (levantamento; contagens por `game/tests/probe_quality.gd`, xvfb + Vulkan lavapipe, 1920x1080; contagem vale, tempo não).**
+- Vila: ~1,24 milhão de primitivas por quadro (cena + passes de sombra), 99 draw calls, 104 OmniLight (79 visíveis, sem sombra), 44 MultiMesh com 2982 instâncias. Intro (palco Farol 7 + vila): ~1,48 milhão de primitivas, 111 luzes locais, **3 com sombra** (só da intro).
+- Sol com sombra em 4 cortes até 80 m e mistura entre cortes (vila e palco); no renderer `mobile` cada corte reenvia a geometria.
+- Resolução nativa cheia (2.5K no Redmi = ~4 Mpx por quadro) com glow; céu com `TIME` (nuvens) e radiância 256 recalculada aos poucos todo quadro.
+- SSAO/SSIL estão ligados no ambiente, mas o renderer `mobile` não os usa; o `baixo` desliga mesmo assim (no PC forçado também alivia).
+- O pontilhado `wv2_occlusion.gdshaderinc` só entra na variante da peça que tapa a câmera (sem custo nas outras); não mexi.
+- Sem nenhum ajuste de celular no `project.godot` antes deste ticket.
+
+**O que entrou.**
+- Autoload `Quality` (`game/systems/quality/quality.gd`) e `game/systems/quality/quality_profiles.json` (níveis + regras de GPU). Única mudança no `project.godot`: a linha do autoload.
+- Cada nó ajustado guarda o valor original e o nível é sempre calculado a partir dele; luz criada depois (palco da intro, festa) entra já no nível (`node_added`).
+
+| | alto | medio | baixo |
+|---|---|---|---|
+| escala 3D | como hoje (1,0) | 0,75 FSR1 | 0,5 bilinear |
+| `max_fps` | como hoje (0) | 30 | 30 |
+| MSAA 3D | como hoje (off) | off | off |
+| LOD bias (`mesh_lod_threshold`) | como hoje (1) | 2 | 4 |
+| atlas sombra direcional / filtro | como hoje | 2048 / duro | 1024 / duro |
+| sol: distância / cortes | como hoje (80 m / 4) | ≤ 50 m / 2 | ≤ 30 m / ortogonal |
+| sombra de luz pontual | como hoje | off | off |
+| corte das luzes locais | como hoje (45 m) | ×0,75 | ×0,5 |
+| glow | como hoje | como hoje | off |
+| SSAO/SSIL | como hoje | off | off |
+| radiância do céu | como hoje (256) | 128 | 32 |
+| alcance de grama/flores/aderecos (MultiMesh) | como hoje | ×0,75 | ×0,5 |
+
+**Detecção (primeiro uso, grava `[video] quality` e `quality_source` em `user://options.cfg`).** Desktop: sempre `alto`. Celular: primeira regra do JSON que casa no nome da GPU: Mali-G5x/G6x MC1–MC4 ou sem contagem → `baixo` (Redmi Pad 2: Mali-G57 MC2); Mali-G5x/G6x com mais núcleos → `medio`; Mali-T/G3x, PowerVR, Adreno até 63x → `baixo`; Adreno 64x–69x → `medio`; resto (Xclipse do Tab S10 FE, Apple, Adreno 7xx) → `alto`. Depois, menos de 6 núcleos de CPU ou tela acima de 4,5 Mpx desce um nível cada. Descida automática: 20 s de jogo com câmera 3D (ignora os 2 s após trocar de cena e quadros > 0,5 s de carregamento), média < 27 fps → desce um nível, grava e loga `RB_PERF_DOWN`; só quando o nível veio da detecção. Sem aviso nem pergunta.
+- **Trava de 30:** `Engine.max_fps = 30` com o VSync do projeto (ligado). A física continua a 60 ticks (2 por quadro a 30); animações e câmera usam `delta`. Não verificado em tela real.
+- **RB_PERF:** a cada 5 s, `RB_PERF t=.. fps_avg=.. fps_min=.. p95_ms=.. level=.. scale=.. scene=..`, mais `RB_PERF_INFO` na abertura. Só log (desligado em headless). `tools/android-install.ps1 -Perf` limpa o logcat, abre o jogo, lê e grava `logs/perf-<modelo>-<data>.txt` e resume. Docs: `docs/mobile.md` 6b e README.
+- **Opção manual (crit. 6):** não há área de opções de adulto no jogo; não criei tela. Fica `Quality.set_level(nivel, true)` pronto e `--rb-quality=alto|medio|baixo` na linha de comando (não grava).
+- Overlay de fps (opcional): não feito.
+
+**Prova.**
+- `game/tests/test_quality.gd` (44 PASS): 17 casos GPU → nível; valores de `baixo` e `medio` no Viewport, Engine e nos nós da vila e do palco da intro; `alto` idêntico ao que a cena e o projeto definem; `baixo → alto` restaura tudo; descida automática simulada (22 fps → medio; 29 fps não desce; nível manual não desce; travadas de carregamento não contam); formato e estatística da linha `RB_PERF`.
+- Suíte completa: `bash tools/test.sh` → `RESULTADO: OK (5548 PASS, 0 FALHA(S))` em 607 s, 0 SCRIPT ERROR (Linux, Godot 4.7.2).
+- Contagens (probe acima) em `baixo`: vila 508 mil primitivas (era 1,24 milhão), intro 648 mil (era 1,48 milhão), 0 luzes da intro com sombra. Draw calls quase iguais (99→100, 112→131: o corte da sombra não reduz chamadas; o número da intro varia com o quadro). Isso é contagem, não tempo.
+- Capturas (fora do Git, xvfb + lavapipe, `cutscene_capture.gd --rb-quality=..`): `captures/m1-p1/alto/game_intro_1_vila.png`, `captures/m1-p1/baixo/game_intro_1_vila.png`, `captures/m1-p1/alto/ep01_opening.png`, `captures/m1-p1/baixo/ep01_opening.png`. Abertas: em `baixo` a imagem fica serrilhada (metade da resolução), some o glow, e as sombras dos heróis no cais somem no plano de abertura; cores e composição iguais.
+- **Não feito aqui:** `tools/tests/android-install.Tests.ps1` (caso 12 novo, `-Perf`) não rodou: não há `pwsh` neste ambiente. Rodar no Windows.
+- **Pendente de Thiago:** gerar o APK desta branch, `pwsh tools/android-install.ps1 -Perf` em cada tablet, jogar a intro e 2 min na vila, mandar os `logs/perf-*.txt`. Headless e lavapipe não medem o desempenho real.
