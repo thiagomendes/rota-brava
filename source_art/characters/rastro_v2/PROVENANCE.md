@@ -66,3 +66,22 @@ Ossos novos, sem deformacao: `HoldPoint` (filho de `hand.R`) e `HoldPoint_L` (fi
   de novo; nao reassa texturas). O build completo continua gerando os mesmos clipes.
 - Pranchas: `source_art/scripts/render_g19.py` (4 quadros por clipe) e `compose_g19.py`, em `captures/g19/` (fora do Git).
 - Medidas (Blender, referencial do ator: y a frente, z para cima): meio das palmas na pega a 0,09 m de altura e 0,23 m a frente; no carregar a 0,54 m de altura e 0,23 m a frente; ponto mais alto do `place_high` 0,87 m; `place_low` solta a 0,75 m de altura e 0,28 m a frente. O varal do M2 (1,58 m) e a bancada de 0,80 m ficam acima do alcance do heroi (1,0-1,1 m de altura, bracos curtos): a integracao precisa de encaixes nessas alturas.
+
+## G30: gestos de fala (RB-R1, 2026-11-28, PROVISORIO)
+Pedido do G29 (o heroi reage ao que fala). Cinco clipes novos feitos por script (FK + IK, do zero) em
+`source_art/scripts/hero_gestures_g30.py`, ligados pelo modulo de animacao deste heroi; nenhuma malha, material, textura,
+osso ou clipe antigo mudou.
+- `look_far` 2,0 s (pose inteira de 0,35 a 1,69 s), `think` 1,8 s, `nod` 1,3 s, `shrug` 1,4 s, `explain` 1,8 s; sem laco.
+- Cada clipe e a pose do gesto misturada com o QUADRO 0 DO IDLE deste heroi (slerp por osso, pernas de novo por IK): o
+  primeiro e o ultimo quadro sao o idle (desvio 0,0 mm medido na Godot). Sem piscada e sem o sorriso de olhos fechados.
+- Mao da testa (`look_far`) e do queixo (`think`) a partir da malha da cabeca em repouso (topo do olho, frente da testa,
+  aba do oculos erguidos, queixo). Os bracos sao curtos para a cabeca: a mao so alcanca a lateral da testa com a cabeca inclinada
+  para ela (32 graus) e o ombro erguido; a palma fica a 2,8 cm acima do topo do olho. A pose sai de uma grade fixa conferida na malha
+  deformada (`g30_check.audit`).
+- Interpenetracao (`g30_check.py`, malha deformada, todos os quadros): mao x cabeca/oculos erguidos e mao x tronco com 0 pares de
+  triangulos em todos os clipes (folga minima da mao a cabeca no look_far: 1,7 cm). AVISO: no `look_far` o antebraco passa
+  rente a orelha (34 pares antebraco x pele da cabeca no quadro principal). Resultado em `rastro_v2.g30_check.json`.
+- Clipes antigos, malha, materiais e texturas iguais canal a canal: `source_art/scripts/g30_compare_glb.py` contra o GLB
+  anterior (diferenca maxima 0; texturas com bytes iguais).
+- Regravado por `build_rastro_v2.py --anim-only`. Estudo rapido: `g30_dev.py`; capturas na Godot: `tools/capture_g30.gd` +
+  `compose_g30.py` em `captures/g30/` (fora do repositorio).

@@ -158,3 +158,22 @@ as medidas do rig dele). Careta de esforco curta (`brava_leve` + `mouth_E`) de o
   a corda desce 0,33 m por ciclo (0,33 m/s).
 - Folga minima (ossos ao volume do degrau ou parede, Blender): climb_up* e climb_down >= 0 mm; climb_wall -6,3 mm e
   climb_top -8,5 mm (ponta do pe/dos dedos encostando).
+
+## G30: gestos de fala (RB-R1, 2026-11-28, PROVISORIO)
+Pedido do G29 (o heroi reage ao que fala). Cinco clipes novos feitos por script (FK + IK, do zero) em
+`source_art/scripts/hero_gestures_g30.py`, ligados pelo modulo de animacao deste heroi; nenhuma malha, material, textura,
+osso ou clipe antigo mudou.
+- `look_far` 2,0 s (pose inteira de 0,35 a 1,69 s), `think` 1,8 s, `nod` 1,3 s, `shrug` 1,4 s, `explain` 1,8 s; sem laco.
+- Cada clipe e a pose do gesto misturada com o QUADRO 0 DO IDLE deste heroi (slerp por osso, pernas de novo por IK): o
+  primeiro e o ultimo quadro sao o idle (desvio 0,0 mm medido na Godot). Sem piscada e sem o sorriso de olhos fechados.
+- Mao da testa (`look_far`) e do queixo (`think`) a partir da malha da cabeca em repouso (topo do olho, frente da testa,
+  aba do capacete, queixo). Os bracos sao curtos para a cabeca: a mao so alcanca a lateral da testa com a cabeca inclinada
+  para ela (32 graus) e o ombro erguido; a palma fica a 0,8 cm ABAIXO do topo do olho (braco mais curto do trio). A pose sai de uma grade fixa conferida na malha
+  deformada (`g30_check.audit`).
+- Interpenetracao (`g30_check.py`, malha deformada, todos os quadros): mao x cabeca/capacete e mao x tronco com 0 pares de
+  triangulos em todos os clipes (folga minima da mao a cabeca no look_far: 0,3 mm). AVISO: no `look_far` o antebraco passa
+  rente a orelha (49 pares antebraco x pele da cabeca no quadro principal). Resultado em `pico_v2.g30_check.json`.
+- Clipes antigos, malha, materiais e texturas iguais canal a canal: `source_art/scripts/g30_compare_glb.py` contra o GLB
+  anterior (diferenca maxima 0; texturas com bytes iguais).
+- Regravado por `build_pico_v2.py --anim-only`. Estudo rapido: `g30_dev.py`; capturas na Godot: `tools/capture_g30.gd` +
+  `compose_g30.py` em `captures/g30/` (fora do repositorio).

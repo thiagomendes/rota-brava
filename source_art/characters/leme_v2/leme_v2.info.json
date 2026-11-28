@@ -82,6 +82,10 @@
       0,
       36
     ],
+    "explain": [
+      0,
+      54
+    ],
     "idle": [
       0,
       156
@@ -93,6 +97,14 @@
     "inspect": [
       0,
       42
+    ],
+    "look_far": [
+      0,
+      60
+    ],
+    "nod": [
+      0,
+      39
     ],
     "pick_up": [
       0,
@@ -122,6 +134,10 @@
       0,
       19
     ],
+    "shrug": [
+      0,
+      42
+    ],
     "steer_left": [
       0,
       30
@@ -137,6 +153,10 @@
     "team_pose": [
       0,
       45
+    ],
+    "think": [
+      0,
+      54
     ],
     "walk": [
       0,
@@ -353,11 +373,146 @@
       ]
     }
   },
+  "g30": {
+    "parametros": {
+      "cabeca_m": {
+        "eye_top": 0.9244,
+        "eye_bot": 0.7629,
+        "eye_front": 0.1977,
+        "brow_front": 0.1926,
+        "brow_front_side": 0.1722,
+        "brow_side_x": 0.2611,
+        "brim_z": 0.9956,
+        "chin_z": 0.7121,
+        "chin_front": 0.1357
+      },
+      "palma_testa_m": [
+        0.1524,
+        0.2169,
+        0.9412
+      ],
+      "dedos_testa_dir": [
+        -0.564,
+        0.82,
+        0.102
+      ],
+      "giro_mao_graus": -90.0,
+      "palma_queixo_m": [
+        0.015,
+        0.1657,
+        0.7171
+      ],
+      "inclina_cabeca_graus": 32.0,
+      "ergue_ombro_graus": 40.0,
+      "ombro_a_frente_graus": 0.0,
+      "giro_tronco_graus": 14.0,
+      "tronco_a_frente_graus": 9.0,
+      "queixo_erguido_graus": 5.0,
+      "cabeca_vira_graus": -20.0,
+      "erro_palma_testa_m": 0.0,
+      "folga_antebraco_cabeca_m": -0.0298,
+      "palma_acima_do_olho_m": 0.0168,
+      "malha_na_busca": {
+        "mao_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 3.6
+        },
+        "mao_x_tronco": {
+          "pares": 0,
+          "dist_min_mm": 132.8
+        },
+        "antebraco_x_cabeca": {
+          "pares": 44,
+          "dist_min_mm": 0.1,
+          "onde": {
+            "grupos": {
+              "skin": 44
+            },
+            "z_m": [
+              0.778,
+              0.835
+            ]
+          }
+        }
+      },
+      "poses_conferidas_na_malha": 81,
+      "malha_think_na_busca": {
+        "mao_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 3.2
+        },
+        "mao_x_tronco": {
+          "pares": 0,
+          "dist_min_mm": 32.8
+        },
+        "antebraco_x_cabeca": {
+          "pares": 0,
+          "dist_min_mm": 63.1
+        }
+      }
+    },
+    "duracao_s": {
+      "look_far": 2.0,
+      "think": 1.8,
+      "nod": 1.3,
+      "shrug": 1.4,
+      "explain": 1.8
+    },
+    "quadro_principal_s": {
+      "look_far": 1.0,
+      "think": 0.9,
+      "nod": 0.42,
+      "shrug": 0.6,
+      "explain": 0.62
+    },
+    "pose_inteira_s": {
+      "look_far": [
+        0.347,
+        1.687
+      ],
+      "think": [
+        0.347,
+        1.47
+      ],
+      "nod": [
+        0.193,
+        1.09
+      ],
+      "shrug": [
+        0.26,
+        1.087
+      ],
+      "explain": [
+        0.313,
+        1.487
+      ]
+    }
+  },
   "botas": {
     "min_m": 0.0522,
     "min_clip": "team_pose",
     "min_frame": 4,
     "por_clipe": {
+      "look_far": {
+        "min_m": 0.0522,
+        "quadro": 0
+      },
+      "think": {
+        "min_m": 0.0522,
+        "quadro": 0
+      },
+      "nod": {
+        "min_m": 0.0522,
+        "quadro": 12
+      },
+      "shrug": {
+        "min_m": 0.0522,
+        "quadro": 0
+      },
+      "explain": {
+        "min_m": 0.0522,
+        "quadro": 46
+      },
       "pick_up": {
         "min_m": 0.0522,
         "quadro": 9
