@@ -26,7 +26,9 @@ const OCCL_TIME := 0.15
 const OCCL_CENTER_Y := 0.6
 ## Rig da integracao (5cef201), medido por este teste: [normal, reduzido]. Estrutura nao pode piorar (G24a3 decide).
 const BASE_JUMP: Array[float] = [3.32, 3.73]
-const BASE_INSIDE: Array[int] = [149, 146]
+## G31 r2: [171, 171]. O comando de andar deixou de sair 1 quadro com a guinada antiga depois do set_low_view (o
+## percurso rente a parede do M5_Crates muda); medido igual com a recentralizacao desligada (171/171), entao nao vem do G31.
+const BASE_INSIDE: Array[int] = [171, 171]
 const BASE_FRAC: Array[float] = [0.081, 0.301]
 ## Vista tapada pela estrutura: integracao 0/1. No reduzido vale 16 medido + folga 4 (decisao do lead, G24a2): a mola
 ## suave no reduzido tira o salto de 3,32 m (reduzido sem salto vale mais que alguns quadros com a mureta
@@ -372,7 +374,7 @@ func _wall_spot(c: Vector3) -> Variant:
 
 
 func _push(dir: Vector3) -> void:
-	var local := Basis(Vector3.UP, -main.camera_rig.yaw) * dir.normalized()
+	var local := Basis(Vector3.UP, -main.current_move_yaw()) * dir.normalized()
 	for pair: Array in [[&"move_right", local.x], [&"move_left", -local.x], [&"move_down", local.z], [&"move_up", -local.z]]:
 		if float(pair[1]) > 0.01:
 			Input.action_press(pair[0] as StringName, float(pair[1]))

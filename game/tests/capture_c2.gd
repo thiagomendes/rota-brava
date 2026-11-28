@@ -48,7 +48,7 @@ func _ready() -> void:
 
 
 func _push(on: bool) -> void:
-	var local := Basis(Vector3.UP, -main.move_yaw_latch) * dir
+	var local := Basis(Vector3.UP, -main.current_move_yaw()) * dir
 	for pair: Array in [[&"move_right", local.x], [&"move_left", -local.x], [&"move_down", local.z], [&"move_up", -local.z]]:
 		if on and float(pair[1]) > 0.01:
 			Input.action_press(pair[0] as StringName, float(pair[1]))

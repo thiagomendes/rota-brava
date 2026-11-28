@@ -497,7 +497,11 @@ func _finish_episode() -> void:
 	hud.open_complete()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	# G31 r2: no passo de fisica, antes dos atores (filhos andam depois do pai), com o corte de camera ja descontado
+	_update_move_yaw(delta)
+	for m: StringName in actors:
+		(actors[m] as MemberActor).move_yaw = move_yaw_latch
 	_update_followers()
 	if controlled_node == null or current == null:
 		return
@@ -520,9 +524,6 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
-	_update_move_yaw()
-	for m: StringName in actors:
-		(actors[m] as MemberActor).move_yaw = move_yaw_latch
 	_update_prompt()
 	if current != null and current.is_active() and not blocked() and not guide.looking:
 		help.tick(delta)
@@ -542,19 +543,40 @@ func _process(delta: float) -> void:
 var move_yaw_latch: float = 0.0
 var _stick_last: Vector2 = Vector2.ZERO
 var _rc_base: float = 0.0
+var _rebasing: bool = false
+var _cut_seen: int = -1
 const STICK_SAME_DEG := 20.0
+## G31 r2: o desconto volta a zero (rebase) com velocidade limitada: sem virada brusca do heroi quando o comando muda.
+const REBASE_DEG_S := 720.0
 
 
-func _update_move_yaw() -> void:
+## Guinada do comando de andar agora (calculada na hora em que e lida): um corte de camera (set_view, cena, troca de
+## heroi) zera o desconto na hora, para o primeiro comando depois do corte ja sair relativo a camera nova.
+func current_move_yaw() -> float:
+	if camera_rig.cut_serial != _cut_seen:
+		_cut_seen = camera_rig.cut_serial
+		_rc_base = camera_rig.recenter_total
+		_rebasing = false
+	return wrapf(camera_rig.yaw - (camera_rig.recenter_total - _rc_base), -PI, PI)
+
+
+func _update_move_yaw(delta: float = 0.0) -> void:
 	var stick := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	if stick.length() < 0.2:
 		_stick_last = Vector2.ZERO
-		_rc_base = camera_rig.recenter_total
-	elif _stick_last == Vector2.ZERO or rad_to_deg(absf(stick.angle_to(_stick_last))) > STICK_SAME_DEG \
-			or camera_rig.manual_recent():
+		_rc_base = camera_rig.recenter_total   # parado: nada anda, pode zerar na hora
+		_rebasing = false
+	elif _stick_last == Vector2.ZERO:
 		_stick_last = stick
 		_rc_base = camera_rig.recenter_total
-	move_yaw_latch = wrapf(camera_rig.yaw - (camera_rig.recenter_total - _rc_base), -PI, PI)
+		_rebasing = false
+	elif rad_to_deg(absf(stick.angle_to(_stick_last))) > STICK_SAME_DEG or camera_rig.manual_recent():
+		_stick_last = stick
+		_rebasing = true
+	if _rebasing:
+		_rc_base = move_toward(_rc_base, camera_rig.recenter_total, deg_to_rad(REBASE_DEG_S) * delta)
+		_rebasing = absf(_rc_base - camera_rig.recenter_total) > 0.0001
+	move_yaw_latch = current_move_yaw()
 	camera_rig.recenter_hold = (cutscene != null and cutscene.playing) or posing or guide.looking \
 		or (controlled_node is MemberActor and ((controlled_node as MemberActor).scripted \
 		or (controlled_node as MemberActor).airborne or (controlled_node as MemberActor).aloft \

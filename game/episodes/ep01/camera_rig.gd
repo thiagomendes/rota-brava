@@ -127,6 +127,7 @@ func _ready() -> void:
 
 ## look_y: altura do ponto de mira acima do alvo (0,75 = peito de crianca de ~1,14 m).
 func set_view(new_offset: Vector3, new_yaw: float = 0.0, look_y: float = LOOK_Y) -> void:
+	cut_serial += 1   # G31 r2: corte de guinada (o jogo zera o desconto do comando de andar)
 	offset = new_offset
 	yaw = new_yaw
 	framing_world = false
@@ -459,13 +460,15 @@ const RC_LOOK_AHEAD := 0.35
 const RC_AHEAD_PULL := 0.05
 ## Direcao precisa ficar firme por isto (s): lateral (erro > 60 graus) e de frente para a camera (erro > 135 graus).
 const RC_SIDE_HOLD := 0.5
-const RC_TOWARD_HOLD := 0.8
+const RC_TOWARD_HOLD := 1.0
 ## Desvio (graus) que ainda conta como a mesma direcao de andar.
 const RC_SAME_DIR_DEG := 25.0
 var recenter_vel: float = 0.0       ## rad/s (publico para teste)
 var recenter_ramp: float = 1.0
 ## Soma (rad) de tudo que a recentralizacao girou (o jogo desconta do comando de andar enquanto ele nao muda).
 var recenter_total: float = 0.0
+## Muda a cada corte de guinada (set_view).
+var cut_serial: int = 0
 var _rc_free: float = 1.0
 var _since_manual: float = INF
 var _rc_last: Vector3 = Vector3.INF

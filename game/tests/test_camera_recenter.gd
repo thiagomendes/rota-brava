@@ -30,6 +30,7 @@ func run(runner) -> void:
 	await _manual()
 	await _short_moves()
 	await _holds()
+	await _latch_in_game()
 
 
 func _rig() -> Array:
@@ -160,3 +161,73 @@ func _holds() -> void:
 	r.check(absf(rig.yaw - y0) < 0.0001, "G31: foco de fala do G29 segura")
 	parts[0].queue_free()
 	await r.frames(1)
+
+
+# ---------- r2: no jogo, o comando de andar sem virada brusca e sem atraso depois de corte ----------
+
+const MAX_TURN_DEG := 13.0   ## o desconto volta a 720 graus/s: 12 graus por quadro a 60 Hz (360 dava vai-e-volta no test_camera_tremor)
+
+
+func _latch_in_game() -> void:
+	Ep01V3Main.start_mission = &"M3"
+	Ep01V3Main.save_path = ""
+	var main := (load("res://episodes/ep01/v3/ep01_v3_main.tscn") as PackedScene).instantiate() as Ep01V3Main
+	r.tree.root.add_child(main)
+	r.tree.current_scene = main
+	await r.frames(4)
+	if main.hud.handoff_open:
+		main.hud._handoff_since = -100.0
+		main.hud._confirm_handoff()
+		await r.frames(3)
+	main.hud.clear_speech()
+	main.guide.skip_look()
+	main.set_followers_enabled(false)
+	await r.frames(10)
+	var hero := main.controlled_node as MemberActor
+	var rig := main.camera_rig
+	# corte com desconto pendente: o primeiro comando depois do set_low_view ja usa a guinada nova
+	rig.recenter_total += 1.0   # como se a camera tivesse voltado 57 graus com o comando segurado
+	main._stick_last = Vector2(1, 0)
+	rig.set_low_view(1.3)
+	var now := main.current_move_yaw()
+	r.check(absf(rad_to_deg(wrapf(now - 1.3, -PI, PI))) < 0.01, "G31 r2: depois de um corte o comando ja sai relativo a camera nova (%.2f rad, camera 1,30)" % now)
+	Input.action_release(&"move_right")
+	# campo aberto (praca da festa), camera olhando para o mar
+	hero.teleport(main.world.marker(&"M0_RastroStart").global_position + Vector3(0, 0.05, 0))
+	rig.set_low_view(0.0)
+	rig.follow(hero, true)
+	main.hud.clear_speech()
+	for k in 240:
+		if not main.speech_locked and not main.hud.is_speaking():
+			break
+		main.hud.clear_speech()
+		await r.tree.physics_frame
+	await r.frames(5)
+	# segura "cima-direita" andando ate a camera voltar (~45 graus); entao "direita" (muda 45 graus)
+	Input.action_press(&"move_right")
+	Input.action_press(&"move_up")
+	var total0 := rig.recenter_total
+	var t := 0
+	while absf(rig.recenter_total - total0) < deg_to_rad(40.0) and t < 300:
+		await r.tree.physics_frame
+		t += 1
+	var turned := rad_to_deg(absf(rig.recenter_total - total0))
+	var last := hero.move_yaw
+	var worst := 0.0
+	Input.action_release(&"move_up")
+	for k in 40:
+		await r.tree.physics_frame
+		worst = maxf(worst, absf(rad_to_deg(wrapf(hero.move_yaw - last, -PI, PI))))
+		last = hero.move_yaw
+	# a guinada do comando deve ter chegado na da camera (desconto zerado) sem salto
+	var settled := absf(rad_to_deg(wrapf(hero.move_yaw - rig.yaw, -PI, PI)))
+	print("[G31] r2 cenario: camera voltou %.0f graus em %d quadros; hold=%s vel=%s ctrl=%s lock=%s sh=%s stick=%s pos=%s looking=%s posing=%s free=%.2f pull=%.2f" % [turned, t, rig.recenter_hold, hero.velocity, hero.controlled, main.speech_locked, hero.speech_hold, Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down"), hero.global_position, main.guide.looking, main.posing, rig._rc_free, rig.last_pull])
+	r.check(turned >= 30.0, "G31 r2: com o comando segurado a camera voltou %.0f graus" % turned)
+	r.check(worst <= MAX_TURN_DEG, "G31 r2: ao mudar o comando, a guinada do heroi muda no maximo %.1f graus por quadro (<= %.0f)" % [worst, MAX_TURN_DEG])
+	r.check(settled < 2.0, "G31 r2: o desconto termina (comando de novo relativo a camera, %.1f graus)" % settled)
+	for a: StringName in [&"move_right", &"move_up"]:
+		Input.action_release(a)
+	main.queue_free()
+	await r.frames(2)
+	r.tree.current_scene = null
+	Ep01V3Main.start_mission = &""
