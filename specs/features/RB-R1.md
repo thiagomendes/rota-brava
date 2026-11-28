@@ -1665,3 +1665,9 @@ O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substi
 - Capturas: o rosto aparece no terço superior, e o indicador do aside está pequeno, com cauda.
 - Integrado em `feature/rb-r1-reorientacao`.
 - **Pendente de Thiago:** jogar.
+
+### Integração G29 + G28b: falha da auditoria G24d no M7 (2026-11-28)
+- **O que falhou:** com o G29 integrado (`67e3bc0`), a suíte completa deu FALHOU (5917 PASS, 1 falha). O teste `G24d` acusou, no M7, o Actor_climber e o Actor_pilot atravessando de 25 a 30 cm da copa da `tree_c#73`, a 2,5–3,0 m de altura. Rodando só o `motion_audit`, o teste passou. Com `motion_audit,ep01_v3_late,ep01_v3`, a falha se repetiu.
+- **Causa provável:** o caminho do M7 mudou com o G29, e a copa da árvore E é mais larga que a esfera de antes.
+- **Correção:** fica com o `art3d` no mundo (`feature/rb-r1-g28b-fix-m7`). O par não entra na lista de pendências.
+- **Pendência:** o APK desta integração só deve ser gerado depois da correção.
