@@ -192,7 +192,7 @@
    "class": "story",
    "look_at": "M0_BoatDocked",
    "gesture": {
-    "anim": "react_surprise"
+    "anim": "shrug"
    }
   },
   "ep01.dock.tracker.small_print": {
@@ -264,7 +264,7 @@
    "class": "story",
    "look_at": "M2_Clothesline",
    "gesture": {
-    "anim": "react_surprise"
+    "anim": "point"
    }
   },
   "ep01.bank.tracker.call_climber": {
@@ -688,7 +688,7 @@
    "class": "story",
    "look_at": "M7_LanternPivot",
    "gesture": {
-    "anim": "look_up"
+    "anim": "look_far"
    }
   },
   "ep01.lighthouse.tracker.lens": {

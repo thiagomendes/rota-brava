@@ -415,7 +415,7 @@ func _boat_edge(u: Vector2, v: Vector2, obs: Array[Dictionary], skip: int, from_
 
 func _walk(dir_world: Vector3, run: bool = false) -> void:
 	_hold(&"run", 1.0 if run and dir_world.length() > 0.01 else 0.0)
-	var local := Basis(Vector3.UP, -main.camera_rig.yaw) * dir_world
+	var local := Basis(Vector3.UP, -main.current_move_yaw()) * dir_world   # G31: a direcao que o heroi usa
 	_hold(&"move_right", maxf(local.x, 0.0))
 	_hold(&"move_left", maxf(-local.x, 0.0))
 	_hold(&"move_down", maxf(local.z, 0.0))
