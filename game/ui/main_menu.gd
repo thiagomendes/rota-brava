@@ -92,6 +92,10 @@ func _start_episode() -> void:
 ## desenvolvimento). Comeca do zero e nao grava cenas vistas; na vila as cutscenes sao puladas (medida repetivel).
 func _start_dev_measure(where: String) -> void:
 	print("[RB] dev_start=%s bot=%s" % [where, QualityService.dev_bot])
+	# a abertura do menu ainda segura o carregador (palco 3D da tela inicial): espera ficar livre
+	var loader := get_tree().root.get_node_or_null(^"SceneLoader") as SceneLoaderService
+	while loader != null and loader.is_busy():
+		await get_tree().process_frame
 	Ep01V3Cutscene.seen_path = ""
 	if where == "intro":
 		GameIntroScene.next_scene = GameIntroScene.EP01_SCENE
