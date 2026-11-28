@@ -248,6 +248,7 @@ func _ready_priority() -> void:
 func _physics_process(delta: float) -> void:
 	if orbit_enabled:
 		orbit_step(delta)
+	recenter_step(delta)
 	_update(1.0 if reduced_motion else 1.0 - exp(-smooth * delta), delta)
 
 
@@ -430,16 +431,146 @@ func avoid(from: Vector3, to: Vector3, radius: float = PROBE_RADIUS, grow: float
 	return from + dir * allowed
 
 
+# ---------- G31: a camera volta para tras do heroi ao andar ----------
+## Liga a recentralizacao (o jogo v3 liga; cenas antigas e testes de camera ficam como estavam).
+var recenter_enabled: bool = false
+## O jogo segura a recentralizacao (cena, escalada, acao do heroi). O foco do G29 e o enquadramento livre seguram sozinhos.
+var recenter_hold: bool = false
+## Velocidade de andar (m/s) que da o ritmo base; correndo acelera ate RC_RUN_GAIN vezes (nao com movimento reduzido).
+const RC_WALK := 1.4
+const RC_RUN_GAIN := 1.6
+## Ganho (1/s) sobre o erro de guinada, teto de velocidade (rad/s) e aceleracao angular maxima (rad/s^2).
+const RC_GAIN := 3.0
+const RC_MAX_SPEED := 2.6
+const RC_ACCEL := 5.0
+## Movimento reduzido: mais lento (fracao) e sem acelerar com a corrida.
+const RC_REDUCED := 0.45
+## Sem giro manual por isto (s) antes de voltar; depois, rampa de entrada (s).
+const RC_MANUAL_WAIT := 1.0
+const RC_RAMP := 0.6
+## Abaixo disto (m/s) o heroi esta parado: a camera nao se mexe sozinha.
+const RC_MIN_SPEED := 0.5
+## Acima disto (m/s) o alvo foi teleportado ou trocado.
+const RC_TELEPORT_SPEED := 12.0
+## Braco encurtado (m) por obstaculo em que a recentralizacao para.
+const RC_PULL_STOP := 0.4
+## Olha esta guinada (rad) a frente: se ali a camera encosta (mais que RC_AHEAD_PULL m), nao gira.
+const RC_LOOK_AHEAD := 0.35
+const RC_AHEAD_PULL := 0.05
+## Direcao precisa ficar firme por isto (s): lateral (erro > 60 graus) e de frente para a camera (erro > 135 graus).
+const RC_SIDE_HOLD := 0.5
+const RC_TOWARD_HOLD := 0.8
+## Desvio (graus) que ainda conta como a mesma direcao de andar.
+const RC_SAME_DIR_DEG := 25.0
+var recenter_vel: float = 0.0       ## rad/s (publico para teste)
+var recenter_ramp: float = 1.0
+## Soma (rad) de tudo que a recentralizacao girou (o jogo desconta do comando de andar enquanto ele nao muda).
+var recenter_total: float = 0.0
+var _rc_free: float = 1.0
+var _since_manual: float = INF
+var _rc_last: Vector3 = Vector3.INF
+var _rc_dir: Vector3 = Vector3.ZERO
+var _rc_dir_t: float = 0.0
+
+
+## A camera na guinada `y` (mesmo braco e inclinacao) ficaria encurtada por obstaculo?
+func _blocked_ahead(focus: Vector3, y: float) -> bool:
+	if not is_inside_tree():
+		return false
+	var keep := last_pull
+	var rel := Basis(Vector3.UP, y) * (Basis(Vector3.RIGHT, -pitch) * offset)
+	var pivot := focus + look_offset
+	avoid(pivot, focus + rel, SOFT_RADIUS, SOFT_RADIUS - PROBE_RADIUS)
+	var pulled := last_pull > RC_AHEAD_PULL
+	last_pull = keep
+	return pulled
+
+
+## Giro manual (alavanca, mouse, arrasto de toque): suspende a recentralizacao na hora.
+func manual_turned() -> void:
+	_since_manual = 0.0
+	recenter_ramp = 0.0
+	recenter_vel = 0.0
+
+
+## Houve giro manual ha pouco (o comando de andar volta a ser relativo a camera nova).
+func manual_recent() -> bool:
+	return _since_manual < 0.15
+
+
+## Guinada que poe a camera atras de quem anda na direcao `d` (horizontal).
+static func yaw_behind(d: Vector3) -> float:
+	return atan2(-d.x, -d.z)
+
+
+## Um passo da recentralizacao (publico para teste deterministico).
+func recenter_step(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	_since_manual += delta
+	var pos := target.global_position if target != null and is_instance_valid(target) else Vector3.INF
+	var v := Vector3.ZERO
+	if pos != Vector3.INF and _rc_last != Vector3.INF:
+		v = (pos - _rc_last) / delta
+		v.y = 0.0
+		if v.length() > RC_TELEPORT_SPEED:
+			v = Vector3.ZERO   # teleporte ou troca de alvo: nao e andar
+			_rc_dir = Vector3.ZERO
+	_rc_last = pos
+	var speed := v.length()
+	var want := 0.0
+	var blocked := not recenter_enabled or recenter_hold or framing_world or focusing() or pos == Vector3.INF \
+		or _since_manual < RC_MANUAL_WAIT or speed < RC_MIN_SPEED
+	if speed >= RC_MIN_SPEED:
+		var d := v / speed
+		if _rc_dir != Vector3.ZERO and rad_to_deg(_rc_dir.angle_to(d)) <= RC_SAME_DIR_DEG:
+			_rc_dir_t += delta
+			_rc_dir = _rc_dir.slerp(d, clampf(4.0 * delta, 0.0, 1.0)).normalized()
+		else:
+			_rc_dir = d
+			_rc_dir_t = 0.0
+	else:
+		_rc_dir = Vector3.ZERO
+		_rc_dir_t = 0.0
+	if not blocked:
+		if _since_manual >= RC_MANUAL_WAIT:
+			recenter_ramp = minf(1.0, recenter_ramp + delta / RC_RAMP)
+		var err := wrapf(yaw_behind(_rc_dir) - yaw, -PI, PI)
+		var a := absf(rad_to_deg(err))
+		var hold := RC_TOWARD_HOLD if a > 135.0 else (RC_SIDE_HOLD if a > 60.0 else 0.0)
+		if _rc_dir_t >= hold:
+			var gain := clampf(speed / RC_WALK, 0.0, 1.0 if reduced_motion else RC_RUN_GAIN)
+			var k := RC_REDUCED if reduced_motion else 1.0
+			want = signf(err) * minf(absf(err) * RC_GAIN, RC_MAX_SPEED) * gain * k * recenter_ramp
+			# G24a/G24a2: com o braco encurtado por parede, nao gira para dentro dela (so a mola de obstaculo decide)
+			want *= clampf(1.0 - last_pull / RC_PULL_STOP, 0.0, 1.0)
+			# e nao gira para onde a camera ja estaria encostada numa estrutura (G24a3: nada de entrar na parede)
+			# (fator suavizado: liga e desliga sem tranco, senao o heroi vai e volta na tela)
+			var free := 1.0
+			if want != 0.0 and collision_mask != 0 and _blocked_ahead(pos, yaw + signf(want) * RC_LOOK_AHEAD):
+				free = 0.0
+			_rc_free = move_toward(_rc_free, free, delta * 2.0)
+			want *= _rc_free
+	recenter_vel = move_toward(recenter_vel, want, RC_ACCEL * delta)
+	if absf(recenter_vel) > 0.0001:
+		yaw = wrapf(yaw + recenter_vel * delta, -PI, PI)
+		recenter_total += recenter_vel * delta
+
+
 ## Um passo de orbita pelas acoes da Input Map (publico para teste deterministico).
 func orbit_step(delta: float) -> void:
 	var h := Input.get_axis(&"cam_left", &"cam_right")
 	var v := Input.get_axis(&"cam_down", &"cam_up")
+	if absf(h) > 0.05 or absf(v) > 0.05:
+		manual_turned()
 	yaw = wrapf(yaw - h * ORBIT_SPEED * delta, -PI, PI)
 	pitch = clampf(pitch - v * PITCH_SPEED * delta, PITCH_MIN, PITCH_MAX)
 
 
 ## Giro por arrasto (mouse preso ou dedo, RB-M1): `rel` em px; x gira em volta do heroi, y inclina (limitado).
 func orbit_by(rel: Vector2, yaw_sens: float = MOUSE_SENS, pitch_sens: float = MOUSE_SENS) -> void:
+	if rel.length() > 0.01:
+		manual_turned()
 	yaw = wrapf(yaw - rel.x * yaw_sens, -PI, PI)
 	pitch = clampf(pitch + rel.y * pitch_sens, PITCH_MIN, PITCH_MAX)
 

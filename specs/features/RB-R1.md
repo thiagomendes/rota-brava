@@ -1464,3 +1464,35 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
 - **pendente de Thiago:** jogar e sentir.
 
 **Responsável:** `gameplay`, depois do G29, porque os dois mexem em `camera_rig.gd`.
+
+#### Evidência G31 (`gameplay`, 2026-11-28, branch `feature/rb-r1-g31-camera-volta`, a partir do G29 r2 `57c2e48`; sem merge; ninguém jogou)
+- **Como ficou** (`CameraRig.recenter_step`, ligado só no jogo v3 por `recenter_enabled`):
+  - com o herói andando (≥ 0,5 m/s), a guinada vai para trás da direção do movimento;
+  - controle: velocidade = erro × 3/s, teto de 2,6 rad/s e aceleração angular de no máximo 5 rad/s²;
+  - o ritmo cresce com a velocidade do herói (até 1,6× correndo);
+  - parado, a câmera não se mexe; teleporte (> 12 m/s) não conta como andar.
+- **Giro manual** (alavanca, mouse, arrasto de toque, todos por `orbit_step`/`orbit_by`): zera na hora. Volta depois de 1,0 s sem giro, com rampa de 0,6 s.
+- **Casos que não recentralizam:**
+  - direção nova só conta depois de firme (desvio de até 25°): 0,5 s se lateral (erro > 60°), 0,8 s se de frente para a câmera (erro > 135°);
+  - segura com `recenter_hold`: cena, pose da troca, olhar dirigido, herói em ação, pulo, no alto e **empurrando o carrinho do M4**;
+  - segura com o foco do G29 e com o enquadramento livre;
+  - **paredes:** com o braço encurtado a recentralização diminui. Também não gira para uma guinada (0,35 rad à frente) onde a câmera encostaria. Esse fator liga e desliga suave, em 0,5 s.
+  - barco: sem regra própria, segue o movimento do casco (não medido).
+- **Direção do comando:** `Ep01V3Main.move_yaw_latch` = guinada da câmera menos o que a recentralização girou desde que o comando começou ou mudou mais de 20° (ou desde um giro manual). Sem isso, segurar "para a câmera" ou "para o lado" faria o herói girar junto com a câmera, sem fim. Sem recentralização em curso, é igual à guinada da câmera. O bot e os testes de movimento usam a mesma guinada; o `test_camera_occlusion` ficou com a da câmera.
+- **Movimento reduzido:** 0,45 do ritmo e sem ganho de corrida. Não há área de opções do adulto para desligar: decisão pendente de Thiago.
+- **Teste** `game/tests/test_camera_recenter.gd` (16 PASS, passo fixo de 1/60 s):
+  - de 180° a menos de 20°: 2,22 s andando e 2,12 s correndo;
+  - maior passo de guinada 2,48°/quadro (≤ 4); maior variação de velocidade angular 4,77°/s por quadro;
+  - movimento reduzido: 3,55 s, igual correndo;
+  - parado: 0; desligado: 0;
+  - giro manual suspende na hora, ainda espera em 0,9 s e volta com rampa;
+  - lateral de 0,4 s: 0°; zigue-zague de frente para a câmera: 0°;
+  - `recenter_hold` e foco do G29 seguram.
+  - No código antigo o teste não carrega (`recenter_step` não existe).
+- **Convivência:** sem regressão nos testes da mira (G24a), do braço (`camera_wall`), do tremor (vai-e-volta 1,0/s, teto 3), da oclusão (G24a2/G24a3, mesmas contagens) e da auditoria G24d (nenhum par novo).
+- **Suíte:** `bash tools/test.sh` → `RESULTADO: OK (5580 PASS, 0 FALHA(S))` em 657 s.
+- **Fraco:**
+  - 2,22 s fica perto do teto de 2,5 s; o ajuste fino é jogando (pendente de Thiago);
+  - a direção do comando descontada muda a sensação do controle quando a câmera volta; só jogando dá para dizer se agrada;
+  - perto de parede a câmera pode parar de voltar (de propósito, para não entrar na estrutura);
+  - barco não medido.

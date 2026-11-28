@@ -70,7 +70,7 @@ func _release() -> void:
 
 ## Entrada real: direcao no mundo convertida para as acoes relativas a camera, com inclinacao `tilt` (analogico parcial).
 func _push(dir: Vector3, tilt: float = 1.0) -> void:
-	var local := Basis(Vector3.UP, -main.camera_rig.yaw) * dir.normalized() * tilt
+	var local := Basis(Vector3.UP, -main.move_yaw_latch) * dir.normalized() * tilt
 	for pair: Array in [[&"move_right", local.x], [&"move_left", -local.x], [&"move_down", local.z], [&"move_up", -local.z]]:
 		if float(pair[1]) > 0.01:
 			Input.action_press(pair[0] as StringName, float(pair[1]))
