@@ -450,3 +450,31 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
   - A única falha da suíte é a `G24d` do M7 (`tree_c#73`), já registrada na base (`237a61f`). `bash tools/test.sh motion_audit` sozinho, nesta branch, falha igual duas vezes. Numa rodada intermediária ela apareceu no M1, com `float_buoy`: o resultado varia.
 - **Pendente de Thiago:** `pwsh tools/android-install.ps1 -PerfSweep` uma vez no Redmi e uma no Galaxy (tablet na mesa, cerca de 11 min cada), e mandar os `logs/sweep-*.md` e `.txt`.
 - A medição no Galaxy Tab S10 FE fica pendente: Thiago não conseguiu rodar em 2026-11-28.
+
+### Evidência M1-P2 rodada 2 (build-qa, 2026-11-28, mesma branch, com merge de `origin/feature/rb-r1-reorientacao` em `48a9513`)
+1. **Override preso no tablet** (bloqueava o merge):
+   - (a) A varredura roda dentro de `try/finally`. O `finally` faz `am force-stop`, `rm -f rb_override.json` e `svc power stayon false`.
+   - (b) Toda instalação pelo `android-install.ps1` faz `ls` do arquivo. Se ele existir, avisa ("esquecido") e pergunta antes de apagar (Enter = apaga).
+   - (c) O jogo ignora o override se o campo `expires` já passou ou se o arquivo tem mais de 2 h (mtime). O script grava `expires` em todo override: na varredura, aquecimento + medição + 30 min; no `-Perf`, a duração + 1 h.
+2. **Medição de render só com override:**
+   - `viewport_set_measure_render_time` só é ligado quando `measure_wanted(override)`, ou seja, quando há qualquer override. `rcpu_ms` e `rgpu_ms` saem 0 sem ele.
+   - O `-Perf` envia `{"measure":true,"expires":...}` antes de abrir o jogo e o apaga no `finally`.
+3. **`_pos_lights` crescendo:** a luz sai da lista no `tree_exiting`. Teste: a vila carregada 3 vezes deixa a lista no mesmo tamanho e volta à base.
+4. **Robustez da varredura:**
+   - Antes de medir: `input keyevent KEYCODE_WAKEUP` e `svc power stayon usb`.
+   - Tela bloqueada (`dumpsys window`): avisa e pede para desbloquear e teclar Enter.
+   - Em cada degrau, depois do aquecimento, confere o `pidof` e o primeiro plano (`dumpsys activity activities`).
+   - Degrau com N = 0: aparece um "AVISO" em amarelo.
+   - Cada chamada de adb tem tempo máximo (`-AdbTimeout`, padrão 60 s; `install` ×10). Se estourar, aparece o aviso "sem resposta" e o script segue.
+   - Achado e corrigido no caminho: `-SweepFile` quebrava sempre (`$c.Keys` num objeto vindo de `ConvertFrom-Json`, sob StrictMode).
+5. **Limitação registrada:** o `max_omni` mexe na visibilidade das OmniLight e pode brigar com a `lantern_light` (SpotLight, não entra no limite) e com outras luzes que o jogo liga ou desliga no M7. Só afeta a medição.
+
+**Testes:**
+
+| Comando | Resultado |
+|---|---|
+| `pwsh tools/tests/android-install.Tests.ps1` | `OK (61 PASS, 0 FALHA(S))` |
+| o mesmo teste no código anterior | `FALHOU (53 PASS, 8 FALHA(S))`: os casos novos 18 a 22 reprovam |
+| `bash tools/test.sh quality` | `OK (92 PASS)` |
+| o mesmo teste no `quality.gd` anterior | não carrega: as APIs novas não existem |
+| `bash tools/test.sh` (suíte completa) | **`OK (5968 PASS, 0 FALHA(S))`** em 620 s, 0 SCRIPT ERROR. Com o M7 da base corrigido, a `G24d` não falha mais |
