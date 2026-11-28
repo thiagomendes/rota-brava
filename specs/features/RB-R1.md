@@ -1751,3 +1751,42 @@ O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substi
   - `radio nivel` (call_climber −9,3 LUFS): falha instável já conhecida.
   - `G24d`, com pares novos no M1: o Actor_pilot atravessa as boias flutuantes `float_buoy#0/#1` em 15–16 cm. Também aparece o M7 × `tree_c#73`, que já está em correção com o art3d.
 - O par das boias no M1 não aparecia antes do G31. A suspeita é que a guinada do comando (`current_move_yaw`/rebase) mudou a trajetória. A correção é o **G31b**, com o `gameplay`, em `feature/rb-r1-g31b-m1-boias`.
+#### G28b-fix (M7) e G32 parte 2 (passagem do varal) · evidência (art3d, branch `feature/rb-r1-g28b-fix-m7`, sem merge)
+- **M7 (falha G24d depois do G29):**
+  - **Causa:** a `tree_c#73`, junto do farol, estava com a base em y 1,2 e o chão a 2,35 m, ou seja, com o tronco enterrado 1,15 m.
+    - A bola antiga ficava acima dos heróis.
+    - A copa de galhos da árvore E descia até o caminho novo do M7: Pico e Leme a atravessavam 25–30 cm.
+  - **Correção pelo mundo:** a base foi para o chão (`head_h − 0,1` = 2,245) e a árvore foi girada 240°, com o lado mais ralo da copa para o caminho. O x/z e a escala ficaram iguais.
+  - **Build:** determinístico. Só mudam o layout (1 instância), a colisão e a entrada da cena no manifesto, com o mesmo descarte de ruído de antes.
+  - **Verificação:**
+    - `bash tools/test.sh motion_audit,ep01_v3_late,ep01_v3`, rodado duas vezes: `OK (420 PASS, 0 FALHA(S))` nas duas.
+    - O inventário do G24d varreu os 3.103 quadros do bot de M0 a M8 e não tem nenhum par com árvore do kit.
+  - **Captura:** `captures/g28b/fixm7_farol_dia.png` e `fixm7_farol_noite.png`, aberta a de dia.
+- **G32, parte 2 (passagem entre a árvore do varal e o banco):**
+  - **Medição** (`tools/capture_g32.gd`): no M2, a cápsula do herói (raio 0,35, altura 1,5) varreu o vão entre o tronco e a ponta do banco, que tem 2,25 m.
+  - **Bloqueio:** o vão inteiro estava barrado pelo colisor `TreeBranch` do galho baixo. Era uma caixa de 0,22 m que descia até 1,3–1,45 m, e o galho aponta justamente do tronco para o banco. O banco não era o obstáculo.
+  - **Colisores mais largos que a geometria visível:**
+    - a cápsula de 1,5 m é bem mais alta que os heróis, que medem cerca de 1,1 m (MemberActor; não mexi);
+    - o cilindro do tronco tem raio de 0,27 m, cerca de 0,1 m mais largo que o tronco visível na altura do corpo. Ele cobre o alargamento e as raízes do pé, e não mexi.
+  - **Correção pelo mundo**, sem mexer no varal nem na geometria do galho e sem mover o banco: o colisor do galho virou uma laje fina de 0,06 m com o topo no mesmo lugar, que é onde o Pico pisa. A cápsula passa por baixo.
+  - **Folga medida:** o corte livre fica a 1,35 m do tronco. A cápsula cabe no centro e deslocada 0,25 m para cada lado. Na varredura de 0,19 m em 0,19 m, os centros livres vão de 1,13 a 1,88 m.
+  - **Teste novo `game/tests/test_g32_passage.gd`:** a cápsula do herói anda em linha reta pelo vão e atravessa, com desvio de 0,00 m. Ele reprova com a colisão antiga: não acha corte livre e a cápsula não chega.
+  - **Filtros:** `prop_overlap,motion_audit,ep01_v3_late,ep01_v3,g19` deu `OK (463 PASS)`.
+  - **Captura:** `captures/g32/g32_passagem_a.png` e `_b.png` (Pico no vão, sob o galho, entre o tronco e o banco), aberta.
+- **Suíte completa:** `bash tools/test.sh` deu `RESULTADO: OK (5942 PASS, 0 FALHA(S))` em 650 s, com 0 SCRIPT ERROR.
+- **Pendente de Thiago:** passar no varal do M2 no jogo. O pontilhado da árvore (G32, parte 1) é do gameplay.
+
+### G28b-fix (M7) e G32 parte 2 (passagem do varal) · revisão (reviewer): **APROVADO COM RESSALVAS** (2026-11-28)
+- **Suíte completa:** 5941 PASS e 1 falha. A falha é o `motion_audit` no M1 (heróis × boias, 13–15 cm), já registrada e em correção no G31b. Rodado sozinho, o teste passou 2 vezes.
+- **Rebuild determinístico:** colisão e GLBs idênticos; `village_world.tscn` difere só por ruído de float.
+- **Escopo do diff:**
+  - `tree_c#73`: y 1,2 → 2,245 e giro de 240°.
+  - Colisor `TreeBranch`: 0,22 → 0,06 m, com o topo no mesmo lugar.
+- O Pico sobe por script até o `climb_top`, e as provas do M2/G18 passam.
+- **Dívida:**
+  - Falta teste de queda livre sobre a laje de 0,06 m. Acima de ~3,6 m/s o corpo pode atravessar a laje em um passo de física.
+  - O build não regrava a `nota_arte_cenas` do manifesto. A pendência é anterior a este trabalho, e o commit a preservou.
+- **Pendente de Thiago:**
+  - ver a passagem do varal;
+  - ver se os galhos da `tree_c#73` atravessam a fachada lilás no M7.
+- Integrado em `feature/rb-r1-reorientacao`.

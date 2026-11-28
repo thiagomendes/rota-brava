@@ -449,3 +449,4 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
 
   - A única falha da suíte é a `G24d` do M7 (`tree_c#73`), já registrada na base (`237a61f`). `bash tools/test.sh motion_audit` sozinho, nesta branch, falha igual duas vezes. Numa rodada intermediária ela apareceu no M1, com `float_buoy`: o resultado varia.
 - **Pendente de Thiago:** `pwsh tools/android-install.ps1 -PerfSweep` uma vez no Redmi e uma no Galaxy (tablet na mesa, cerca de 11 min cada), e mandar os `logs/sweep-*.md` e `.txt`.
+- A medição no Galaxy Tab S10 FE fica pendente: Thiago não conseguiu rodar em 2026-11-28.

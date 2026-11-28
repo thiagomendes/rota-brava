@@ -380,7 +380,10 @@ def build(inst, houses, terr, bank_info):
     pitch = -math.degrees(math.atan2(d.y, math.hypot(d.x, d.z)))
     bas = rot_y(yaw) @ Matrix.Rotation(math.radians(pitch), 3, "X")
     mid = (p0 + p1) / 2
-    S.box("Structures", "TreeBranch", (0.34, 0.22, d.length), (mid.x, mid.y + 0.02, mid.z), basis=bas)
+    # G32 (passagem do varal): so a casca de cima do galho e solida (onde o Pico pisa; topo igual ao de antes, chord + 0,13).
+    # A caixa de 0,22 m descia ate 1,3-1,45 m e barrava a capsula do heroi (1,5 m, mais alta que os herois de ~1,1 m):
+    # entre o tronco e o banco nao se passava. Com a laje fina (fundo chord + 0,07) a capsula passa por baixo.
+    S.box("Structures", "TreeBranch", (0.34, 0.06, d.length), (mid.x, mid.y + 0.10, mid.z), basis=bas)
     fence = [(-4.0, 9.8), (-6.0, 11.8), (-9.5, 11.5), (-12.0, 10.6)]
     for k, ((fx0, fz0), (fx1, fz1)) in enumerate(zip(fence[:-1], fence[1:])):
         L = math.hypot(fx1 - fx0, fz1 - fz0)
