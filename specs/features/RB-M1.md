@@ -175,3 +175,12 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
   - APK em cache;
   - `gh` ausente.
 - **Pendente de Thiago:** rodar no Windows com o tablet Samsung ligado. Teste na nuvem não prova o Windows real.
+
+**Evidência M1-I2 (build-qa, 2026-11-28, nuvem Linux, branch `feature/rb-m1-android-install`):**
+- **Ambiente:** PowerShell 7.4.6 (tarball linux-x64 do GitHub releases, no scratchpad, fora do repositório). Pester e PSScriptAnalyzer **não instalados**: o proxy bloqueia `www.powershellgallery.com` (403). Por isso o teste é um script próprio, sem Pester.
+- **Medição realizada:**
+  - `pwsh -NoProfile tools/tests/android-install.Tests.ps1` → `RESULTADO: OK (34 PASS, 0 FALHA(S))`. Stubs `adb`, `gh` e `winget` em `tools/tests/android-stubs/*.ps1`, injetados pelos parâmetros ocultos `-AdbPath`, `-GhPath` e `-WingetPath` (também `-Answers`, `-WaitSeconds`, `-BuildDir`). Cenários: 0 aparelhos (sai 2, ajuda USB); 1 aparelho (versão instalada lida do `dumpsys`, `install -r`, `monkey`, resumo); cache em `run-<id>` (não baixa de novo); misto com `emulator-*`, `ro.kernel.qemu=1`, `unauthorized`, `offline`, x86_64 e um arm64 ("todos" instala só no arm64, sai 4); "todos" com 2 arm64; `-All`; `-Device`; Enter cancela (3); `gh` ausente com winget aceito e recusado; `-Branch` + `-Pick`; SHA divergente (apaga, sai 1); assinatura diferente (`apagar` minúsculo não desinstala; `APAGAR` reinstala); `-DryRun` sem aparelho e sem gh; `-Apk` local.
+  - Análise estática: só o parser do PowerShell (`Parser::ParseFile`, 0 erros). `Invoke-ScriptAnalyzer` não rodou (módulo indisponível).
+  - `pwsh tools/android-install.ps1 -DryRun` com o `gh` real da nuvem: achou a execução verde `45921259074` (feature/rb-r1-reorientacao), mostrou o download e a instalação que faria, exit 0. Sem adb no Linux, a lista de aparelhos não foi exercitada de verdade.
+- **Problema conhecido:** SHA-256 das platform-tools Windows continua `PENDENTE` (confirmação manual com `SIM`, como antes).
+- **Pendente de Thiago:** rodar no Windows com o Galaxy Tab FE: `pwsh tools/tests/android-install.Tests.ps1`, depois `pwsh tools/android-install.ps1`. Nada aqui prova o Windows real, o winget real nem o `adb` real.
