@@ -314,3 +314,10 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
   - O ritmo dos 30 fps com VSync ainda não foi verificado em tela.
 - O M1-P1 foi integrado em `feature/rb-r1-reorientacao`.
 - **Pendente de Thiago:** gerar o APK, rodar `-Perf` nos dois tablets e julgar o visual do nível `baixo`.
+
+### Evidência M1-P1b · densidade da folhagem pelo nível (build-qa, 2026-11-28, branch `feature/rb-m1-p1b-folhagem`)
+- A `Quality` chama `WV2Materials.set_foliage_density(WV2Materials.FOLIAGE_DENSITY[nivel])` em toda troca de nível, na abertura e quando um `WorldEnvironment` entra na árvore (mundo carregando). Material das placas criado depois já nasce com o valor estático do nível.
+- **Fonte única:** a tabela fica em `WV2Materials.FOLIAGE_DENSITY` (G28b), ao lado do shader que a usa e com o dono da arte; `quality_profiles.json` não repete o valor. Nível sem linha vale 1,0. `alto` = 1,0 exato.
+- Teste em `game/tests/test_quality.gd`: `baixo` deixa a base e a variante pontilhada das placas em 0,6; `baixo → alto` volta a 1,0 exato; material criado depois já vem em 0,6. Com o gancho desligado, o teste reprova (2 FALHAS, conferido).
+- `bash tools/test.sh quality,trees_g28b` → `OK (86 PASS, 0 FALHA(S))`. Suíte completa `bash tools/test.sh` → `RESULTADO: OK (5858 PASS, 0 FALHA(S))` em 583 s, 0 SCRIPT ERROR.
+- Não mede desempenho nem render (headless); o efeito visual das árvores no `baixo` não foi capturado nesta etapa.
