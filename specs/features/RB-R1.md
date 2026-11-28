@@ -1820,3 +1820,24 @@ O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substi
 - **Reprodução depois da correção:** `motion_audit,ep01_v3,ep01_v3_late` × 2 deu 1 falha só no M7 `tree_c#73` (art3d) e depois OK com 421 PASS.
 - **Suíte completa:** `RESULTADO: OK (5943 PASS, 0 FALHA(S))` em 640 s. Nessa rodada o M7 do art3d também não apareceu.
 - **Fraco:** o cilindro é aproximado (sem a malha). Não conferi outros enfeites do kit sem colisão no caminho; só as boias apareceram na auditoria.
+
+### G32 parte 1 e G31b · revisão (reviewer): **APROVADO COM RESSALVAS** (2026-11-28)
+- **G32 p1 (pontilhado da árvore pelo volume real).**
+  - `g32_tree` dá 4 PASS. Pontilhado sem tapar: 2,3%, contra 96,2% no código antigo. Tapando sem pontilhado: 0%.
+  - Suíte completa `OK (5943 PASS)`.
+  - O teste mede contra uma trimesh da malha real, independente do código testado.
+  - **Dívidas:**
+    - o raio do tronco da `tree_a` fica no teto de 0,6 por causa das raízes;
+    - o teste cobre só a `tree_a`;
+    - o teste tem poucos quadros tapando (27 de 1920);
+    - a amostragem do tronco a cada 5 cm poderia ser trocada por uma interseção analítica entre segmento e cilindro.
+- **G31b (boias do chão com colisão).**
+  - `g31b` dá 4 PASS e reprova sem a correção, com 0,00/0,00/0,11 m.
+  - Suíte completa `OK (5943 PASS)`, com G24d em 0 pares novos.
+  - **Dívidas:**
+    - o critério chão × água é `y < -0.1` do layout, e não usa terreno nem flag;
+    - as 3 boias da prateleira também ganham cilindro, sem teste;
+    - os cilindros são criados em tempo de execução. O lugar certo é o build do mundo (art3d), com uma flag de água no layout.
+- O `.uid` órfão `test_zz_probe_tmp.gd.uid` foi removido no merge.
+- Integrados em `feature/rb-r1-reorientacao`.
+- **Pendente de Thiago:** ver a árvore do varal sem pontilhar à toa e passar pelas boias do M1.
