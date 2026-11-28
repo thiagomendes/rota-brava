@@ -249,6 +249,7 @@ func _m2_act(main: Ep01V3Main, member: StringName, id: StringName, wait: float =
 	main.land.call("_on_spot", id, a)
 	var t := 0.0
 	while t < wait:
+		main.skip_story_line()   # G29: o "agir" pula a fala travada (a medida e da geometria, nao do tempo da fala)
 		await r.tree.process_frame
 		t += r.tree.root.get_process_delta_time()
 

@@ -145,3 +145,52 @@ static func pick(group: String, prefer: String = "") -> String:
 	var choice := pool[_rng.randi_range(0, pool.size() - 1)]
 	_last[group] = choice
 	return choice
+
+
+# ---------- G29: fala de historia (trava e foco) ou comentario ----------
+
+const HEROES: Array[StringName] = [&"tracker", &"climber", &"pilot"]
+
+
+## Classe da fala na ficha (`class`): &"story" (trava, para o heroi e aproxima a camera), &"aside" (comentario: nao
+## trava, indicador sobre o falante) ou &"" (nao e fala de heroi: radio, narrador, figurantes).
+static func line_class(key: String) -> StringName:
+	return StringName(str(line(key).get("class", "")))
+
+
+## Fala de historia de um heroi do trio (pela ficha).
+static func is_story(key: String) -> bool:
+	return line_class(key) == &"story" and speaker_of(key) in HEROES
+
+
+## Falante da chave pela ficha; sem ficha, pelo nome da chave (ep01.<lugar>.<heroi>.*, ep01.call.team_go).
+static func speaker_of(key: String) -> StringName:
+	var s := speaker(key)
+	if s != &"":
+		return s
+	if key == "ep01.call.team_go":
+		return &"tracker"
+	var parts := key.split(".")
+	return StringName(parts[2]) if parts.size() >= 4 and StringName(parts[2]) in HEROES else &""
+
+
+## Marcador para onde o falante olha na fala travada (`look_at`; senao o `target` do gesto); &"" = olha a camera.
+static func look_at_of(key: String) -> StringName:
+	var v := str(line(key).get("look_at", ""))
+	if v == "":
+		v = str(gesture(key).get("target", ""))
+	return StringName(v)
+
+
+## Clipes do gesto da fala, na ordem de preferencia: `gesture` (texto ou {anim, fallback}). Clipe que o modelo ainda nao
+## tem (ex.: look_far do G30) e pulado por quem toca; sem nenhum, o heroi fica em idle.
+static func gesture_clips(key: String) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var g: Variant = line(key).get("gesture", null)
+	if g is String:
+		out.append(StringName(g))
+	elif g is Dictionary:
+		for k: String in ["anim", "fallback"]:
+			if str((g as Dictionary).get(k, "")) != "":
+				out.append(StringName(str((g as Dictionary)[k])))
+	return out

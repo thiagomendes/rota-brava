@@ -127,7 +127,8 @@ func _travel_music(on: bool, mission: StringName) -> void:
 func point_line(key: String) -> void:
 	main.say(key)
 	var g := Ep01V3Dialogue.gesture(key)
-	if g.is_empty():
+	# G29: fala de historia faz o gesto e o olhar quando comeca (trava), nao agora
+	if g.is_empty() or Ep01V3Dialogue.is_story(key):
 		return
 	var who := Ep01V3Dialogue.speaker(key)
 	var a := main.actors.get(who) as MemberActor if who in HEROES else main.controlled_node as MemberActor
@@ -161,6 +162,8 @@ func can_look() -> bool:
 		return false
 	# D21: nada de olhar durante a cena; logo depois dela, o exit_look ja mostrou o mesmo alvo.
 	if main.cutscene_blocks_look():
+		return false
+	if main.speech_locked:
 		return false
 	if main.hud.handoff_open or main.hud.pause_open or main.posing or main.land.busy or main._pending_switch != &"":
 		return false

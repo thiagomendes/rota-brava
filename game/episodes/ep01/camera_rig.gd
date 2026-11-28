@@ -89,6 +89,27 @@ var _shake_time: float = 0.0
 var _shake_amp: float = 0.0
 var _clock: float = 0.0
 
+## RB-R1 G29: foco de fala (camera livre, sem corte). `focus_on(node)` aproxima do rosto de `node` (FOCUS_HEAD acima dos
+## pes), a FOCUS_DIST m, um pouco de lado e virada para onde ele olha (`look_dir`); `focus_off()` volta ao seguir. A
+## mistura vai de 0 a 1 em FOCUS_TIME (FOCUS_TIME_REDUCED com movimento reduzido, sem easing) e o passo da camera por
+## quadro de fisica nunca passa de FOCUS_MAX_STEP m durante a ida, o foco e a volta (nada de salto).
+const FOCUS_HEAD := 1.0
+const FOCUS_DIST := 2.1
+const FOCUS_SIDE := 0.55
+const FOCUS_RISE := 0.25
+const FOCUS_TIME := 1.1
+const FOCUS_TIME_REDUCED := 0.7
+const FOCUS_MAX_STEP := 0.24
+var focus_node: Node3D = null
+var focus_look_dir: Vector3 = Vector3.ZERO
+var focus_w: float = 0.0
+var _focus_on: bool = false
+var _focus_pos: Vector3 = Vector3.ZERO
+var _focus_has: bool = false
+var _focus_last: Vector3 = Vector3.ZERO
+var _focus_last_ok: bool = false
+var _focus_side: Vector3 = Vector3.ZERO
+
 
 func _ready() -> void:
 	name = "CameraRig"
@@ -133,8 +154,77 @@ func follow(node: Node3D, snap: bool = false) -> void:
 		lead = Vector3.ZERO
 	target = node
 	if snap:
+		# G29: o corte pedido por fora (cena, teleporte, testes) encerra o foco de fala na hora
+		_focus_on = false
+		focus_w = 0.0
+		focus_node = null
+		_focus_last_ok = false
 		_arm = -1.0
 		_update(1.0, 0.0)
+
+
+## G29: aproxima do rosto de `node`. `look_dir`: para onde ele olha (horizontal; ZERO = para a camera).
+func focus_on(node: Node3D, look_dir: Vector3 = Vector3.ZERO) -> void:
+	if node == null:
+		return
+	if not _focus_on or node != focus_node:
+		_focus_has = false
+	focus_node = node
+	focus_look_dir = Vector3(look_dir.x, 0.0, look_dir.z)
+	_focus_on = true
+
+
+func focus_off() -> void:
+	_focus_on = false
+
+
+func focusing() -> bool:
+	return _focus_on or focus_w > 0.0
+
+
+## Onde a camera do foco fica: na frente do rosto (lado da camera ou do olhar), um pouco de lado e acima.
+func focus_pose(node: Node3D, from_cam: Vector3) -> Array[Vector3]:
+	var head := node.global_position + Vector3(0, FOCUS_HEAD, 0)
+	var to_cam := Vector3(from_cam.x - head.x, 0.0, from_cam.z - head.z)
+	if to_cam.length() < 0.05:
+		to_cam = Vector3.BACK
+	to_cam = to_cam.normalized()
+	var front := to_cam
+	if focus_look_dir.length() > 0.05:
+		# o rosto vira para o alvo: a camera fica do lado do olhar, a ~50 graus dele, no lado mais perto da camera
+		var ld := focus_look_dir.normalized()
+		var a := ld.rotated(Vector3.UP, deg_to_rad(50.0))
+		var b := ld.rotated(Vector3.UP, deg_to_rad(-50.0))
+		front = a if a.dot(to_cam) >= b.dot(to_cam) else b
+	var side := front.cross(Vector3.UP).normalized() * FOCUS_SIDE
+	var pos := head + front * FOCUS_DIST + side + Vector3(0, FOCUS_RISE, 0)
+	var look := head + Vector3(0, -0.1, 0)
+	if focus_look_dir.length() > 0.05:
+		look += focus_look_dir.normalized() * 0.6
+	return [pos, look]
+
+
+func _apply_focus(pos: Vector3, look: Vector3, delta: float) -> Array[Vector3]:
+	var t := FOCUS_TIME_REDUCED if reduced_motion else FOCUS_TIME
+	if delta > 0.0:
+		focus_w = move_toward(focus_w, 1.0 if _focus_on else 0.0, delta / t)
+	if focus_w <= 0.0 and not _focus_on:
+		focus_node = null
+		return [pos, look]
+	if focus_node != null and is_instance_valid(focus_node):
+		var pose := focus_pose(focus_node, pos)
+		var fp := pose[0]
+		if collision_mask != 0:
+			fp = avoid(focus_node.global_position + Vector3(0, FOCUS_HEAD, 0), fp)
+		if not _focus_has:
+			_focus_pos = fp
+			_focus_has = true
+		else:
+			_focus_pos = _focus_pos.lerp(fp, 1.0 - exp(-6.0 * maxf(delta, 0.0)))
+		var k := focus_w if reduced_motion else smoothstep(0.0, 1.0, focus_w)
+		pos = pos.lerp(_focus_pos, k)
+		look = look.lerp(pose[1], k)
+	return [pos, look]
 
 
 ## Tremor curto (desligado em reduced_motion).
@@ -184,6 +274,18 @@ func _update(weight: float, delta: float) -> void:
 	if collision_mask != 0:
 		var soft := avoid(pivot, _follow_pos, SOFT_RADIUS, SOFT_RADIUS - PROBE_RADIUS)
 		pos = _smooth_arm(pivot, _follow_pos, avoid(pivot, _follow_pos), soft, delta)
+	var fl := _apply_focus(pos, look, delta)
+	if focusing() or _focus_last_ok:
+		pos = fl[0]
+		look = fl[1]
+		# G29: passo maximo por quadro durante o foco e a volta (a partir de onde a camera esta)
+		if not _focus_last_ok:
+			_focus_last = camera.global_position
+			_focus_last_ok = true
+		if delta > 0.0 and pos.distance_to(_focus_last) > FOCUS_MAX_STEP:
+			pos = _focus_last + (pos - _focus_last).normalized() * FOCUS_MAX_STEP
+		_focus_last = pos
+		_focus_last_ok = focusing() or pos.distance_to(fl[0]) > 0.01
 	camera.global_position = pos
 	_written = pos
 	if _shake_time > 0.0 and not reduced_motion:

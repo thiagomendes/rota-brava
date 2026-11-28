@@ -294,6 +294,13 @@ func _input(event: InputEvent) -> void:
 			_refresh()
 		return
 	_refresh()
+	# G29: na fala travada de heroi, um toque em qualquer lugar pula a fala (como o agir)
+	if main != null and main.speech_locked and event is InputEventScreenTouch \
+			and (event as InputEventScreenTouch).pressed:
+		_send(&"interact", true)
+		_send(&"interact", false)
+		get_viewport().set_input_as_handled()
+		return
 	if not visible:
 		_tap_skips_cutscene(event)
 		return

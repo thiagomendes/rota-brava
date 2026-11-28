@@ -503,6 +503,7 @@ func _on_spot(id: StringName, actor: Node3D) -> void:
 				main.say("ep01.lighthouse.tracker.lens")
 		&"stair_climb":
 			var pico := actor as MemberActor
+			await _speech_gate()
 			var s := _act_begin(pico)
 			if carried != null and carried.get_meta(&"lens", false) and carrier != pico:
 				if not await _give(carrier, pico, s):
@@ -532,6 +533,7 @@ func _on_spot(id: StringName, actor: Node3D) -> void:
 func _recover_fish(a: MemberActor) -> void:
 	if a == null:
 		return
+	await _speech_gate()
 	var s := _act_begin(a)
 	# A gaivota foge (sobe e vai para o mar) e solta o peixe no telhado.
 	if _gull != null:
@@ -570,7 +572,7 @@ func _recover_fish(a: MemberActor) -> void:
 		if not await _wait(L * 0.5, s):
 			_act_end(a, s)
 			return
-	main.say("ep01.street.climber.fish_got")
+	await main.say_and_wait("ep01.street.climber.fish_got")
 	var down := fish_down_point()
 	if amora != null and is_instance_valid(amora):
 		# G25b: a corda do telhado so acha prumo no beco fechado atras do galpao; com a Amora esperando na rua, o Pico
@@ -586,7 +588,7 @@ func _recover_fish(a: MemberActor) -> void:
 		if is_instance_valid(_fish):
 			fish_street_gap = _fish.global_position.y + piece_low(_fish, _fish.global_basis) - _floor_y(_fish.global_position)
 		FeedbackFx.sparkle(world, _fish.global_position if is_instance_valid(_fish) else down)
-	main.say("ep01.street.climber.sees_boat")
+	await main.say_and_wait("ep01.street.climber.sees_boat")
 	# Desce escalando antes de concluir (a missao seguinte desmonta esta).
 	var foot: Vector3 = points[&"CratesBase"]
 	if amora != null and is_instance_valid(amora):
@@ -1383,6 +1385,7 @@ func _board() -> void:
 	for m: StringName in [&"pilot", &"climber"]:
 		var a := main.actors[m] as MemberActor
 		if a.global_position.distance_to(boat.to_global(BoatActor.CREW[m])) < 4.0:
+			await _speech_gate()
 			var s := _act_begin(a)
 			if not await _hop_to(a, boat.to_global(BoatActor.CREW[m]), 0.45, 0.3, s):
 				_act_end(a, s)
@@ -1667,6 +1670,7 @@ func _stem_z() -> float:
 func _throw_rope_and_tow(a: MemberActor) -> void:
 	var boat := main.boat
 	var d := _dinghy()
+	await _speech_gate()
 	var s := _act_begin(a)
 	var bow := boat.global_position + boat.forward() * 2.6 + Vector3(0, 0.6, 0)
 	var bow_node := boat.find_child("RopeBow", true, false) as Node3D
@@ -1787,6 +1791,7 @@ func _cut(during: Callable) -> void:
 func _rescue_pup(a: MemberActor) -> void:
 	if a == null:
 		return
+	await _speech_gate()
 	var s := _act_begin(a)
 	# G19 (M7): a lente vai para o encaixe na parede do farol, junto a galeria (place_high), e a luz acende. A lanterna
 	# fica 9 m acima da galeria (LANTERN_Y 16,75 x galeria 7,8), fora do alcance do Pico: o encaixe e o ponto alcancavel.
@@ -1816,7 +1821,7 @@ func _rescue_pup(a: MemberActor) -> void:
 	world.set_beam(true)
 	if world.lantern != null:
 		FeedbackFx.sparkle(world, world.lantern.global_position + Vector3(0, 0.6, 0))
-	main.say("ep01.lighthouse.climber.pup_safe")
+	await main.say_and_wait("ep01.lighthouse.climber.pup_safe")
 	# O filhote desce na corda, mao a mao, ate o pe da escada (fica pendurado na ponta; sem pose de arnes no modelo).
 	a.face_now(pup.global_position)
 	var foot := points[&"StairFoot"] as Vector3
@@ -1894,6 +1899,7 @@ func _act_find_lens(a: MemberActor) -> void:
 	var src := world.props.get("wv3_lens") as Node3D
 	if a == null or src == null:
 		return
+	await _speech_gate()
 	var s := _act_begin(a)
 	a.face_now(src.global_position)
 	if not await _wait(_clip(a, &"inspect", 1.8), s):
@@ -1952,6 +1958,7 @@ func _give(from: MemberActor, to: MemberActor, serial: int) -> bool:
 func _aim_next(a: MemberActor) -> void:
 	if _lit >= FESTA_BOATS.size():
 		return
+	await _speech_gate()
 	var s := _act_begin(a)
 	# G19 (sem clipe hold_compass): a Leme pega a bussola de mao (pick_up) e segura a frente (carry_idle); cada "agir"
 	# ela gira o corpo para o barquinho e a lanterna acompanha. No fim devolve a bussola a rosa (pick_up ao contrario).

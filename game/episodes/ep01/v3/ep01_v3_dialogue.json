@@ -188,7 +188,12 @@
    ],
    "take": "ep01.arrival.pilot.react",
    "mission": "M0",
-   "when": "start"
+   "when": "start",
+   "class": "story",
+   "look_at": "M0_BoatDocked",
+   "gesture": {
+    "anim": "react_surprise"
+   }
   },
   "ep01.dock.tracker.small_print": {
    "speaker": "tracker",
@@ -198,7 +203,8 @@
    ],
    "take": "ep01.dock.tracker.small_print",
    "mission": "M1",
-   "when": "paw_examined"
+   "when": "paw_examined",
+   "class": "story"
   },
   "ep01.dock.tracker.boot_captain": {
    "speaker": "tracker",
@@ -208,7 +214,12 @@
    ],
    "take": "ep01.dock.tracker.boot_observation",
    "mission": "M1",
-   "when": "boot_examined"
+   "when": "boot_examined",
+   "class": "story",
+   "look_at": "M1_EmptyMooring",
+   "gesture": {
+    "anim": "point"
+   }
   },
   "ep01.dock.tracker.two_trails": {
    "speaker": "tracker",
@@ -219,7 +230,12 @@
    ],
    "take": "ep01.dock.tracker.deduction",
    "mission": "M1",
-   "when": "boot_examined"
+   "when": "boot_examined",
+   "class": "story",
+   "look_at": "M1_BootPrint",
+   "gesture": {
+    "anim": "inspect"
+   }
   },
   "ep01.bank.tracker.pup_village": {
    "speaker": "tracker",
@@ -229,7 +245,12 @@
    ],
    "take": "ep01.dock.tracker.ask_destination",
    "mission": "M1",
-   "when": "paw_followed"
+   "when": "paw_followed",
+   "class": "story",
+   "look_at": "M2_Clothesline",
+   "gesture": {
+    "anim": "point"
+   }
   },
   "ep01.bank.pilot.pup_clothes": {
    "speaker": "pilot",
@@ -239,7 +260,12 @@
    ],
    "take": "ep01.arrival.pilot.react",
    "mission": "M2",
-   "when": "start"
+   "when": "start",
+   "class": "story",
+   "look_at": "M2_Clothesline",
+   "gesture": {
+    "anim": "react_surprise"
+   }
   },
   "ep01.bank.tracker.call_climber": {
    "speaker": "tracker",
@@ -249,7 +275,8 @@
    ],
    "take": "ep01.arrival.tracker.take_over",
    "mission": "M2",
-   "when": "switch:climber"
+   "when": "switch:climber",
+   "class": "aside"
   },
   "ep01.bank.climber.sock_high": {
    "speaker": "climber",
@@ -259,7 +286,8 @@
    ],
    "take": "ep01.island.climber.line_ready",
    "mission": "M2",
-   "when": "piece_freed"
+   "when": "piece_freed",
+   "class": "aside"
   },
   "ep01.bank.climber.call_tracker": {
    "speaker": "climber",
@@ -269,7 +297,8 @@
    ],
    "take": "ep01.island.climber.start",
    "mission": "M2",
-   "when": "switch:tracker"
+   "when": "switch:tracker",
+   "class": "aside"
   },
   "ep01.bank.tracker.wet_paw": {
    "speaker": "tracker",
@@ -279,7 +308,12 @@
    ],
    "take": "ep01.dock.tracker.small_print",
    "mission": "M2",
-   "when": "piece_found"
+   "when": "piece_found",
+   "class": "story",
+   "look_at": "M2_ReedsPiece",
+   "gesture": {
+    "anim": "point"
+   }
   },
   "ep01.bank.tracker.next_clue": {
    "speaker": "tracker",
@@ -289,7 +323,12 @@
    ],
    "take": "ep01.dock.tracker.deduction",
    "mission": "M2",
-   "when": "piece_hung"
+   "when": "piece_hung",
+   "class": "story",
+   "gesture": {
+    "anim": "think",
+    "fallback": "inspect"
+   }
   },
   "ep01.bank.pilot.m2_done": {
    "speaker": "pilot",
@@ -299,7 +338,11 @@
    ],
    "take": "ep01.docking.pilot.aligned",
    "mission": "M2",
-   "when": "done"
+   "when": "done",
+   "class": "story",
+   "gesture": {
+    "anim": "celebrate"
+   }
   },
   "ep01.plaza.tracker.no_water": {
    "speaker": "tracker",
@@ -309,7 +352,12 @@
    ],
    "take": "ep01.dock.tracker.ask_destination",
    "mission": "M3",
-   "when": "start"
+   "when": "start",
+   "class": "story",
+   "look_at": "M3_UpperBasin",
+   "gesture": {
+    "anim": "react_surprise"
+   }
   },
   "ep01.plaza.tracker.dry_stream": {
    "speaker": "tracker",
@@ -319,7 +367,12 @@
    ],
    "take": "ep01.dock.tracker.boot_observation",
    "mission": "M3",
-   "when": "stream_followed"
+   "when": "stream_followed",
+   "class": "story",
+   "look_at": "M3_ChannelStart",
+   "gesture": {
+    "anim": "inspect"
+   }
   },
   "ep01.plaza.tracker.ball_stuck": {
    "speaker": "tracker",
@@ -329,7 +382,12 @@
    ],
    "take": "ep01.dock.tracker.small_print",
    "mission": "M3",
-   "when": "stream_followed"
+   "when": "stream_followed",
+   "class": "story",
+   "look_at": "M3_Grate",
+   "gesture": {
+    "anim": "point"
+   }
   },
   "ep01.plaza.tracker.call_climber": {
    "speaker": "tracker",
@@ -339,7 +397,8 @@
    ],
    "take": "ep01.arrival.tracker.take_over",
    "mission": "M3",
-   "when": "switch:climber"
+   "when": "switch:climber",
+   "class": "aside"
   },
   "ep01.plaza.climber.top_basin": {
    "speaker": "climber",
@@ -349,7 +408,8 @@
    ],
    "take": "ep01.island.climber.tug_2",
    "mission": "M3",
-   "when": "leaves_pulled"
+   "when": "leaves_pulled",
+   "class": "aside"
   },
   "ep01.plaza.climber.m3_done": {
    "speaker": "climber",
@@ -359,7 +419,11 @@
    ],
    "take": "ep01.island.climber.foothold",
    "mission": "M3",
-   "when": "done"
+   "when": "done",
+   "class": "story",
+   "gesture": {
+    "anim": "celebrate"
+   }
   },
   "ep01.market.vendor.mess": {
    "speaker": "vendor",
@@ -389,7 +453,13 @@
    ],
    "take": "ep01.dock.tracker.deduction",
    "mission": "M4",
-   "when": "icons_read"
+   "when": "icons_read",
+   "class": "story",
+   "look_at": "M4_Stall_Apple",
+   "gesture": {
+    "anim": "explain",
+    "fallback": "point"
+   }
   },
   "ep01.market.tracker.call_pilot": {
    "speaker": "tracker",
@@ -399,7 +469,8 @@
    ],
    "take": "ep01.arrival.tracker.take_over",
    "mission": "M4",
-   "when": "switch:pilot"
+   "when": "switch:pilot",
+   "class": "aside"
   },
   "ep01.market.pilot.cart_go": {
    "speaker": "pilot",
@@ -409,7 +480,8 @@
    ],
    "take": "ep01.docking.pilot.start",
    "mission": "M4",
-   "when": "take_cart"
+   "when": "take_cart",
+   "class": "aside"
   },
   "ep01.market.vendor.wrong_stall": {
    "speaker": "vendor",
@@ -439,7 +511,12 @@
    ],
    "take": "ep01.island.climber.missed",
    "mission": "M5",
-   "when": "start"
+   "when": "start",
+   "class": "story",
+   "look_at": "M5_ShedRoof",
+   "gesture": {
+    "anim": "point"
+   }
   },
   "ep01.street.tracker.feathers": {
    "speaker": "tracker",
@@ -449,7 +526,12 @@
    ],
    "take": "ep01.dock.tracker.small_print",
    "mission": "M5",
-   "when": "feather_followed"
+   "when": "feather_followed",
+   "class": "story",
+   "look_at": "M5_FeatherTrail_1",
+   "gesture": {
+    "anim": "inspect"
+   }
   },
   "ep01.street.tracker.call_pilot": {
    "speaker": "tracker",
@@ -459,7 +541,8 @@
    ],
    "take": "ep01.dock.tracker.ask_destination",
    "mission": "M5",
-   "when": "switch:pilot"
+   "when": "switch:pilot",
+   "class": "aside"
   },
   "ep01.street.pilot.compass_west": {
    "speaker": "pilot",
@@ -469,7 +552,12 @@
    ],
    "take": "ep01.river.pilot.spot_captain",
    "mission": "M5",
-   "when": "compass_read"
+   "when": "compass_read",
+   "class": "story",
+   "look_at": "M5_ShedRoof",
+   "gesture": {
+    "anim": "point"
+   }
   },
   "ep01.street.pilot.call_climber": {
    "speaker": "pilot",
@@ -479,7 +567,8 @@
    ],
    "take": "ep01.docking.pilot.start",
    "mission": "M5",
-   "when": "switch:climber"
+   "when": "switch:climber",
+   "class": "aside"
   },
   "ep01.street.climber.fish_got": {
    "speaker": "climber",
@@ -489,7 +578,8 @@
    ],
    "take": "ep01.island.climber.tug_2",
    "mission": "M5",
-   "when": "fish_recovered"
+   "when": "fish_recovered",
+   "class": "story"
   },
   "ep01.street.climber.sees_boat": {
    "speaker": "climber",
@@ -499,7 +589,13 @@
    ],
    "take": "ep01.island.climber.foothold",
    "mission": "M5",
-   "when": "fish_recovered:end"
+   "when": "fish_recovered:end",
+   "class": "story",
+   "look_at": "M6_Dinghy",
+   "gesture": {
+    "anim": "look_far",
+    "fallback": "point"
+   }
   },
   "ep01.bay.tracker.go_boat": {
    "speaker": "tracker",
@@ -509,7 +605,12 @@
    ],
    "take": "ep01.arrival.tracker.take_over",
    "mission": "M6",
-   "when": "start"
+   "when": "start",
+   "class": "story",
+   "look_at": "M6_BoatStart",
+   "gesture": {
+    "anim": "point"
+   }
   },
   "ep01.bay.pilot.start": {
    "speaker": "pilot",
@@ -519,7 +620,8 @@
    ],
    "take": "ep01.river.pilot.start",
    "mission": "M6",
-   "when": "boat_boarded"
+   "when": "boat_boarded",
+   "class": "aside"
   },
   "ep01.bay.pilot.slow": {
    "speaker": "pilot",
@@ -529,7 +631,8 @@
    ],
    "take": "ep01.river.pilot.slow_down",
    "mission": "M6",
-   "when": "buoy_passed"
+   "when": "buoy_passed",
+   "class": "aside"
   },
   "ep01.bay.pilot.call_climber": {
    "speaker": "pilot",
@@ -539,7 +642,8 @@
    ],
    "take": "ep01.docking.pilot.assist",
    "mission": "M6",
-   "when": "switch:climber"
+   "when": "switch:climber",
+   "class": "aside"
   },
   "ep01.bay.climber.throw_rope": {
    "speaker": "climber",
@@ -549,7 +653,8 @@
    ],
    "take": "ep01.island.climber.line_ready",
    "mission": "M6",
-   "when": "rope_thrown"
+   "when": "rope_thrown",
+   "class": "aside"
   },
   "ep01.bay.captain.thanks_tow": {
    "speaker": "captain",
@@ -579,7 +684,12 @@
    ],
    "take": "ep01.arrival.pilot.ask_captain",
    "mission": "M7",
-   "when": "start"
+   "when": "start",
+   "class": "story",
+   "look_at": "M7_LanternPivot",
+   "gesture": {
+    "anim": "look_up"
+   }
   },
   "ep01.lighthouse.tracker.lens": {
    "speaker": "tracker",
@@ -589,7 +699,12 @@
    ],
    "take": "ep01.dock.tracker.small_print",
    "mission": "M7",
-   "when": "lens_found"
+   "when": "lens_found",
+   "class": "story",
+   "look_at": "M7_Lens",
+   "gesture": {
+    "anim": "point"
+   }
   },
   "ep01.lighthouse.tracker.call_climber": {
    "speaker": "tracker",
@@ -599,7 +714,8 @@
    ],
    "take": "ep01.arrival.tracker.take_over",
    "mission": "M7",
-   "when": "switch:climber"
+   "when": "switch:climber",
+   "class": "aside"
   },
   "ep01.lighthouse.climber.pup_safe": {
    "speaker": "climber",
@@ -609,7 +725,8 @@
    ],
    "take": "ep01.island.climber.tug_2",
    "mission": "M7",
-   "when": "pup_rescued"
+   "when": "pup_rescued",
+   "class": "story"
   },
   "ep01.lighthouse.climber.call_pilot": {
    "speaker": "climber",
@@ -619,7 +736,8 @@
    ],
    "take": "ep01.island.climber.start",
    "mission": "M7",
-   "when": "switch:pilot"
+   "when": "switch:pilot",
+   "class": "aside"
   },
   "ep01.lighthouse.pilot.aim": {
    "speaker": "pilot",
@@ -629,7 +747,8 @@
    ],
    "take": "ep01.docking.pilot.start",
    "mission": "M7",
-   "when": "boat_lit"
+   "when": "boat_lit",
+   "class": "aside"
   },
   "ep01.lighthouse.pup.horn": {
    "speaker": "pup",
@@ -659,7 +778,11 @@
    ],
    "take": "ep01.arrival.tracker.take_over",
    "mission": "M8",
-   "when": "done"
+   "when": "done",
+   "class": "story",
+   "gesture": {
+    "anim": "celebrate"
+   }
   },
   "ep01.radio.v3_m1.bench": {
    "speaker": "radio",
@@ -885,7 +1008,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M1_BenchClue"
-   }
+   },
+   "class": "aside"
   },
   "ep01.dock.tracker.boot_steps": {
    "speaker": "tracker",
@@ -901,7 +1025,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M1_EmptyMooring"
-   }
+   },
+   "class": "aside"
   },
   "ep01.dock.tracker.follow_paws": {
    "speaker": "tracker",
@@ -917,7 +1042,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M1_PawTrail_1"
-   }
+   },
+   "class": "aside"
   },
   "ep01.bank.tracker.pup_to_line": {
    "speaker": "tracker",
@@ -933,7 +1059,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M2_Clothesline"
-   }
+   },
+   "class": "story"
   },
   "ep01.bank.climber.cloth_on_shed": {
    "speaker": "climber",
@@ -949,7 +1076,8 @@
     "anim": "look_up",
     "fallback": "wave",
     "target": "M2_ShedTop"
-   }
+   },
+   "class": "aside"
   },
   "ep01.bank.tracker.cloth_reeds": {
    "speaker": "tracker",
@@ -965,7 +1093,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M2_ReedsPiece"
-   }
+   },
+   "class": "aside"
   },
   "ep01.bank.pilot.hang_line": {
    "speaker": "pilot",
@@ -981,7 +1110,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M2_Clothesline"
-   }
+   },
+   "class": "aside"
   },
   "ep01.bank.tracker.paws_to_fountain": {
    "speaker": "tracker",
@@ -997,7 +1127,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M3_ChannelStart"
-   }
+   },
+   "class": "aside"
   },
   "ep01.plaza.tracker.see_channel": {
    "speaker": "tracker",
@@ -1013,7 +1144,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M3_ChannelStart"
-   }
+   },
+   "class": "aside"
   },
   "ep01.plaza.climber.leaves_top": {
    "speaker": "climber",
@@ -1029,7 +1161,8 @@
     "anim": "look_up",
     "fallback": "wave",
     "target": "M3_UpperBasin"
-   }
+   },
+   "class": "aside"
   },
   "ep01.plaza.tracker.see_market": {
    "speaker": "tracker",
@@ -1045,7 +1178,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M4_Cart"
-   }
+   },
+   "class": "aside"
   },
   "ep01.market.tracker.see_cart": {
    "speaker": "tracker",
@@ -1061,7 +1195,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M4_Cart"
-   }
+   },
+   "class": "aside"
   },
   "ep01.market.pilot.see_stalls": {
    "speaker": "pilot",
@@ -1077,7 +1212,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M4_Stall_Lemon"
-   }
+   },
+   "class": "aside"
   },
   "ep01.street.tracker.see_feathers": {
    "speaker": "tracker",
@@ -1093,7 +1229,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M5_FeatherTrail_1"
-   }
+   },
+   "class": "aside"
   },
   "ep01.street.pilot.see_vane": {
    "speaker": "pilot",
@@ -1109,7 +1246,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M5_Weathervane"
-   }
+   },
+   "class": "aside"
   },
   "ep01.street.climber.gull_roof": {
    "speaker": "climber",
@@ -1125,7 +1263,8 @@
     "anim": "look_up",
     "fallback": "wave",
     "target": "M5_ShedRoof"
-   }
+   },
+   "class": "aside"
   },
   "ep01.bay.pilot.see_boat": {
    "speaker": "pilot",
@@ -1141,7 +1280,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M6_BoatStart"
-   }
+   },
+   "class": "aside"
   },
   "ep01.bay.pilot.see_buoys": {
    "speaker": "pilot",
@@ -1157,7 +1297,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M6_BuoyA"
-   }
+   },
+   "class": "aside"
   },
   "ep01.bay.pilot.see_dinghy": {
    "speaker": "pilot",
@@ -1173,7 +1314,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M6_Dinghy"
-   }
+   },
+   "class": "aside"
   },
   "ep01.bay.climber.rope_dinghy": {
    "speaker": "climber",
@@ -1189,7 +1331,8 @@
     "anim": "wave",
     "fallback": "wave",
     "target": "M6_Dinghy"
-   }
+   },
+   "class": "aside"
   },
   "ep01.lighthouse.tracker.go_lighthouse": {
    "speaker": "tracker",
@@ -1205,7 +1348,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M7_Lens"
-   }
+   },
+   "class": "aside"
   },
   "ep01.lighthouse.tracker.lens_bush": {
    "speaker": "tracker",
@@ -1221,7 +1365,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M7_Lens"
-   }
+   },
+   "class": "aside"
   },
   "ep01.lighthouse.climber.pup_top": {
    "speaker": "climber",
@@ -1237,7 +1382,8 @@
     "anim": "look_up",
     "fallback": "wave",
     "target": "M7_Gallery"
-   }
+   },
+   "class": "aside"
   },
   "ep01.lighthouse.pilot.see_boats": {
    "speaker": "pilot",
@@ -1253,7 +1399,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M7_FestaBoat_1_star"
-   }
+   },
+   "class": "aside"
   },
   "ep01.festival.tracker.see_captain": {
    "speaker": "tracker",
@@ -1269,7 +1416,8 @@
     "anim": "point",
     "fallback": "wave",
     "target": "M8_FestaPlaza"
-   }
+   },
+   "class": "aside"
   },
   "ep01.radio.help.invite_1": {
    "speaker": "radio",
@@ -1323,7 +1471,8 @@
     "magnifier"
    ],
    "take": null,
-   "group": "success.tracker"
+   "group": "success.tracker",
+   "class": "aside"
   },
   "ep01.team.tracker.success_2": {
    "speaker": "tracker",
@@ -1332,7 +1481,8 @@
     "magnifier"
    ],
    "take": null,
-   "group": "success.tracker"
+   "group": "success.tracker",
+   "class": "aside"
   },
   "ep01.team.tracker.success_3": {
    "speaker": "tracker",
@@ -1341,7 +1491,8 @@
     "magnifier"
    ],
    "take": null,
-   "group": "success.tracker"
+   "group": "success.tracker",
+   "class": "aside"
   },
   "ep01.team.tracker.success_4": {
    "speaker": "tracker",
@@ -1350,7 +1501,8 @@
     "magnifier"
    ],
    "take": null,
-   "group": "success.tracker"
+   "group": "success.tracker",
+   "class": "aside"
   },
   "ep01.team.climber.success_1": {
    "speaker": "climber",
@@ -1359,7 +1511,8 @@
     "carabiner"
    ],
    "take": null,
-   "group": "success.climber"
+   "group": "success.climber",
+   "class": "aside"
   },
   "ep01.team.climber.success_2": {
    "speaker": "climber",
@@ -1368,7 +1521,8 @@
     "carabiner"
    ],
    "take": null,
-   "group": "success.climber"
+   "group": "success.climber",
+   "class": "aside"
   },
   "ep01.team.climber.success_3": {
    "speaker": "climber",
@@ -1377,7 +1531,8 @@
     "carabiner"
    ],
    "take": null,
-   "group": "success.climber"
+   "group": "success.climber",
+   "class": "aside"
   },
   "ep01.team.pilot.success_1": {
    "speaker": "pilot",
@@ -1386,7 +1541,8 @@
     "helm"
    ],
    "take": null,
-   "group": "success.pilot"
+   "group": "success.pilot",
+   "class": "aside"
   },
   "ep01.team.pilot.success_2": {
    "speaker": "pilot",
@@ -1395,7 +1551,8 @@
     "helm"
    ],
    "take": null,
-   "group": "success.pilot"
+   "group": "success.pilot",
+   "class": "aside"
   },
   "ep01.team.pilot.success_3": {
    "speaker": "pilot",
@@ -1404,7 +1561,8 @@
     "helm"
    ],
    "take": null,
-   "group": "success.pilot"
+   "group": "success.pilot",
+   "class": "aside"
   },
   "ep01.team.pilot.success_4": {
    "speaker": "pilot",
@@ -1413,7 +1571,8 @@
     "helm"
    ],
    "take": null,
-   "group": "success.pilot"
+   "group": "success.pilot",
+   "class": "aside"
   },
   "ep01.market.vendor.oops_1": {
    "speaker": "vendor",
@@ -1449,7 +1608,8 @@
     "sweat"
    ],
    "take": null,
-   "group": "oops.pilot.buoy"
+   "group": "oops.pilot.buoy",
+   "class": "aside"
   },
   "ep01.bay.pilot.buoy_oops_2": {
    "speaker": "pilot",
@@ -1458,7 +1618,8 @@
     "sweat"
    ],
    "take": null,
-   "group": "oops.pilot.buoy"
+   "group": "oops.pilot.buoy",
+   "class": "aside"
   },
   "ep01.bay.pilot.buoy_oops_3": {
    "speaker": "pilot",
@@ -1467,7 +1628,8 @@
     "sweat"
    ],
    "take": null,
-   "group": "oops.pilot.buoy"
+   "group": "oops.pilot.buoy",
+   "class": "aside"
   },
   "ep01.team.tracker.oops_1": {
    "speaker": "tracker",
@@ -1476,7 +1638,8 @@
     "magnifier"
    ],
    "take": null,
-   "group": "oops.tracker"
+   "group": "oops.tracker",
+   "class": "aside"
   },
   "ep01.team.tracker.oops_2": {
    "speaker": "tracker",
@@ -1485,7 +1648,8 @@
     "magnifier"
    ],
    "take": null,
-   "group": "oops.tracker"
+   "group": "oops.tracker",
+   "class": "aside"
   },
   "ep01.team.tracker.oops_3": {
    "speaker": "tracker",
@@ -1494,7 +1658,8 @@
     "magnifier"
    ],
    "take": null,
-   "group": "oops.tracker"
+   "group": "oops.tracker",
+   "class": "aside"
   },
   "ep01.team.climber.oops_1": {
    "speaker": "climber",
@@ -1503,7 +1668,8 @@
     "carabiner"
    ],
    "take": null,
-   "group": "oops.climber"
+   "group": "oops.climber",
+   "class": "aside"
   },
   "ep01.team.climber.oops_2": {
    "speaker": "climber",
@@ -1512,7 +1678,8 @@
     "carabiner"
    ],
    "take": null,
-   "group": "oops.climber"
+   "group": "oops.climber",
+   "class": "aside"
   },
   "ep01.team.climber.oops_3": {
    "speaker": "climber",
@@ -1521,7 +1688,8 @@
     "carabiner"
    ],
    "take": null,
-   "group": "oops.climber"
+   "group": "oops.climber",
+   "class": "aside"
   },
   "ep01.team.pilot.oops_1": {
    "speaker": "pilot",
@@ -1530,7 +1698,8 @@
     "helm"
    ],
    "take": null,
-   "group": "oops.pilot"
+   "group": "oops.pilot",
+   "class": "aside"
   },
   "ep01.team.pilot.oops_2": {
    "speaker": "pilot",
@@ -1539,7 +1708,8 @@
     "helm"
    ],
    "take": null,
-   "group": "oops.pilot"
+   "group": "oops.pilot",
+   "class": "aside"
   },
   "ep01.team.pilot.oops_3": {
    "speaker": "pilot",
@@ -1548,7 +1718,8 @@
     "helm"
    ],
    "take": null,
-   "group": "oops.pilot"
+   "group": "oops.pilot",
+   "class": "aside"
   },
   "ep01.team.climber.call_tracker_2": {
    "speaker": "climber",
@@ -1557,7 +1728,8 @@
     "exclamation"
    ],
    "take": null,
-   "group": "switch.to_tracker"
+   "group": "switch.to_tracker",
+   "class": "aside"
   },
   "ep01.team.pilot.call_tracker_2": {
    "speaker": "pilot",
@@ -1566,7 +1738,8 @@
     "exclamation"
    ],
    "take": null,
-   "group": "switch.to_tracker"
+   "group": "switch.to_tracker",
+   "class": "aside"
   },
   "ep01.team.pilot.call_tracker_3": {
    "speaker": "pilot",
@@ -1575,7 +1748,8 @@
     "exclamation"
    ],
    "take": null,
-   "group": "switch.to_tracker"
+   "group": "switch.to_tracker",
+   "class": "aside"
   },
   "ep01.team.climber.call_pilot_2": {
    "speaker": "climber",
@@ -1584,7 +1758,8 @@
     "exclamation"
    ],
    "take": null,
-   "group": "switch.to_pilot"
+   "group": "switch.to_pilot",
+   "class": "aside"
   },
   "ep01.team.tracker.call_pilot_2": {
    "speaker": "tracker",
@@ -1593,7 +1768,8 @@
     "exclamation"
    ],
    "take": null,
-   "group": "switch.to_pilot"
+   "group": "switch.to_pilot",
+   "class": "aside"
   },
   "ep01.team.tracker.cheer_1": {
    "speaker": "tracker",
@@ -1602,7 +1778,8 @@
     "music"
    ],
    "take": null,
-   "group": "cheer.tracker"
+   "group": "cheer.tracker",
+   "class": "aside"
   },
   "ep01.team.tracker.cheer_2": {
    "speaker": "tracker",
@@ -1611,7 +1788,8 @@
     "music"
    ],
    "take": null,
-   "group": "cheer.tracker"
+   "group": "cheer.tracker",
+   "class": "aside"
   },
   "ep01.team.tracker.cheer_3": {
    "speaker": "tracker",
@@ -1620,7 +1798,8 @@
     "music"
    ],
    "take": null,
-   "group": "cheer.tracker"
+   "group": "cheer.tracker",
+   "class": "aside"
   },
   "ep01.team.tracker.cheer_4": {
    "speaker": "tracker",
@@ -1629,7 +1808,8 @@
     "music"
    ],
    "take": null,
-   "group": "cheer.tracker"
+   "group": "cheer.tracker",
+   "class": "aside"
   },
   "ep01.team.climber.cheer_1": {
    "speaker": "climber",
@@ -1638,7 +1818,8 @@
     "thumbs_up"
    ],
    "take": null,
-   "group": "cheer.climber"
+   "group": "cheer.climber",
+   "class": "aside"
   },
   "ep01.team.climber.cheer_2": {
    "speaker": "climber",
@@ -1647,7 +1828,8 @@
     "thumbs_up"
    ],
    "take": null,
-   "group": "cheer.climber"
+   "group": "cheer.climber",
+   "class": "aside"
   },
   "ep01.team.climber.cheer_3": {
    "speaker": "climber",
@@ -1656,7 +1838,8 @@
     "thumbs_up"
    ],
    "take": null,
-   "group": "cheer.climber"
+   "group": "cheer.climber",
+   "class": "aside"
   },
   "ep01.team.climber.cheer_4": {
    "speaker": "climber",
@@ -1665,7 +1848,8 @@
     "thumbs_up"
    ],
    "take": null,
-   "group": "cheer.climber"
+   "group": "cheer.climber",
+   "class": "aside"
   },
   "ep01.team.pilot.cheer_1": {
    "speaker": "pilot",
@@ -1674,7 +1858,8 @@
     "heart"
    ],
    "take": null,
-   "group": "cheer.pilot"
+   "group": "cheer.pilot",
+   "class": "aside"
   },
   "ep01.team.pilot.cheer_2": {
    "speaker": "pilot",
@@ -1683,7 +1868,8 @@
     "heart"
    ],
    "take": null,
-   "group": "cheer.pilot"
+   "group": "cheer.pilot",
+   "class": "aside"
   },
   "ep01.team.pilot.cheer_3": {
    "speaker": "pilot",
@@ -1692,7 +1878,8 @@
     "heart"
    ],
    "take": null,
-   "group": "cheer.pilot"
+   "group": "cheer.pilot",
+   "class": "aside"
   },
   "ep01.team.pilot.cheer_4": {
    "speaker": "pilot",
@@ -1701,7 +1888,8 @@
     "heart"
    ],
    "take": null,
-   "group": "cheer.pilot"
+   "group": "cheer.pilot",
+   "class": "aside"
   },
   "ep01.radio.v3_m1.bench_2": {
    "speaker": "radio",
@@ -2088,7 +2276,8 @@
     "exclamation"
    ],
    "take": null,
-   "group": "switch.to_climber"
+   "group": "switch.to_climber",
+   "class": "aside"
   },
   "ep01.team.pilot.call_climber_2": {
    "speaker": "pilot",
@@ -2097,7 +2286,8 @@
     "exclamation"
    ],
    "take": null,
-   "group": "switch.to_climber"
+   "group": "switch.to_climber",
+   "class": "aside"
   },
   "ep01.team.tracker.call_climber_3": {
    "speaker": "tracker",
@@ -2106,7 +2296,8 @@
     "exclamation"
    ],
    "take": null,
-   "group": "switch.to_climber"
+   "group": "switch.to_climber",
+   "class": "aside"
   },
   "ep01.team.climber.call_pilot_3": {
    "speaker": "climber",
@@ -2115,7 +2306,8 @@
     "exclamation"
    ],
    "take": null,
-   "group": "switch.to_pilot"
+   "group": "switch.to_pilot",
+   "class": "aside"
   },
   "ep01.arrival.tracker.clue_dock": {
    "speaker": "tracker",
@@ -2126,7 +2318,12 @@
    "take": null,
    "mission": "M0",
    "when": "done",
-   "moment": "bridge"
+   "moment": "bridge",
+   "class": "story",
+   "look_at": "M1_BenchClue",
+   "gesture": {
+    "anim": "point"
+   }
   },
   "ep01.narrator.bridge.m1_m2": {
    "speaker": "narrator",
@@ -2148,7 +2345,13 @@
    "take": null,
    "mission": "M1",
    "when": "done",
-   "moment": "bridge"
+   "moment": "bridge",
+   "class": "story",
+   "look_at": "M1_EmptyMooring",
+   "gesture": {
+    "anim": "explain",
+    "fallback": "point"
+   }
   },
   "ep01.dock.climber.go_line": {
    "speaker": "climber",
@@ -2159,7 +2362,12 @@
    "take": null,
    "mission": "M1",
    "when": "done",
-   "moment": "bridge"
+   "moment": "bridge",
+   "class": "story",
+   "gesture": {
+    "anim": "nod",
+    "fallback": "wave"
+   }
   },
   "ep01.team.tracker.follow_1": {
    "speaker": "tracker",
@@ -2169,7 +2377,8 @@
    ],
    "take": null,
    "group": "bridge.tracker.follow",
-   "vary": "bridge.tracker.follow"
+   "vary": "bridge.tracker.follow",
+   "class": "story"
   },
   "ep01.team.tracker.follow_2": {
    "speaker": "tracker",
@@ -2178,7 +2387,8 @@
     "magnifier"
    ],
    "take": null,
-   "group": "bridge.tracker.follow"
+   "group": "bridge.tracker.follow",
+   "class": "aside"
   },
   "ep01.team.tracker.follow_3": {
    "speaker": "tracker",
@@ -2187,7 +2397,8 @@
     "paw"
    ],
    "take": null,
-   "group": "bridge.tracker.follow"
+   "group": "bridge.tracker.follow",
+   "class": "aside"
   },
   "ep01.narrator.bridge.m2_m3": {
    "speaker": "narrator",
@@ -2209,7 +2420,11 @@
    "take": null,
    "mission": "M3",
    "when": "done",
-   "moment": "bridge"
+   "moment": "bridge",
+   "class": "story",
+   "gesture": {
+    "anim": "react_surprise"
+   }
   },
   "ep01.plaza.vendor.help_call": {
    "speaker": "vendor",
@@ -2231,7 +2446,12 @@
    "take": null,
    "mission": "M4",
    "when": "start",
-   "moment": "bridge"
+   "moment": "bridge",
+   "class": "story",
+   "gesture": {
+    "anim": "nod",
+    "fallback": "wave"
+   }
   },
   "ep01.market.tracker.gull_where": {
    "speaker": "tracker",
@@ -2242,7 +2462,12 @@
    "take": null,
    "mission": "M4",
    "when": "done",
-   "moment": "bridge"
+   "moment": "bridge",
+   "class": "story",
+   "gesture": {
+    "anim": "think",
+    "fallback": "look_up"
+   }
   },
   "ep01.market.climber.see_gull": {
    "speaker": "climber",
@@ -2253,7 +2478,13 @@
    "take": null,
    "mission": "M4",
    "when": "done",
-   "moment": "bridge"
+   "moment": "bridge",
+   "class": "story",
+   "look_at": "M5_Weathervane",
+   "gesture": {
+    "anim": "look_far",
+    "fallback": "look_up"
+   }
   },
   "ep01.narrator.bridge.m4_m5": {
    "speaker": "narrator",
@@ -2275,7 +2506,11 @@
    "take": null,
    "mission": "M5",
    "when": "done",
-   "moment": "bridge"
+   "moment": "bridge",
+   "class": "story",
+   "gesture": {
+    "anim": "think"
+   }
   },
   "ep01.bay.climber.lighthouse_high": {
    "speaker": "climber",
@@ -2286,7 +2521,13 @@
    "take": null,
    "mission": "M6",
    "when": "done",
-   "moment": "bridge"
+   "moment": "bridge",
+   "class": "story",
+   "look_at": "M7_Gallery",
+   "gesture": {
+    "anim": "look_far",
+    "fallback": "look_up"
+   }
   },
   "ep01.lighthouse.climber.pup_hug": {
    "speaker": "climber",
@@ -2297,7 +2538,8 @@
    "take": null,
    "mission": "M7",
    "when": "done",
-   "moment": "bridge"
+   "moment": "bridge",
+   "class": "story"
   },
   "ep01.lighthouse.pilot.to_party": {
    "speaker": "pilot",
@@ -2308,7 +2550,12 @@
    "take": null,
    "mission": "M7",
    "when": "done",
-   "moment": "bridge"
+   "moment": "bridge",
+   "class": "story",
+   "look_at": "M8_FestaPlaza",
+   "gesture": {
+    "anim": "point"
+   }
   },
   "ep01.festival.tracker.pup_home": {
    "speaker": "tracker",
@@ -2319,7 +2566,12 @@
    "take": null,
    "mission": "M8",
    "when": "start",
-   "moment": "bridge"
+   "moment": "bridge",
+   "class": "story",
+   "gesture": {
+    "anim": "explain",
+    "fallback": "wave"
+   }
   },
   "ep01.festival.captain.wave": {
    "speaker": "captain",
@@ -2380,7 +2632,11 @@
    ],
    "take": null,
    "mission": "M0",
-   "when": "start"
+   "when": "start",
+   "class": "story",
+   "gesture": {
+    "anim": "team_pose"
+   }
   },
   "ep01.narrator.bridge.m1_m2b": {
    "speaker": "narrator",
@@ -2733,5 +2989,6 @@
  "_note_f2": "RB-R1 F2/D19c: step_start ('Mx.passo'), travel ('Ma>Mb') e step_done = falas que apontam; gesture.anim = clipe do heroi (Pico nao tem 'point': usa look_up/wave), fallback se faltar, target = marcador de village_world. groups = variantes sorteadas sem repetir a ultima (hint.radio.<passo>: a 1a e a dica atual). take null = sem audio ainda (vozes D19 depois).",
  "_note_switch": "F2/A1: switch.to_* so tem chamados genericos (sem lugar); a fala da missao (switch) sempre vence.",
  "_note_g9": "RB-R1 G9: pontes entre missoes (docs/proposals/ep01_v3_pontes.md). mission_done = conversa da equipe com controle (a cena seguinte espera a fala acabar, ate 12 s); mission_start = conversa andando; moment 'bridge'. 'vary' = a fala vira uma variante sorteada do grupo.",
- "_note_g25": "G25 (roteiro minimo, docs/proposals/g24_roteiro.md): o capitao chama a base no M0 (ep01.call.c1.*), o Lumi chama a equipe no fim do M5 (c2) e do M6 (c3) e comemora cada lanterna (ep01.lumi.*); a pista do M2 e o lenco do filhote; o peixe volta para a Dona Amora no M5."
+ "_note_g25": "G25 (roteiro minimo, docs/proposals/g24_roteiro.md): o capitao chama a base no M0 (ep01.call.c1.*), o Lumi chama a equipe no fim do M5 (c2) e do M6 (c3) e comemora cada lanterna (ep01.lumi.*); a pista do M2 e o lenco do filhote; o peixe volta para a Dona Amora no M5.",
+ "_note_g29": "G29: `class` em cada fala de heroi do trio: story (trava o controle, o heroi para e olha para `look_at`, toca `gesture` e a camera aproxima do rosto) ou aside (comentario: nao trava, indicador sobre o falante). Regras: mission_start/mission_done/step_done, chamados (ep01.call.*) e descobertas -> story; apontar passo, ponte, troca, sucesso/oops/torcida -> aside. Revisavel a mao. gesture {anim, fallback}: anim pode ser clipe que ainda nao existe (G30); falta -> fallback -> idle."
 }
