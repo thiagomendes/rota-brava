@@ -87,7 +87,7 @@ func _snap(root: Node) -> Dictionary:
 			var d := n as DirectionalLight3D
 			out[k] = [d.shadow_enabled, d.directional_shadow_max_distance, d.directional_shadow_mode, d.directional_shadow_blend_splits]
 		elif n is Light3D:
-			out[k] = [(n as Light3D).shadow_enabled]
+			out[k] = [(n as Light3D).shadow_enabled, (n as Light3D).distance_fade_begin]
 		elif n is MultiMeshInstance3D:
 			out[k] = [(n as GeometryInstance3D).visibility_range_end]
 	return out
@@ -142,6 +142,13 @@ func _test_levels_on_scenes() -> void:
 			stage_dirs_ok = stage_dirs_ok and (n as DirectionalLight3D).directional_shadow_max_distance <= 30.0
 		elif (n as Light3D).shadow_enabled:
 			pos_shadow = true
+	var lamp: OmniLight3D = null
+	for n in world.find_children("*", "OmniLight3D", true, false):
+		if (n as Light3D).distance_fade_enabled:
+			lamp = n
+			break
+	r.check(lamp != null and is_equal_approx(lamp.distance_fade_begin, float(lamp.get_meta(QualityService.META)["begin"]) * 0.5),
+		"M1-P1 baixo: luzes locais somem na metade da distancia")
 	r.check(not pos_shadow and stage_dirs_ok, "M1-P1 baixo: nenhuma luz pontual com sombra; sol do palco da intro tambem reduzido")
 	var g_end := float((grass.get_meta(QualityService.META) as Dictionary)["end"])
 	r.check(is_equal_approx(grass.visibility_range_end, g_end * 0.5), "M1-P1 baixo: grama ate %.1f m (era %.1f)" % [grass.visibility_range_end, g_end])

@@ -248,8 +248,12 @@ func apply_node(n: Node) -> void:
 	elif n is Light3D:
 		var l3 := n as Light3D
 		if not n.has_meta(META):
-			n.set_meta(META, {"shadow": l3.shadow_enabled})
-		l3.shadow_enabled = bool(n.get_meta(META)["shadow"]) and bool(_pick(p, "positional_shadows", true))
+			n.set_meta(META, {"shadow": l3.shadow_enabled, "fade": l3.distance_fade_enabled, "begin": l3.distance_fade_begin})
+		var ol: Dictionary = n.get_meta(META)
+		l3.shadow_enabled = bool(ol["shadow"]) and bool(_pick(p, "positional_shadows", true))
+		# luzes locais com corte por distancia (79 visiveis na vila): o nivel encurta o corte
+		if bool(ol["fade"]):
+			l3.distance_fade_begin = float(ol["begin"]) * float(_pick(p, "light_fade_scale", 1.0))
 	elif n is MultiMeshInstance3D:
 		var g := n as GeometryInstance3D
 		if not n.has_meta(META):
