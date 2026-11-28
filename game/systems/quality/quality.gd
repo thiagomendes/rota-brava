@@ -119,8 +119,10 @@ func override_path(headless: bool) -> String:
 static func load_override(path: String) -> Dictionary:
 	if path == "" or not FileAccess.file_exists(path):
 		return {}
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	return d as Dictionary if d is Dictionary else {}
+	var j := JSON.new()  # parse() sem erro no log quando o arquivo esta quebrado
+	if j.parse(FileAccess.get_file_as_string(path)) != OK:
+		return {}
+	return j.data as Dictionary if j.data is Dictionary else {}
 
 
 func _apply_dev_flags() -> void:
@@ -441,7 +443,9 @@ func limit_omni(nmax: int) -> void:
 		if not is_instance_valid(l):
 			continue
 		alive.append(l)
-		if l is OmniLight3D and l.is_inside_tree() and (l.visible or l.has_meta(&"_rb_omni_off")):
+		var parent := l.get_parent() as Node3D
+		var parent_on := parent == null or parent.is_visible_in_tree()
+		if l is OmniLight3D and l.is_inside_tree() and parent_on and (l.visible or l.has_meta(&"_rb_omni_off")):
 			cands.append(l as OmniLight3D)
 	_pos_lights = alive
 	var origin := cam.global_position if cam != null else Vector3.ZERO

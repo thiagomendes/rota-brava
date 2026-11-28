@@ -350,9 +350,10 @@ func _test_override_applied() -> void:
 	q.set_level("baixo", false, false)
 	q.limit_omni(8)
 	var vp: Window = r.tree.root
+	# conta em toda a arvore: outra cena de teste ainda viva tambem tem OmniLight (as 8 mais perto podem ser dela)
 	var lit := 0
-	for l in omnis:
-		lit += int(l.visible)
+	for n in r.tree.root.find_children("*", "OmniLight3D", true, false):
+		lit += int((n as OmniLight3D).is_visible_in_tree())
 	r.check(is_equal_approx(vp.scaling_3d_scale, 0.35) and Engine.max_fps == 20, "M1-P2 override: escala 0,35 e max_fps 20")
 	r.check(not sun.shadow_enabled and not grass.visible and not env.glow_enabled and not env.adjustment_enabled,
 		"M1-P2 override: sol sem sombra, grama oculta, sem pos-processamento")
