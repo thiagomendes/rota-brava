@@ -53,7 +53,7 @@
   - G28b integrado: árvore E (galhos + placas recortadas) no jogo, −33% tris, revisão APROVADO COM RESSALVAS; pendente de Thiago: visual no jogo (copa perto da câmera no trio) e densidade 0,6 no tablet.
   - G29 (fala de herói com trava e câmera no rosto) rodada 2 com `gameplay` (toque no joystick, `aloft`, cabeça, enquadramento, indicador); depois G31 (câmera volta para trás do herói ao andar), mesmo agente.
   - G30 (gestos de fala) integrado: `look_far` = "apontar longe" (decisão de Thiago), `explain` sem estalo, re-revisão APROVADO COM RESSALVAS.
-  - M1-I2 integrado (instalador Android; Thiago confirmou nos dois tablets). M1-P1 (desempenho em aparelho fraco: Redmi Pad 2 trava já na intro; meta 30 fps com visual reduzido) com `build-qa` em `feature/rb-m1-p1-desempenho`.
+  - M1-I2 integrado (instalador Android; Thiago confirmou nos dois tablets). M1-P1 integrado (níveis alto/medio/baixo, detecção por GPU, descida automática única, `-Perf`); falta ligar a densidade das árvores (G28b) ao nível; pendente de Thiago medir nos tablets.
   - G18: varal do M2.
   - G19 e G19b: ações no jogo revisadas e integradas (pausa congela, sem mágica na troca de herói). Lente do M7 na parede da galeria (decisão de Thiago).
   - G21: Lumi aprovado por Thiago. G21i (plano na abertura) revisado e integrado; falas novas pendentes para o lote de 28/11; G23 (pés) revisado e integrado (dívida: build do cabelo do Lumi não determinístico).

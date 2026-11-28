@@ -1,0 +1,405 @@
+class_name QualityService
+extends Node
+## RB-M1 M1-P1: nivel de qualidade grafica (autoload `Quality`). Ponto unico dos ajustes de desempenho.
+## Niveis e regras de deteccao em quality_profiles.json. `alto` nao mexe em nada (visual atual); `medio` e `baixo`
+## baixam a escala 3D, sombras, glow, ceu e alcance da folhagem e travam em 30 fps.
+## - Primeiro uso: detecta pela GPU (nome/fabricante), nucleos de CPU e tela, e grava em user://options.cfg
+##   ([video] quality / quality_source). Sem aviso nem pergunta para a crianca.
+## - So a PRIMEIRA janela valida de 20 s de jogo e avaliada, uma vez (marca auto_checked gravada; zera so numa deteccao
+##   nova): media abaixo de 27 fps desce UM nivel e grava. Nao contam pausa, cutscene, carregamento, os 10 s depois da
+##   primeira cena 3D da sessao (shaders compilando), os 2 s apos trocar de cena e quadros acima de 0,5 s. So vale para
+##   nivel vindo da deteccao (escolhido a mao nao muda).
+## - A cada 5 s escreve no log uma linha RB_PERF (fps medio e minimo, p95 do quadro, nivel, escala 3D, cena). So log:
+##   nada aparece na tela. No Android sai no `adb logcat` (tag godot); tools/android-install.ps1 -Perf le essas linhas.
+## - Linha de comando (testes, capturas, medicao): --rb-quality=alto|medio|baixo forca o nivel sem gravar.
+## - Cada no ajustado guarda o valor original (meta) e o ajuste e sempre calculado a partir dele: trocar de nivel em
+##   jogo e voltar para `alto` devolve exatamente os valores da cena.
+## Nao ha area de opcoes de adulto no jogo hoje: set_level(nivel, true) fica pronto para quando houver (M1-P1 crit. 6).
+
+signal level_changed(level: String)
+
+const PROFILES := "res://systems/quality/quality_profiles.json"
+const LEVELS: Array[String] = ["baixo", "medio", "alto"]
+const META := &"_rb_quality_orig"
+const SECTION := "video"
+
+var profiles: Dictionary = {}
+var level: String = "alto"
+## "auto" (deteccao), "auto_down" (desceu sozinho), "manual" (adulto), "cmdline", "default".
+var source: String = "default"
+var detect_reason: String = ""
+## Desligado em headless (testes): sem RB_PERF, sem descida automatica e sem gravar. Testes ligam a mao.
+var monitor_enabled := true
+var save_enabled := true
+## Ultima linha RB_PERF (para testes).
+var last_perf_line := ""
+
+var _orig_global: Dictionary = {}
+var _frames: PackedFloat32Array = PackedFloat32Array()
+var _log_t := 0.0
+var _clock := 0.0
+var _scene_id := 0
+var _scene_t := 0.0
+var _win_t := 0.0
+var _win_frames := 0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	profiles = load_profiles()
+	var headless := DisplayServer.get_name() == "headless"
+	monitor_enabled = not headless
+	save_enabled = not headless
+	_capture_global()
+	_resolve_start_level()
+	get_tree().node_added.connect(_on_node_added)
+	_apply_global()
+	if monitor_enabled:
+		print(info_line())
+
+
+static func load_profiles() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(PROFILES)) as Dictionary
+
+
+func params(lv: String = level) -> Dictionary:
+	return (profiles["levels"] as Dictionary).get(lv, (profiles["levels"] as Dictionary)["alto"]) as Dictionary
+
+
+## Deteccao pura (testavel): hw = {os, gpu, vendor, cores, screen: Vector2i}. Devolve [nivel, motivo].
+static func detect(hw: Dictionary, prof: Dictionary) -> Array:
+	var d: Dictionary = prof["detect"]
+	var os_name := str(hw.get("os", ""))
+	if not (os_name in ["Android", "iOS"]):
+		return ["alto", "desktop (%s)" % os_name]
+	var gpu := str(hw.get("gpu", ""))
+	var lv := str(d.get("default_mobile", "alto"))
+	var why := "GPU sem regra"
+	for rule: Dictionary in d["rules"]:
+		var re := RegEx.create_from_string("(?i)" + str(rule["match"]))
+		if re != null and re.search(gpu) != null:
+			lv = str(rule["level"])
+			why = str(rule["why"])
+			break
+	var idx := LEVELS.find(lv)
+	if int(hw.get("cores", 99)) < int(d.get("min_cores", 0)):
+		idx -= 1
+		why += "; poucos nucleos"
+	var scr: Vector2i = hw.get("screen", Vector2i.ZERO)
+	if scr.x * scr.y > int(d.get("big_screen_px", 1 << 30)):
+		idx -= 1
+		why += "; tela grande"
+	return [LEVELS[maxi(idx, 0)], why]
+
+
+static func hardware() -> Dictionary:
+	return {"os": OS.get_name(), "gpu": RenderingServer.get_video_adapter_name(),
+		"vendor": RenderingServer.get_video_adapter_vendor(), "cores": OS.get_processor_count(),
+		"screen": DisplayServer.screen_get_size()}
+
+
+func _resolve_start_level() -> void:
+	for a in OS.get_cmdline_user_args() + OS.get_cmdline_args():
+		if a.begins_with("--rb-quality="):
+			var v := a.trim_prefix("--rb-quality=")
+			if v in LEVELS:
+				level = v
+				source = "cmdline"
+				detect_reason = "linha de comando"
+				return
+	var saved := str(Options.cfg().get_value(SECTION, "quality", ""))
+	if saved in LEVELS:
+		level = saved
+		source = str(Options.cfg().get_value(SECTION, "quality_source", "auto"))
+		auto_checked = bool(Options.cfg().get_value(SECTION, "auto_checked", false))
+		detect_reason = "salvo"
+		return
+	var r := detect(hardware(), profiles)
+	level = str(r[0])
+	detect_reason = str(r[1])
+	source = "auto"
+	auto_checked = false  # deteccao nova (primeiro uso ou dados apagados): a primeira janela volta a valer
+	_save()
+
+
+func _save() -> void:
+	if not save_enabled:
+		return
+	Options.cfg().set_value(SECTION, "quality", level)
+	Options.cfg().set_value(SECTION, "quality_source", source)
+	Options.cfg().set_value(SECTION, "auto_checked", auto_checked)
+	Options.save_file()
+
+
+## Troca o nivel em jogo (reaplica em tudo que ja esta na arvore). manual = escolhido pelo adulto (sem descida automatica).
+func set_level(lv: String, manual: bool = false, save: bool = true) -> void:
+	if not (lv in LEVELS):
+		return
+	level = lv
+	if manual:
+		source = "manual"
+	if save:
+		_save()
+	_apply_global()
+	_apply_tree(get_tree().root)
+	_reset_window()
+	level_changed.emit(level)
+
+
+# ---------- valores globais (viewport raiz, RenderingServer, Engine) ----------
+
+func _capture_global() -> void:
+	var vp := get_tree().root
+	_orig_global = {
+		"scale_3d": vp.scaling_3d_scale, "scaling_mode": vp.scaling_3d_mode, "msaa_3d": vp.msaa_3d,
+		"lod_threshold": vp.mesh_lod_threshold, "max_fps": Engine.max_fps,
+		"dir_shadow_size": int(ProjectSettings.get_setting_with_override(&"rendering/lights_and_shadows/directional_shadow/size")),
+		"dir_shadow_16": bool(ProjectSettings.get_setting_with_override(&"rendering/lights_and_shadows/directional_shadow/16_bits")),
+		"dir_filter": int(ProjectSettings.get_setting_with_override(&"rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality")),
+		"pos_filter": int(ProjectSettings.get_setting_with_override(&"rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality")),
+	}
+
+
+func original_global() -> Dictionary:
+	return _orig_global.duplicate()
+
+
+func _pick(p: Dictionary, key: String, orig: Variant) -> Variant:
+	var v: Variant = p.get(key)
+	return orig if v == null else v
+
+
+func _apply_global() -> void:
+	var p := params()
+	var o := _orig_global
+	var vp := get_tree().root
+	vp.scaling_3d_scale = float(_pick(p, "scale_3d", o["scale_3d"]))
+	var mode: Variant = p.get("scaling_mode")
+	if mode == null:
+		vp.scaling_3d_mode = o["scaling_mode"]
+	else:
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if mode == "fsr" else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.msaa_3d = int(_pick(p, "msaa_3d", o["msaa_3d"])) as Viewport.MSAA
+	vp.mesh_lod_threshold = float(_pick(p, "lod_threshold", o["lod_threshold"]))
+	Engine.max_fps = int(_pick(p, "max_fps", o["max_fps"]))
+	# Sombra direcional: so chama o RenderingServer quando o nivel pede (alto nao toca no atlas).
+	if p.get("dir_shadow_size") != null:
+		RenderingServer.directional_shadow_atlas_set_size(mini(int(p["dir_shadow_size"]), int(o["dir_shadow_size"])), bool(o["dir_shadow_16"]))
+	elif _touched_shadow:
+		RenderingServer.directional_shadow_atlas_set_size(int(o["dir_shadow_size"]), bool(o["dir_shadow_16"]))
+	if p.get("shadow_filter") != null:
+		var q := mini(int(p["shadow_filter"]), int(o["dir_filter"])) as RenderingServer.ShadowQuality
+		RenderingServer.directional_soft_shadow_filter_set_quality(q)
+		RenderingServer.positional_soft_shadow_filter_set_quality(mini(int(p["shadow_filter"]), int(o["pos_filter"])) as RenderingServer.ShadowQuality)
+	elif _touched_shadow:
+		RenderingServer.directional_soft_shadow_filter_set_quality(int(o["dir_filter"]) as RenderingServer.ShadowQuality)
+		RenderingServer.positional_soft_shadow_filter_set_quality(int(o["pos_filter"]) as RenderingServer.ShadowQuality)
+	_touched_shadow = p.get("dir_shadow_size") != null or p.get("shadow_filter") != null
+
+
+var _touched_shadow := false
+
+
+# ---------- valores por no (ambiente, luzes, folhagem) ----------
+
+func _on_node_added(n: Node) -> void:
+	if n is WorldEnvironment or n is Light3D or n is MultiMeshInstance3D:
+		_apply_node_deferred.call_deferred(n)
+
+
+func _apply_node_deferred(n: Node) -> void:
+	if is_instance_valid(n) and n.is_inside_tree():
+		apply_node(n)
+
+
+func _apply_tree(root: Node) -> void:
+	apply_node(root)
+	for c in root.get_children():
+		_apply_tree(c)
+
+
+## Aplica o nivel atual a um no (a partir do valor original guardado na primeira vez).
+func apply_node(n: Node) -> void:
+	var p := params()
+	if n is WorldEnvironment:
+		var env := (n as WorldEnvironment).environment
+		if env == null:
+			return
+		if not n.has_meta(META):
+			n.set_meta(META, {"glow": env.glow_enabled, "ssao": env.ssao_enabled, "ssil": env.ssil_enabled,
+				"radiance": env.sky.radiance_size if env.sky != null else -1})
+		var o: Dictionary = n.get_meta(META)
+		env.glow_enabled = bool(o["glow"]) and bool(_pick(p, "glow", true))
+		env.ssao_enabled = bool(o["ssao"]) and bool(_pick(p, "ssao_ssil", true))
+		env.ssil_enabled = bool(o["ssil"]) and bool(_pick(p, "ssao_ssil", true))
+		if env.sky != null and int(o["radiance"]) >= 0:
+			var want: int = int(o["radiance"])
+			if p.get("sky_radiance") != null:
+				want = mini(want, _radiance_enum(int(p["sky_radiance"])))
+			if env.sky.radiance_size != want:
+				env.sky.radiance_size = want as Sky.RadianceSize
+	elif n is DirectionalLight3D:
+		var l := n as DirectionalLight3D
+		if not n.has_meta(META):
+			n.set_meta(META, {"dist": l.directional_shadow_max_distance, "mode": l.directional_shadow_mode,
+				"blend": l.directional_shadow_blend_splits})
+		var o: Dictionary = n.get_meta(META)
+		l.directional_shadow_max_distance = minf(float(o["dist"]), float(_pick(p, "dir_shadow_max_distance", o["dist"])))
+		var mode: int = int(o["mode"])
+		if p.get("dir_shadow_splits") != null:
+			mode = mini(mode, _splits_mode(int(p["dir_shadow_splits"])))
+		l.directional_shadow_mode = mode as DirectionalLight3D.ShadowMode
+		l.directional_shadow_blend_splits = bool(o["blend"]) and mode == int(o["mode"])
+	elif n is Light3D:
+		var l3 := n as Light3D
+		if not n.has_meta(META):
+			n.set_meta(META, {"shadow": l3.shadow_enabled, "fade": l3.distance_fade_enabled, "begin": l3.distance_fade_begin})
+		var ol: Dictionary = n.get_meta(META)
+		l3.shadow_enabled = bool(ol["shadow"]) and bool(_pick(p, "positional_shadows", true))
+		# luzes locais com corte por distancia (79 visiveis na vila): o nivel encurta o corte
+		if bool(ol["fade"]):
+			l3.distance_fade_begin = float(ol["begin"]) * float(_pick(p, "light_fade_scale", 1.0))
+	elif n is MultiMeshInstance3D:
+		var g := n as GeometryInstance3D
+		if not n.has_meta(META):
+			n.set_meta(META, {"end": g.visibility_range_end})
+		var end := float(n.get_meta(META)["end"])
+		if end > 0.0:
+			g.visibility_range_end = end * float(_pick(p, "foliage_range_scale", 1.0))
+
+
+static func _radiance_enum(px: int) -> int:
+	var sizes := [32, 64, 128, 256, 512, 1024, 2048]
+	var i := sizes.find(px)
+	return i if i >= 0 else Sky.RADIANCE_SIZE_256
+
+
+## 1 split = ortogonal, 2 = paralelo 2, 4 = paralelo 4 (os valores do enum crescem com o custo).
+static func _splits_mode(splits: int) -> int:
+	if splits <= 1:
+		return DirectionalLight3D.SHADOW_ORTHOGONAL
+	if splits == 2:
+		return DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	return DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+
+
+# ---------- medicao: RB_PERF e descida automatica ----------
+
+func info_line() -> String:
+	var hw := hardware()
+	var scr: Vector2i = hw["screen"]
+	return "RB_PERF_INFO gpu=\"%s\" vendor=\"%s\" os=%s cores=%d screen=%dx%d level=%s source=%s why=\"%s\"" % [
+		hw["gpu"], hw["vendor"], hw["os"], int(hw["cores"]), scr.x, scr.y, level, source, detect_reason]
+
+
+## Formato da linha (testado): RB_PERF t=<s> fps_avg=<f> fps_min=<f> p95_ms=<f> level=<nivel> scale=<f> scene=<nome>
+static func format_perf_line(t: float, fps_avg: float, fps_min: float, p95_ms: float, lv: String, scale: float,
+		scene: String) -> String:
+	return "RB_PERF t=%d fps_avg=%.1f fps_min=%.1f p95_ms=%.1f level=%s scale=%.2f scene=%s" % [
+		int(t), fps_avg, fps_min, p95_ms, lv, scale, scene.replace(" ", "_")]
+
+
+## Estatistica de uma janela de tempos de quadro (s): [fps_medio, fps_minimo, p95_ms].
+static func frame_stats(frames: PackedFloat32Array) -> Array:
+	if frames.is_empty():
+		return [0.0, 0.0, 0.0]
+	var total := 0.0
+	var worst := 0.0
+	for f in frames:
+		total += f
+		worst = maxf(worst, f)
+	var sorted := frames.duplicate()
+	sorted.sort()
+	var p95: float = sorted[clampi(int(ceil(sorted.size() * 0.95)) - 1, 0, sorted.size() - 1)]
+	return [frames.size() / maxf(total, 0.0001), 1.0 / maxf(worst, 0.0001), p95 * 1000.0]
+
+
+func _process(delta: float) -> void:
+	if monitor_enabled:
+		feed(delta)
+
+
+## Um quadro de medicao (o _process chama; testes chamam direto com tempos simulados).
+func feed(delta: float) -> void:
+	_clock += delta
+	_frames.append(delta)
+	_log_t += delta
+	if _log_t >= float(profiles["perf_log"]["every_s"]):
+		var s := frame_stats(_frames)
+		var scene := get_tree().current_scene
+		last_perf_line = format_perf_line(_clock, s[0], s[1], s[2], level, get_tree().root.scaling_3d_scale,
+			str(scene.name) if scene != null else "-")
+		print(last_perf_line)
+		_frames.clear()
+		_log_t = 0.0
+	_watch(delta)
+
+
+func _reset_window() -> void:
+	_win_t = 0.0
+	_win_frames = 0
+
+
+## Marca gravada: a primeira janela valida ja foi avaliada (desceu ou nao). So volta a false numa deteccao nova.
+var auto_checked := false
+var _warm_t := 0.0
+
+
+## Por que este quadro nao conta na media (vazio = conta). Testavel.
+func skip_reason(delta: float) -> String:
+	var a: Dictionary = profiles["auto_down"]
+	if delta > float(a["stall_s"]):
+		return "quadro_longo"
+	if get_tree().paused:
+		return "pausa"
+	if get_tree().has_group(&"rb_cutscene_playing"):
+		return "cutscene"
+	var sl := get_tree().root.get_node_or_null(^"SceneLoader")
+	if sl != null and sl.has_method(&"is_busy") and bool(sl.call(&"is_busy")):
+		return "carregando"
+	if not _playing():
+		return "sem_camera_3d"
+	if _warm_t < float(a["warmup_s"]):
+		_warm_t += delta
+		return "aquecimento"
+	if _scene_t < float(a["skip_after_scene_s"]):
+		return "troca_de_cena"
+	return ""
+
+
+func _watch(delta: float) -> void:
+	if auto_checked or source != "auto" or level == LEVELS[0]:
+		return
+	var a: Dictionary = profiles["auto_down"]
+	var scene := get_tree().current_scene
+	var sid := scene.get_instance_id() if scene != null else 0
+	if sid != _scene_id:
+		_scene_id = sid
+		_scene_t = 0.0
+	_scene_t += delta
+	if skip_reason(delta) != "":
+		return
+	_win_t += delta
+	_win_frames += 1
+	if _win_t >= float(a["window_s"]):
+		var avg := _win_frames / _win_t
+		_reset_window()
+		auto_checked = true
+		if avg < float(a["min_fps"]):
+			var from := level
+			source = "auto_down"
+			set_level(LEVELS[LEVELS.find(level) - 1])
+			print("RB_PERF_DOWN from=%s to=%s fps_avg=%.1f" % [from, level, avg])
+		else:
+			_save()
+			print("RB_PERF_OK level=%s fps_avg=%.1f" % [level, avg])
+
+
+## Considera "jogo" quando ha camera 3D ativa (testes podem trocar).
+var playing_check: Callable = Callable()
+
+
+func _playing() -> bool:
+	if playing_check.is_valid():
+		return bool(playing_check.call())
+	return get_tree().root.get_camera_3d() != null
