@@ -133,3 +133,45 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
     - cancelamento e falha de carga não são exercitados pelo teste.
   - **Confirmar no iPhone que o travamento sumiu** é o próximo passo, com o build 2.
 - **Build 2 no iPhone** (Thiago, 2026-11-27): "rodou bem aparentemente". Passou da estrela e o jogo abriu. O travamento do build 1 não se repetiu, o que confirma o efeito do G16 + G14 no aparelho. Defeito novo: na abertura, as vozes saem um pouco adiantadas, e um personagem fala enquanto outro aparece na tela (G17 do RB-R1).
+
+## M1-I2 · Instalador Android inteligente (pedido de Thiago, 2026-11-28)
+**Pedido:** "um script de instalação android mais inteligente para eu rodar localmente sem eu precisar fazer o download manual... que identifique os devices, eu escolha... e ele instale". Decisão de Thiago: **só aparelhos físicos** (celulares e tablets); emulador fica fora, e o APK continua só arm64.
+
+**Escopo:** evoluir `tools/android-install.ps1` no Windows com PowerShell 7, sem quebrar o uso atual (`-Apk`, `-DryRun`). Também entra `docs/mobile.md` §6.
+
+**Critérios:**
+1. **Download sem passo manual.** Baixa sozinho o APK da última execução verde do `android.yml`, com SHA-256 conferido.
+   - Sem `gh`: oferece instalar com `winget install --id GitHub.cli -e`, pede confirmação e depois chama `gh auth login`.
+   - Se o APK dessa execução já estiver em `build/android/run-<id>`, com sha válido, não baixa de novo.
+   - `-Branch <nome>` filtra a branch. `-Pick` lista as 5 últimas execuções verdes, com branch, data e commit, para escolher.
+2. **Aparelhos.**
+   - Lista só os físicos e descarta emuladores (serial `emulator-*` ou `ro.kernel.qemu=1`).
+   - Para cada um mostra fabricante, modelo, versão do Android, ABI e a versão do Rota Brava instalada, se houver (`dumpsys package` → `versionCode`).
+   - Avisa sobre os aparelhos em `unauthorized` e `offline`, com a instrução de como resolver.
+   - Avisa se a ABI não for arm64-v8a (o APK não roda) e não instala nesse aparelho.
+3. **Escolha.**
+   - Com 1 aparelho, confirma e instala. Com 2 ou mais, mostra um menu numerado, com a opção "todos".
+   - `-Device <serial>` e `-All` permitem rodar sem perguntar.
+   - Sem nenhum aparelho, espera até 60 s, mostrando o passo a passo da depuração USB, antes de desistir.
+4. **Instalar e abrir.**
+   - Usa `adb install -r`. Mantém o fluxo atual de assinatura diferente, que só continua com `APAGAR`.
+   - Depois de instalar, abre o jogo no aparelho (`monkey -p com.thiagomendes.rotabrava 1`). `-NoLaunch` desliga isso.
+   - No fim, mostra um resumo por aparelho: ok, falhou ou pulado.
+5. **adb.**
+   - Se o Android SDK estiver instalado (`ANDROID_HOME` ou `%LOCALAPPDATA%\Android\Sdk\platform-tools`), usa o `adb` de lá.
+   - Senão, usa `.tools/platform-tools`, com o fluxo de SHA atual.
+6. **Robustez.**
+   - Não imprime nem grava token ou segredo.
+   - Tem `Set-StrictMode`, códigos de saída documentados e mensagens em português.
+   - `-DryRun` funciona sem aparelho e sem `gh`.
+
+**Prova:**
+- `pwsh` no Linux, se disponível: análise estática (`Invoke-ScriptAnalyzer`, se der) e `-DryRun`.
+- Testes Pester ou script de teste com `adb` e `gh` falsos (stubs) cobrindo:
+  - 0 aparelhos;
+  - 1 aparelho;
+  - 3 aparelhos, sendo um emulador, um não autorizado e um com ABI x86;
+  - escolha "todos";
+  - APK em cache;
+  - `gh` ausente.
+- **Pendente de Thiago:** rodar no Windows com o tablet Samsung ligado. Teste na nuvem não prova o Windows real.
