@@ -245,3 +245,18 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
 - Suíte completa OK com 0 SCRIPT ERROR.
 - Capturas da intro e da vila em `alto` e em `baixo`, para comparar o visual.
 - **Pendente de Thiago:** gerar o APK, instalar com `-Perf` nos dois tablets, jogar a intro e 2 min na vila e mandar as linhas. Teste headless e Vulkan por software não medem o desempenho real.
+
+### M1-P1 · revisão 1 (reviewer): REPROVADO → rodada 2
+- **O que foi aprovado:**
+  - o `alto` fica idêntico ao de hoje; três mutações provam isso, cada uma pega pelo teste;
+  - `options.cfg` só ganha a seção `[video]`;
+  - `RB_PERF` só vai para o log;
+  - em `project.godot`, só entrou a linha do autoload;
+  - a suíte completa ficou com 5547 PASS e 1 falha, no teste instável de rádio, que passou ao repetir.
+- **Defeitos encontrados:**
+  - o caso 12 do `-Perf` falha (35 PASS, 3 falhas);
+  - a GPU "Adreno 642L" cai em `alto`, por causa do `\b` antes de letra;
+  - a descida automática vale para todas as janelas e sessões e pode descer duas vezes;
+  - pausa, cutscene, carregamento e compilação de shaders contam na média de fps.
+- **Sem verificação ainda:** o ritmo de 30 fps com `max_fps` sem alinhamento ao vblank fica para o aparelho (`p95_ms`).
+- A rodada 2 ficou com o `build-qa`.
