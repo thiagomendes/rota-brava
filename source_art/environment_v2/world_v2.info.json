@@ -85,9 +85,10 @@
     "wv2_roof",
     "wv2_rope",
     "wv2_deck",
-    "wv2_bark"
+    "wv2_bark",
+    "wv2_leafcard"
    ],
-   "triangulos": 4598
+   "triangulos": 4516
   },
   "wv2_dock": {
    "materiais": [
@@ -720,40 +721,40 @@
    "instancias": 141,
    "materiais": [
     "wv2_bark",
-    "wv2_leaf"
+    "wv2_leafcard"
    ],
    "tamanho_m": [
-    4.388,
-    5.659,
-    4.939
+    5.637,
+    5.262,
+    5.539
    ],
-   "triangulos": 4952
+   "triangulos": 2656
   },
   "tree_b": {
    "instancias": 105,
    "materiais": [
     "wv2_bark",
-    "wv2_leaf"
+    "wv2_leafcard"
    ],
    "tamanho_m": [
-    1.773,
-    7.515,
-    1.972
+    2.744,
+    6.45,
+    2.832
    ],
-   "triangulos": 2232
+   "triangulos": 2520
   },
   "tree_c": {
    "instancias": 75,
    "materiais": [
     "wv2_bark",
-    "wv2_leaf"
+    "wv2_leafcard"
    ],
    "tamanho_m": [
-    3.573,
-    4.413,
-    3.37
+    4.23,
+    3.998,
+    4.128
    ],
-   "triangulos": 3672
+   "triangulos": 2188
   }
  },
  "luzes": 64,
@@ -1378,6 +1379,6 @@
    "resolucao_dados": 512
   }
  },
- "triangulos_estatico": 206150,
- "triangulos_instancias": 2031516
+ "triangulos_estatico": 206068,
+ "triangulos_instancias": 1626720
 }

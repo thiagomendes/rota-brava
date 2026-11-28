@@ -9,6 +9,7 @@ import bmesh
 from mathutils import Vector
 
 from wv2lib import MB, R, T, hexc
+import wv2_tree_e as TREE_E  # noqa: E402
 
 WOOD = "wv2_wood"
 PAINT = "wv2_paint"
@@ -638,9 +639,11 @@ def build_all():
     k["stall_red"] = stall("stall_red", 20, "#E8442E", ("#F59A23", "#7DBA3A", "#F4D03F"))
     k["stall_blue"] = stall("stall_blue", 21, "#2F7FD8", ("#E8442E", "#9FB8C8", "#F4D03F"))
     k["stall_yellow"] = stall("stall_yellow", 23, "#F2B632", ("#7DBA3A", "#E8442E", "#B57CFF"))
-    k["tree_a"] = tree("tree_a", 30, 4.6, 1.75, 8, "round", "#5DAE40")
-    k["tree_b"] = tree("tree_b", 31, 6.0, 1.3, 5, "column", "#3F9244")
-    k["tree_c"] = tree("tree_c", 32, 3.6, 1.4, 7, "round", "#7CC24A")
+    # RB-R1 G28b: arvores de galhos com placas recortadas (opcao E do estudo G28, escolhida por Thiago); tree() antigo
+    # (esferas) fica para referencia do estudo
+    k["tree_a"] = TREE_E.tree("tree_a", "G")
+    k["tree_b"] = TREE_E.tree("tree_b", "col")
+    k["tree_c"] = TREE_E.tree("tree_c", "M")
     k["bush_a"] = bush("bush_a", 40, 0.75, None, "#4FA83D")
     k["bush_b"] = bush("bush_b", 41, 0.6, ("#FF6F91", "#FFFFFF"), "#5DAE40")
     k["bush_c"] = bush("bush_c", 42, 0.55, ("#FFC93C", "#FF8A3D"), "#6DBA48")

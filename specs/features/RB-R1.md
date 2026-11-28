@@ -1499,3 +1499,75 @@ O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substi
 - Mutação: o `pico_v2.glb` do `a41c000` foi posto no lugar e depois restaurado. `bash tools/test.sh characters` deu `FALHOU (1542 PASS, 4)`, com `pico/explain sem estalo de rotacao (31.0 graus, upper_arm.R q12)` e `passo de posicao muda suave (40.2 mm)`, além das 2 checagens novas do `look_far`. Depois de restaurar, deu `OK (1546 PASS)`.
 - Limites: entraram 15° de passo angular e 3 cm de aceleração (`test_characters.gd:1296-1297`). O passo máximo segue em 8 cm (`:1252`, checagem em `jump < 0.08`). Ressalva: a justificativa em `test_characters.gd:1261-1264` ainda descreve a mão subindo à testa, pose que a rodada 3 removeu. O pior passo medido agora é 66,9 mm. A justificativa precisa ser reescrita para o "apontar longe", ou o limite deve voltar a ficar mais justo (por exemplo, 7 cm).
 - Imagem (só quadros parados; nada visto em movimento): na prancha, o `look_far` lê como braço estendido para cima e para a direita, apontando ao longe. De frente, no Pico, pode lembrar um aceno. A tira do `explain` do Pico (0,1–0,6 s) mostra o antebraço subindo por um arco contínuo, sem pulo. A leitura em movimento fica pendente para Thiago.
+#### G28b · evidência (art3d, branch `feature/rb-r1-g28b-arvores`, sem merge)
+- **Kit:** `source_art/environment_v2/wv2_tree_e.py` vem do estudo `build_g28_galhos.py`, opção E, e agora é código de produção do kit. `wv2_kit.build_all` usa as três variantes:
+  - `tree_a` = G;
+  - `tree_c` = M;
+  - `tree_b` = **coluna**: o mesmo esqueleto, com galhos fechados para cima e líder longo.
+  - Em todas, o tronco até a 1ª forquilha segue a linha do tronco antigo, com a mesma semente. Assim, o laço do varal do M2 e o galho baixo continuam no lugar.
+- **Textura:** `source_art/environment_v2/wv2_leafcard.py` (Pillow, fora do Blender) gera `game/assets/textures/environment_v2/leafcard_albedo.png` (512², RGBA, mipmaps, sem perda).
+- **Rebuild:** o mundo é refeito com `build_world_v2.py`. O build é determinístico, e o diff ficou restrito a kit, cenário, layout, colisão, info e manifesto. O ruído de float do `village_world.tscn` e o binário do barco, que não mudaram de conteúdo, foram descartados.
+- **Material:** `wv2_leafcard` está registrado em `WV2Materials`, com o shader `game/lookdev/world_v2/wv2_leafcard.gdshader`:
+  - alpha **scissor** 0,5, sem cull e sem blend;
+  - **cobertura preservada no mipmap**: o alpha é reforçado pelo nível de mip estimado com `dFdx`/`dFdy`;
+  - backlight, vento e especular copiados do `wv2_leaf` (`set_night`/`set_festival` não mexem em nenhum dos dois);
+  - variante pontilhada pelo `occl_variant`/`occl_mesh`, coberta pelo `test_occlusion_shaders`;
+  - a sombra usa o mesmo recorte: o scissor também vale no passe de sombra, e a sombra das copas sai vazada nas capturas.
+- **Gancho M1-P1:** `WV2Materials.FOLIAGE_DENSITY = {alto 1,0, medio 0,6, baixo 0,6}` e `WV2Materials.set_foliage_density(d)`.
+  - O alpha da cor de vértice guarda a ordem da placa (0 = estrutura da copa, sempre fica).
+  - Placa acima da densidade vira um ponto degenerado no vertex shader, e o valor vale também para a variante pontilhada.
+  - **Não troca o nível**: quem chama por nível é o `build-qa` (`feature/rb-m1-p1-desempenho`).
+  - O gancho tira rasterização e overdraw, não vértices: o contador de primitivas da Godot é o mesmo em 0,6. Medir no Redmi.
+- **Ajustes de posição** (auditoria `prop_overlap`), com a copa de galhos mais larga que a bola:
+  - árvore da praça (`tree_a#0`): escala 1,2 → 1,05 e giro 15° → 105°; antes encostava na barraca amarela e na placa do limão;
+  - `tree_b#103`: 0,4 m para longe da pedra `rock_b#14`;
+  - raízes curtas.
+- **Colisão:** os cilindros do tronco foram até a 1ª forquilha nova: `tree_a` 3,2 → 2,85 m, `tree_b` 3,6 → 2,7 m e `tree_c` 2,6 → 2,0 m (antes da escala).
+- **Cenário:** as 2 bolas do galho baixo do varal viraram um tufo de 9 placas. O random global foi preservado, então o resto do `wv2_static` sai igual.
+- **Teste novo:** `game/tests/test_trees_g28b.gd` verifica:
+  - casca + placas em 2 superfícies;
+  - teto de tris;
+  - ordem no alpha;
+  - scissor, cull e mip;
+  - variante pontilhada;
+  - densidade na base e na variante.
+- **Tris por árvore:**
+
+| | tris por árvore (antes → depois) | instâncias |
+|---|---|---|
+| `tree_a` (G) | 4.952 → 2.656 | 141 |
+| `tree_b` (coluna) | 2.232 → 2.520 | 105 |
+| `tree_c` (M) | 3.672 → 2.188 | 75 |
+
+- **Totais:** as 321 árvores passam de 1.207.992 para **803.196 tris (−33%)**. O kit inteiro instanciado passa de 2.031.516 para 1.626.720. O `wv2_kit.glb` foi de 1.741.116 para 1.878.780 bytes.
+- **Primitivas e draw calls** (`tools/capture_g28b.gd`, Vulkan por software, 1600×900, a mesma tomada antes e depois):
+
+| tomada | primitivas antes → depois | draw calls antes → depois |
+|---|---|---|
+| trio | 1.382.688 → 1.364.818 | 774 → 779 |
+| margem | 960.091 → 942.221 | 481 → 486 |
+| rua do cais | 1.280.130 → 1.262.424 | 617 → 620 |
+| morro sul | 340.271 → 322.565 | 142 → 145 |
+| pontilhado | 1.296.802 → 1.267.452 | 743 → 748 |
+
+  - As draw calls sobem de +3 a +5, dentro do teto de +5. A causa é a superfície nova de placas no cenário fixo (tufo do galho do varal), somada nos passes de cor, profundidade e sombra. As árvores continuam com 1 MultiMesh por tipo e 2 superfícies.
+- **Capturas:** antes, depois e depois com densidade 0,6, abertas pelo autor:
+  - prancha `docs/proposals/g28b/g28b_antes_depois.png`;
+  - tomadas cheias em `captures/g28b/`.
+- **Fraco:**
+  - na rua do cais não há árvore perto da câmera, só a da praça ao fundo;
+  - a coluna nova tem 6,5 m de altura contra 7,5 m da antiga;
+  - a densidade 0,6 deixa a copa visivelmente mais rala;
+  - não medi em GPU real.
+- **Suíte completa:** `bash tools/test.sh` deu `RESULTADO: OK (5528 PASS, 0 FALHA(S))` em 587 s, com 0 SCRIPT ERROR.
+- **Pendente de Thiago:** ver no jogo e no tablet.
+
+#### G28b · parecer do reviewer (2026-11-28, `ca5e721`): APROVADO COM RESSALVAS
+- **Suíte:** `bash tools/test.sh` → `RESULTADO: OK (5528 PASS, 0 FALHA(S))`, sem instável a repetir.
+- **Determinismo:** rebuild numa cópia limpa (`git archive HEAD`; `build_world_v2.py -- --no-tex`, rc 0). Os GLBs, o `village_collision.tscn` e os sha do manifesto saíram iguais aos commitados. O `village_world.tscn` difere só em ruído de float (`-4.37e-08` ↔ `6.12e-17`, `0` ↔ `-0`), e o `.blend` difere em bytes, como é normal. O ruído descartado não esconde mudança necessária. Diff do `village_collision.tscn`: renumeração de sub-recursos e alturas dos cilindros.
+- **Colisão:** os troncos têm 2,0 a 2,85 m antes da escala, e o pulo é de 0,42 m (`member_actor.gd:33`). Ninguém sobe neles. `test_motion_audit` passou. `bash tools/prop-overlap.sh` deu 0 pares, 0 flutuando e 0 partes soltas em M1–M8, e o varal do M2 (G18) continua preso na corda real.
+- **Shader:** scissor sem blend e sem `depth_draw`/`blend`. A sombra usa o mesmo fragment com `ALPHA_SCISSOR_THRESHOLD`. A variante pontilhada é coberta pelo `test_occlusion_shaders`. Densidade: a base e a pontilhada são atualizadas (`wv2_materials.gd:172-179`), e a sombra herda do mesmo material. Noite e festival não tocam o leafcard, como o critério pede.
+- **Ressalva 1:** `source_art/environment_v2/PROVENANCE.md` não lista `wv2_tree_e.py` nem `wv2_leafcard.py` na tabela "Fontes" (o manifesto lista). Retorno: art3d acrescenta as 2 linhas.
+- **Ressalva 2:** no "trio dia/noite depois", a copa no canto superior esquerdo vem da tomada de captura (`tools/capture_g28b.gd:18,21`: trio em (-1, 11,8), yaw 15°). Não é o enquadramento fixo de uma cutscene. Um jogador pode parar ali, e a copa não tem colisor, então a câmera não desvia. Pendente: Thiago julga no jogo.
+- **Observação (anterior ao G28b):** o build não regrava `nota_arte_cenas` em `world_v3_village_scenes` no manifesto. O commit preservou a nota à mão.
+- **Pendente de Thiago:** visual, densidade 0,6 e tablet.

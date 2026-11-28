@@ -3,7 +3,7 @@ extends RefCounted
 ## exatamente um `void fragment() {`, a variante pontilhada contem `occl_discard` e compila (no servidor de render do
 ## modo headless a compilacao com erro devolve lista de uniformes vazia; a variante tem os mesmos uniformes da base).
 
-const SHADERS: Array[String] = ["wv2_surface", "wv2_triplanar", "wv2_grass", "wv2_terrain", "wv2_paper", "wv2_beam"]
+const SHADERS: Array[String] = ["wv2_surface", "wv2_triplanar", "wv2_grass", "wv2_terrain", "wv2_paper", "wv2_beam", "wv2_leafcard"]
 
 
 func run(r) -> void:
