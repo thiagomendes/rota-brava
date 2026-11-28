@@ -55,7 +55,7 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)
 	_apply_global()
 	if monitor_enabled:
-		print(info_line())
+		perf_out(info_line())
 
 
 static func load_profiles() -> Dictionary:
@@ -344,7 +344,7 @@ func feed(delta: float) -> void:
 		var scene := get_tree().current_scene
 		last_perf_line = format_perf_line(_clock, s[0], s[1], s[2], level, get_tree().root.scaling_3d_scale,
 			str(scene.name) if scene != null else "-")
-		print(last_perf_line)
+		perf_out(last_perf_line)
 		_frames.clear()
 		_log_t = 0.0
 	_watch(delta)
@@ -404,10 +404,10 @@ func _watch(delta: float) -> void:
 			var from := level
 			source = "auto_down"
 			set_level(LEVELS[LEVELS.find(level) - 1])
-			print("RB_PERF_DOWN from=%s to=%s fps_avg=%.1f" % [from, level, avg])
+			perf_out("RB_PERF_DOWN from=%s to=%s fps_avg=%.1f" % [from, level, avg])
 		else:
 			_save()
-			print("RB_PERF_OK level=%s fps_avg=%.1f" % [level, avg])
+			perf_out("RB_PERF_OK level=%s fps_avg=%.1f" % [level, avg])
 
 
 ## Considera "jogo" quando ha camera 3D ativa (testes podem trocar).
@@ -418,3 +418,28 @@ func _playing() -> bool:
 	if playing_check.is_valid():
 		return bool(playing_check.call())
 	return get_tree().root.get_camera_3d() != null
+
+
+# ---------- saida das linhas RB_PERF ----------
+## M1-P1c: cada linha vai para o log (print -> logcat, tag "godot") E, no Android, para um arquivo na pasta externa do
+## proprio app (perf_log.android_file). O arquivo e o caminho garantido para o build release: `adb pull` le essa pasta
+## sem root e sem build debuggable (run-as nao serve em release; user:// fica em /data/data, fechado ao adb).
+## Testes podem trocar perf_file_path antes da primeira linha.
+var perf_file_path := ""
+var _perf_file: FileAccess
+var _perf_file_tried := false
+
+
+func perf_out(line: String) -> void:
+	print(line)
+	if not _perf_file_tried:
+		_perf_file_tried = true
+		var path := perf_file_path
+		if path == "" and OS.get_name() == "Android":
+			path = str((profiles["perf_log"] as Dictionary).get("android_file", ""))
+		if path != "":
+			DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+			_perf_file = FileAccess.open(path, FileAccess.WRITE)  # zera a cada abertura do jogo
+	if _perf_file != null:
+		_perf_file.store_line(line)
+		_perf_file.flush()

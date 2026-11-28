@@ -164,6 +164,46 @@ try {
     Check '-Perf: resumo com fps medio, pior fps e janelas abaixo de 27' ($r.Out -match 'fps medio 27[.,]4 \| pior fps 12[.,]5 \| pior p95 48[.,]0 ms \| janelas abaixo de 27 fps: 1 de 2 \| niveis: baixo') $r
     $saved = @(Get-ChildItem (Join-Path $d 'logs') -Filter 'perf-samsung_SM-X510-*.txt' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1)
     Check '-Perf: grava logs/perf-<modelo>-<data>.txt com 3 linhas' ($saved.Count -eq 1 -and @(Get-Content $saved[0].FullName).Count -eq 3) $r
+
+    # 13. -Perf com 0 linhas RB_PERF (M1-P1c, Redmi Pad 2 de Thiago): nao quebra e mostra o diagnostico
+    $noise = "11-28 10:00:01.000 I/ActivityManager( 99): Start proc com.thiagomendes.rotabrava`n11-28 10:00:02.000 I/godot   ( 123): Godot Engine v4.7.2.stable`n11-28 10:00:03.000 I/godot   ( 123): outra linha"
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'logcat-R52TAB01.txt' = $noise
+        'pidof-R52TAB01.txt' = '123'; 'logcat-pid-R52TAB01.txt' = "linha pid A`nlinha pid B"
+        'dumpsys-R52TAB01.txt' = "Packages:`n    versionCode=41 minSdk=24" }
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -Perf -PerfSeconds 0 -PerfDir '$d/logs'"
+    Check '-Perf 0 linhas: nao quebra (sai 0, sem erro de Count)' ($r.Code -eq 0 -and $r.Out -notmatch "property 'Count'") $r
+    Check '-Perf 0 linhas: conta linhas do logcat e da tag godot' ($r.Out -match 'logcat: 3 linhas, 2 com a tag godot') $r
+    Check '-Perf 0 linhas: processo vivo (pidof) e ultimas linhas do pid' ($r.Out -match 'processo .*vivo \(pid 123\)' -and $r.Out -match 'linha pid B' -and $r.Adb -match 'logcat -d --pid=123') $r
+    Check '-Perf 0 linhas: mostra versionCode instalado' ($r.Out -match 'versionCode instalado: 41') $r
+    Check '-Perf: le o logcat sem filtro de tag' ($r.Adb -notmatch 'godot:\*') $r
+
+    # 14. -Perf com exatamente 1 linha RB_PERF
+    $one = "11-28 10:00:06.000 I/godot   ( 123): RB_PERF t=5 fps_avg=29.8 fps_min=24.0 p95_ms=36.1 level=baixo scale=0.50 scene=GameIntro"
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'logcat-R52TAB01.txt' = $one; 'pidof-R52TAB01.txt' = '123' }
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -Perf -PerfSeconds 0 -PerfDir '$d/logs'"
+    Check '-Perf 1 linha: resume sem quebrar' ($r.Code -eq 0 -and $r.Out -match '1 linhas RB_PERF' -and $r.Out -match 'fps medio 29[.,]8') $r
+
+    # 14b. logcat sem nada do jogo (print nao chegou), mas o arquivo da pasta externa tem as linhas: le do arquivo
+    $file = "RB_PERF_INFO gpu=`"Mali-G57 MC2`" level=baixo`nRB_PERF t=5 fps_avg=28.0 fps_min=20.0 p95_ms=40.0 level=baixo scale=0.50 scene=GameIntro`nRB_PERF t=10 fps_avg=30.0 fps_min=25.0 p95_ms=35.0 level=baixo scale=0.50 scene=World"
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'logcat-R52TAB01.txt' = $noise; 'pidof-R52TAB01.txt' = '123'
+        'perffile-R52TAB01.txt' = $file }
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -Perf -PerfSeconds 0 -PerfDir '$d/logs'"
+    Check '-Perf: le o arquivo da pasta externa do app quando o logcat nao traz' ($r.Code -eq 0 -and $r.Out -match '2 linhas RB_PERF' -and $r.Out -match 'fps medio 29[.,]0' -and $r.Adb -match 'shell cat /sdcard/Android/data/com\.thiagomendes\.rotabrava/files/rb_perf\.log') $r
+    # mesma linha no logcat e no arquivo conta uma vez
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'logcat-R52TAB01.txt' = $one; 'pidof-R52TAB01.txt' = '123'
+        'perffile-R52TAB01.txt' = "RB_PERF t=5 fps_avg=29.8 fps_min=24.0 p95_ms=36.1 level=baixo scale=0.50 scene=GameIntro" }
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -Perf -PerfSeconds 0 -PerfDir '$d/logs'"
+    Check '-Perf: linha repetida no logcat e no arquivo conta uma vez' ($r.Out -match '1 linhas RB_PERF') $r
+
+    # 15. -Perf com APK do Actions anterior ao M1-P1: diz claramente
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'runs.json' = $Runs; 'logcat-R52TAB01.txt' = $noise
+        'compare.txt' = 'behind' }
+    $r = Invoke-Installer $d "-All -Perf -PerfSeconds 0 -PerfDir '$d/logs'" @('s')
+    Check '-Perf 0 linhas: execucao do APK e aviso de APK anterior ao M1-P1' ($r.Out -match 'execucao 111 .*feature/rb-r1-reorientacao.*f173975' -and $r.Out -match 'este APK e anterior ao M1-P1' -and $r.Gh -match 'api repos/.*/compare/6bb3653\.\.\.f173975aaaa') $r
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'runs.json' = $Runs; 'logcat-R52TAB01.txt' = $noise
+        'compare.txt' = 'ahead' }
+    $r = Invoke-Installer $d "-All -Perf -PerfSeconds 0 -PerfDir '$d/logs'" @('s')
+    Check '-Perf 0 linhas: APK com M1-P1 nao recebe o aviso' ($r.Out -match 'contem o M1-P1' -and $r.Out -notmatch 'anterior ao M1-P1') $r
 } finally {
     Remove-Item $Tmp -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item Env:RB_STUB_DIR -ErrorAction SilentlyContinue

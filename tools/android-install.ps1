@@ -228,6 +228,7 @@ if ($Apk) {
             $run = $runs[$k - 1]
         }
         $runId = "$($run.databaseId)"
+        $script:ApkRun = $run
         Write-Host "Execucao $runId ($($run.headBranch), $(Format-When $run.createdAt))"
         $dest = Join-Path $BuildDir "run-$runId"
         $Apk = Join-Path $dest 'RotaBrava.apk'
@@ -362,9 +363,9 @@ if ($DryRun) {
     if ($targets.Count -eq 0) { $targets = @([pscustomobject]@{ Serial = '<aparelho>'; Abi = $WantAbi }) }
     foreach ($t in $targets) {
         Write-Host "[dry-run] adb -s $($t.Serial) install -r `"$Apk`""
-        if ($Perf) { Write-Host "[dry-run] adb -s $($t.Serial) logcat -c" }
+        if ($Perf) { Write-Host "[dry-run] adb -s $($t.Serial) logcat -G 4M; logcat -c" }
         if (-not $NoLaunch) { Write-Host "[dry-run] adb -s $($t.Serial) shell monkey -p $Package -c android.intent.category.LAUNCHER 1" }
-        if ($Perf) { Write-Host "[dry-run] adb -s $($t.Serial) logcat -d -v time -s godot:* (linhas RB_PERF por $PerfSeconds s)" }
+        if ($Perf) { Write-Host "[dry-run] adb -s $($t.Serial) logcat -d -v time --pid=<pid do jogo> (linhas RB_PERF por $PerfSeconds s)" }
     }
     Write-Host '[dry-run] nada foi instalado.'
     exit 0
@@ -391,7 +392,10 @@ Para instalar esta, e preciso DESINSTALAR a anterior. Isso APAGA O SAVE do jogo 
         if ($okInst) { Write-Host 'Reinstalado (save anterior apagado).' }
     }
     if (-not $okInst) { return "falhou (adb codigo $script:AdbExit)" }
-    if ($Perf) { $null = Adb -s $t.Serial logcat -c }
+    if ($Perf) {
+        $null = Adb -s $t.Serial logcat -G 4M   # buffer maior (alguns Xiaomi vem com 256K); nao precisa de root; falha e ignorada
+        $null = Adb -s $t.Serial logcat -c
+    }
     if (-not $NoLaunch) {
         $null = Adb -s $t.Serial shell monkey -p $Package -c android.intent.category.LAUNCHER 1
         if ($script:AdbExit -ne 0) { return 'ok (instalado; nao abriu, abra pelo icone)' }
@@ -407,43 +411,92 @@ Step 'Resumo'
 foreach ($s in $summary) { Write-Host ("  {0} {1}: {2}" -f $s.Serial, $s.Model, $s.Result) }
 
 # ---------- 6. Medicao (-Perf) ----------
-function Read-PerfLines([string]$serial) {
-    $raw = Adb -s $serial logcat -d -v time -s 'godot:*'
-    return @($raw -split "`r?`n" | Where-Object { $_ -match 'RB_PERF' } | ForEach-Object { $_.Substring($_.IndexOf('RB_PERF')).Trim() })
+# M1-P1c: tudo que pode vir vazio ou com 1 item fica em @() (StrictMode: $null.Count e escalar.Count quebram).
+# O logcat e lido SEM filtro de tag (o print() da Godot sai com a tag "godot", mas nao dependemos disso) e filtrado
+# aqui por RB_PERF. As linhas ja vistas ficam num conjunto: se o buffer do aparelho girar entre leituras, nada repete.
+$PerfFile = "/sdcard/Android/data/$Package/files/rb_perf.log"  # igual a perf_log.android_file em quality_profiles.json
+$M1P1Commit = '6bb3653'  # merge do M1-P1 em feature/rb-r1-reorientacao: APK sem ele nao escreve RB_PERF
+$script:ApkRun = if (Test-Path variable:script:ApkRun) { $script:ApkRun } else { $null }
+function Get-GamePid([string]$serial) {
+    $p = "$(Adb -s $serial shell pidof $Package)".Trim()
+    if ($script:AdbExit -eq 0 -and $p -match '^\d+') { return ($p -split '\s+')[0] }
+    return ''
+}
+function Read-LogLines([string]$serial) {
+    $raw = Adb -s $serial logcat -d -v time
+    return @("$raw" -split "`r?`n" | Where-Object { $_ -ne '' })
+}
+function Show-NoLinesDiagnosis($m) {
+    $all = @(Read-LogLines $m.Serial)
+    $tag = @($all | Where-Object { $_ -match '[ /]godot\s*[(:]' })
+    Write-Host ("    logcat: {0} linhas, {1} com a tag godot" -f $all.Count, $tag.Count)
+    $fileNote = if ($m.FileSeen) { 'existe, mas sem linhas RB_PERF' } else { 'nao encontrado (o jogo ainda nao gravou, ou o aparelho nao deixa o adb ler)' }
+    Write-Host "    arquivo $PerfFile : $fileNote"
+    $gpid = Get-GamePid $m.Serial
+    if ($gpid) {
+        Write-Host "    processo $Package vivo (pid $gpid); ultimas 15 linhas dele:"
+        $mine = @("$(Adb -s $m.Serial logcat -d --pid=$gpid -v time)" -split "`r?`n" | Where-Object { $_ -ne '' })
+        foreach ($l in @($mine | Select-Object -Last 15)) { Write-Host "      $l" }
+    } else {
+        Write-Host "    processo $Package NAO esta rodando (pidof vazio): o jogo fechou ou nao abriu."
+    }
+    $dump = "$(Adb -s $m.Serial shell dumpsys package $Package)"
+    $vc = if ($dump -match 'versionCode=(\d+)') { $Matches[1] } else { '?' }
+    Write-Host "    versionCode instalado: $vc"
+    if ($null -eq $script:ApkRun) {
+        Write-Host '    APK local (-Apk): sem execucao do Actions para conferir se contem o M1-P1.'
+        return
+    }
+    $run = $script:ApkRun
+    $sha = "$($run.headSha)"
+    Write-Host ("    APK da execucao {0} ({1}, commit {2})" -f $run.databaseId, $run.headBranch, $sha.Substring(0, [math]::Min(7, $sha.Length)))
+    $ghExe = Get-Variable gh -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    if (-not $ghExe) { Write-Host '    sem gh: nao deu para conferir se o commit contem o M1-P1.'; return }
+    $st = "$(& $ghExe api "repos/$Repo/compare/$M1P1Commit...$sha" --jq .status 2>$null)".Trim()
+    if ($st -eq 'ahead' -or $st -eq 'identical') { Write-Host "    o commit contem o M1-P1 ($M1P1Commit): o jogo deveria escrever RB_PERF." }
+    elseif ($st -eq 'behind' -or $st -eq 'diverged') { Write-Host "    este APK e anterior ao M1-P1 (commit sem $M1P1Commit): ele nao escreve RB_PERF. Gere um APK novo." -ForegroundColor Yellow }
+    else { Write-Host "    nao deu para comparar com $M1P1Commit (gh api respondeu '$st')." }
 }
 function Show-PerfSummary($m) {
-    $rows = @($m.Lines | Where-Object { $_ -match '^RB_PERF t=' })
+    $lines = @($m.Lines)
+    $rows = @($lines | Where-Object { $_ -match '^RB_PERF t=' })
     Write-Host ("  {0} {1}: {2} linhas RB_PERF -> {3}" -f $m.Serial, $m.Model, $rows.Count, $m.File)
-    foreach ($l in @($m.Lines | Where-Object { $_ -match '^RB_PERF_(INFO|DOWN)' })) { Write-Host "    $l" }
-    if ($rows.Count -eq 0) { Write-Host '    nenhuma linha: o jogo abriu? (build anterior ao M1-P1 nao escreve RB_PERF)'; return }
+    foreach ($l in @($lines | Where-Object { $_ -match '^RB_PERF_(INFO|DOWN|OK)' })) { Write-Host "    $l" }
+    if ($rows.Count -eq 0) { Show-NoLinesDiagnosis $m; return }
     $num = { param($k) @($rows | ForEach-Object { if ($_ -match "$k=([\d.]+)") { [double]$Matches[1] } }) }
-    $avg = (& $num 'fps_avg' | Measure-Object -Average).Average
-    $min = (& $num 'fps_min' | Measure-Object -Minimum).Minimum
-    $p95 = (& $num 'p95_ms' | Measure-Object -Maximum).Maximum
-    $below = @(& $num 'fps_avg' | Where-Object { $_ -lt 27 }).Count
+    $avg = (@(& $num 'fps_avg') | Measure-Object -Average).Average
+    $min = (@(& $num 'fps_min') | Measure-Object -Minimum).Minimum
+    $p95 = (@(& $num 'p95_ms') | Measure-Object -Maximum).Maximum
+    $below = @(@(& $num 'fps_avg') | Where-Object { $_ -lt 27 }).Count
     $levels = (@($rows | ForEach-Object { if ($_ -match 'level=(\w+)') { $Matches[1] } }) | Select-Object -Unique) -join ', '
     Write-Host ("    fps medio {0:N1} | pior fps {1:N1} | pior p95 {2:N1} ms | janelas abaixo de 27 fps: {3} de {4} | niveis: {5}" -f $avg, $min, $p95, $below, $rows.Count, $levels)
 }
 if ($Perf) {
-    $ok = @($summary | Where-Object { $_.Result -like 'ok*' })
-    if ($ok.Count -gt 0) {
+    $okDev = @($summary | Where-Object { $_.Result -like 'ok*' })
+    if ($okDev.Count -gt 0) {
         Step "Medicao: lendo RB_PERF por $PerfSeconds s (Ctrl+C para antes). Jogue a intro e uns 2 min na vila."
         $logs = if ($PerfDir) { $PerfDir } else { Join-Path $Root 'logs' }; New-Item -ItemType Directory -Force -Path $logs | Out-Null
         $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
-        $meas = @($ok | ForEach-Object {
+        $meas = @($okDev | ForEach-Object {
             $name = ($_.Model -replace '[^\w.-]+', '_')
-            [pscustomobject]@{ Serial = $_.Serial; Model = $_.Model; File = (Join-Path $logs "perf-$name-$stamp.txt"); Lines = @() }
+            [pscustomobject]@{ Serial = $_.Serial; Model = $_.Model; File = (Join-Path $logs "perf-$name-$stamp.txt")
+                Lines = [System.Collections.Generic.List[string]]::new(); FileSeen = $false; Seen = [System.Collections.Generic.HashSet[string]]::new() }
         })
         $end = (Get-Date).AddSeconds($PerfSeconds)
         try {
             do {
                 foreach ($m in $meas) {
-                    $got = Read-PerfLines $m.Serial
-                    if ($got.Count -gt $m.Lines.Count) {
-                        $new = $got[$m.Lines.Count..($got.Count - 1)]
-                        foreach ($l in $new) { Write-Host ("  [{0}] {1}" -f $m.Model, $l) }
-                        Add-Content -Path $m.File -Value $new
-                        $m.Lines = $got
+                    $gpid = Get-GamePid $m.Serial
+                    $raw = if ($gpid) { Adb -s $m.Serial logcat -d -v time --pid=$gpid } else { Adb -s $m.Serial logcat -d -v time }
+                    # copia em arquivo que o jogo grava na pasta externa do app (funciona em APK release, sem run-as)
+                    $fileRaw = Adb -s $m.Serial shell cat $PerfFile
+                    if ($script:AdbExit -ne 0) { $fileRaw = '' } else { $m.FileSeen = $true }
+                    foreach ($l in @("$raw`n$fileRaw" -split "`r?`n" | Where-Object { $_ -match 'RB_PERF' })) {
+                        $text = $l.Substring($l.IndexOf('RB_PERF')).Trim()
+                        if (-not $m.Seen.Add($text)) { continue }
+                        Write-Host ("  [{0}] {1}" -f $m.Model, $text)
+                        Add-Content -Path $m.File -Value $text
+                        $m.Lines.Add($text)
                     }
                 }
                 if ((Get-Date) -ge $end) { break }

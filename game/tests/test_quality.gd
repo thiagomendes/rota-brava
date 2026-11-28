@@ -23,6 +23,7 @@ func run(runner) -> void:
 	await _test_levels_on_scenes()
 	_test_auto_down()
 	_test_foliage_density()
+	_test_perf_file()
 	q.source = saved_source
 	q.set_level(saved_level, false, false)
 	q.save_enabled = saved_save
@@ -279,3 +280,23 @@ func _test_foliage_density() -> void:
 		"M1-P1b material criado depois (mundo carregando) ja vem em 0,6")
 	q.set_level("alto", false, false)
 	r.check(float(fresh.get_shader_parameter("foliage_density")) == 1.0, "M1-P1b e volta a 1,0")
+
+
+## M1-P1c: as linhas RB_PERF tambem vao para arquivo (no Android, a pasta externa do app, lida por adb pull).
+func _test_perf_file() -> void:
+	var path := OS.get_user_data_dir().path_join("rb_perf_test.log")
+	q.perf_file_path = path
+	q._perf_file_tried = false
+	q._perf_file = null
+	q.perf_out("RB_PERF_INFO teste=1")
+	q.perf_out(QualityService.format_perf_line(5.0, 30.0, 25.0, 36.0, "baixo", 0.5, "Vila"))
+	var lines := FileAccess.get_file_as_string(path).strip_edges().split("\n")
+	r.check(lines.size() == 2 and lines[0] == "RB_PERF_INFO teste=1" and lines[1].begins_with("RB_PERF t=5 "),
+		"M1-P1c linhas RB_PERF gravadas no arquivo (%d linhas)" % lines.size())
+	var p := QualityService.load_profiles()
+	r.check(str(p["perf_log"]["android_file"]) == "/sdcard/Android/data/com.thiagomendes.rotabrava/files/rb_perf.log",
+		"M1-P1c caminho do arquivo no Android = pasta externa do app (o mesmo que o -Perf puxa)")
+	q._perf_file = null
+	q.perf_file_path = ""
+	q._perf_file_tried = false
+	DirAccess.remove_absolute(path)

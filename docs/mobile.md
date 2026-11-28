@@ -103,6 +103,8 @@ pwsh tools/android-install.ps1 -Perf -All -PerfSeconds 600   # os dois tablets a
 pwsh tools/android-install.ps1 -Apk C:\caminho\RotaBrava.apk -Perf
 ```
 - O script limpa o `adb logcat`, abre o jogo e, a cada `-PerfPoll` s (padrão 5), lê as linhas do jogo. Você só joga: a intro inteira e uns 2 min na vila. Ctrl+C encerra antes do tempo; o arquivo já fica gravado.
+- Se vier **0 linhas RB_PERF**, o resumo mostra o diagnóstico: quantas linhas o logcat trouxe (e quantas com a tag `godot`), se o jogo está rodando (`pidof`) e as últimas 15 linhas dele, o `versionCode` instalado e de qual execução do Actions veio o APK. Se o commit dessa execução não contém o M1-P1, aparece **"este APK é anterior ao M1-P1"**: gere um APK novo e repita.
+- As linhas vêm de duas fontes: o `adb logcat` (o `print()` do jogo, tag `godot`) e uma cópia que o jogo grava em `/sdcard/Android/data/com.thiagomendes.rotabrava/files/rb_perf.log` (pasta externa do próprio app; o script lê com `adb shell cat`, funciona em APK release). Linha repetida conta uma vez.
 - Arquivo: `logs/perf-<modelo>-<data>.txt` (fora do Git). Mande esse arquivo.
 - Nada aparece na tela para a criança: é só log.
 
