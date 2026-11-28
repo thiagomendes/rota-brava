@@ -14,6 +14,9 @@ const G19_COMMON := {"pick_up": 0.6, "carry_idle": 2.4, "carry_walk": 1.0, "plac
 const G19_PICO := {"climb_up_low": 1.0, "climb_up": 1.2, "climb_up_high": 1.333, "climb_wall": 1.2, "climb_top": 0.8,
 	"climb_down": 1.0, "throw_rope": 1.2, "lower_rope": 1.0}
 const G19_LEME := {"push_cart": 1.0}
+## RB-R1 G30: gestos de fala nos tres herois (sem laco). Duracao (s) e quadro principal (s) de hero_gestures_g30.py.
+const G30_DUR := {"look_far": 2.0, "think": 1.8, "nod": 1.3, "shrug": 1.4, "explain": 1.8}
+const G30_MAIN := {"look_far": 1.0, "think": 0.9, "nod": 0.42, "shrug": 0.6, "explain": 0.62}
 ## Degraus do climb_up* (altura em m); o climb_down desce 0,9 m.
 const CLIMB_H := {"climb_up_low": 0.6, "climb_up": 0.9, "climb_up_high": 1.2}
 ## RB-R1: rosto completo (expressoes + visemas da fala + olhar) em todo o elenco novo.
@@ -21,12 +24,14 @@ const FULL_SHAPES := ["neutra", "atenta", "surpresa", "alegre", "triste", "brava
 	"mouth_M", "look_left", "look_right", "look_up"]
 const RASTRO_SHAPES := FULL_SHAPES
 const RASTRO_ANIMS := ["idle", "walk", "run", "stop", "crouch", "inspect_touch", "look_to_leme", "react_surprise", "point", "wave",
-	"celebrate", "team_pose", "pick_up", "carry_idle", "carry_walk", "place_high", "place_low", "inspect"]
+	"celebrate", "team_pose", "pick_up", "carry_idle", "carry_walk", "place_high", "place_low", "inspect",
+	"look_far", "think", "nod", "shrug", "explain"]
 const PICO_ANIMS := ["idle", "walk", "run", "stop", "jump", "pull_rope", "look_up", "react_surprise", "celebrate", "wave", "team_pose",
 	"point", "pick_up", "carry_idle", "carry_walk", "place_high", "place_low", "inspect", "climb_up_low", "climb_up", "climb_up_high",
-	"climb_wall", "climb_top", "climb_down", "throw_rope", "lower_rope"]
+	"climb_wall", "climb_top", "climb_down", "throw_rope", "lower_rope", "look_far", "think", "nod", "shrug", "explain"]
 const LEME_ANIMS := ["idle", "walk", "run", "stop", "idle_wheel", "steer_left", "steer_right", "react_horn", "celebrate", "wave", "point",
-	"team_pose", "pick_up", "carry_idle", "carry_walk", "place_high", "place_low", "inspect", "push_cart"]
+	"team_pose", "pick_up", "carry_idle", "carry_walk", "place_high", "place_low", "inspect", "push_cart", "look_far", "think",
+	"nod", "shrug", "explain"]
 const PUP_BONES := ["root", "hips", "spine", "chest", "neck", "head", "tail1", "fl_paw.L", "fl_paw.R", "bl_paw.L", "bl_paw.R"]
 const HEROES := ["rastro", "pico", "leme"]
 
@@ -91,6 +96,7 @@ func run(runner) -> void:
 		await _test_gait_contact(id, &"run")
 		await _test_gait_contact(id, &"carry_walk")
 		await _test_g19(id)
+		await _test_g30(id)
 		await _test_hero_child(id)
 		await _test_loops_close(id)
 		await _test_eyes_open_loops(id)
@@ -1189,5 +1195,158 @@ func _test_pico_climb() -> void:
 	var ct1 := vis.bone_position(&"hips") - o
 	r.check((ct1 - hips0).distance_to(Vector3(0, 0.7887, -0.303)) < 0.015, "chars: G19 pico/climb_top termina de pe em cima da borda (quadril %s do idle)" % [ct1 - hips0])
 	print("  medida G19 pico climb_wall: pior folga %.1f mm, apoio desce %.3f m/s; climb_top quadril %s do idle" % [worst_w * 1000, mean, ct1 - hips0])
+	root.queue_free()
+	await r.frames(1)
+
+
+# ------------------------------------------------------------------ RB-R1 G30
+## Ponto preso a cabeca, dado em repouso no referencial do Blender (info.json "g30"), na pose atual (espaco do esqueleto).
+## glTF: Blender (x, y, z) -> Godot (x, z, -y).
+static func _head_point(sk: Skeleton3D, p_blender: Array) -> Vector3:
+	var h := sk.find_bone("head")
+	var p := Vector3(float(p_blender[0]), float(p_blender[2]), -float(p_blender[1]))
+	return sk.get_bone_global_pose(h) * (sk.get_bone_global_rest(h).affine_inverse() * p)
+
+
+static func _hold(sk: Skeleton3D, bone: String) -> Vector3:
+	return sk.get_bone_global_pose(sk.find_bone(bone)).origin
+
+
+## Gestos de fala G30: existem, duram 1,2-2,0 s, sem laco; primeiro e ultimo quadro = quadro 0 do idle (troca sem salto);
+## nenhum osso salta entre quadros; olhos abertos (nada fechado no clipe); pes plantados; a palma da mao direita fica no
+## ponto medido da testa (look_far) e do queixo (think); dois acenos no nod; ombros e palmas sobem no shrug; maos abrem e
+## fecham a frente no explain; e a auditoria de interpenetracao da malha (g30_check.py, gravada no <heroi>_v2.g30_check.json)
+## aprovou mao x cabeca/capacete e mao x tronco no quadro principal.
+func _test_g30(id: String) -> void:
+	var root := await _spawn(id)
+	var vis := root.find_child("Model", false, false) as CharacterVisual
+	var sk := vis.skeleton()
+	var info_p := ProjectSettings.globalize_path("res://").path_join("../source_art/characters/%s_v2/%s_v2.info.json" % [id, id])
+	var info: Variant = JSON.parse_string(FileAccess.get_file_as_string(info_p))
+	var par: Dictionary = {}
+	if info is Dictionary and (info as Dictionary).has("g30"):
+		par = ((info as Dictionary)["g30"] as Dictionary)["parametros"]
+	r.check(not par.is_empty(), "chars: G30 %s tem os parametros dos gestos no info.json" % id)
+	var bones := [&"hand.R", &"hand.L", &"head", &"foot.R", &"foot.L", &"hips", &"HoldPoint", &"HoldPoint_L", &"toe.R", &"toe.L"]
+	vis.seek_clip(&"idle", 0.0)
+	var idle0 := {}
+	for b in bones:
+		idle0[b] = vis.bone_position(b)
+	var o := root.global_position
+	for c: String in G30_DUR:
+		var n := StringName(c)
+		r.check(vis.has_animation(n), "chars: G30 %s tem %s" % [id, c])
+		if not vis.has_animation(n):
+			continue
+		var len := vis.animation_length(n)
+		r.check(len >= 1.2 - 0.001 and len <= 2.0 + 0.001 and absf(len - float(G30_DUR[c])) < 0.02,
+			"chars: G30 %s/%s dura %.2f s (1,2-2,0 s)" % [id, c, len])
+		r.check(not vis.is_looping(n), "chars: G30 %s/%s sem laco" % [id, c])
+		# comeca e termina no quadro 0 do idle
+		var dmax := 0.0
+		for t: float in [0.0, len]:
+			vis.seek_clip(n, t)
+			for b in bones:
+				dmax = maxf(dmax, (idle0[b] as Vector3).distance_to(vis.bone_position(b)))
+		r.check(dmax < 0.003, "chars: G30 %s/%s comeca e termina na pose do idle (desvio %.1f mm)" % [id, c, dmax * 1000])
+		# sem salto entre quadros (30 fps): nenhum osso anda mais de 8 cm num quadro (2,4 m/s, mao de gesto rapido)
+		var prev := {}
+		var jump := 0.0
+		var nf := int(round(len * 30.0))
+		var drift := 0.0
+		var high := 0.0
+		var t0 := [idle0[&"toe.R"], idle0[&"toe.L"]]
+		for i in nf + 1:
+			vis.seek_clip(n, len * i / nf)
+			for b in bones:
+				var p := vis.bone_position(b)
+				if prev.has(b):
+					jump = maxf(jump, (prev[b] as Vector3).distance_to(p))
+				prev[b] = p
+			for k in 2:
+				var p := vis.bone_position(&"toe.R" if k == 0 else &"toe.L")
+				var q: Vector3 = t0[k]
+				drift = maxf(drift, Vector2(p.x, p.z).distance_to(Vector2(q.x, q.z)))
+				high = maxf(high, absf(p.y - o.y))
+		r.check(jump < 0.08, "chars: G30 %s/%s sem salto entre quadros (maior passo %.1f mm)" % [id, c, jump * 1000])
+		r.check(drift < 0.015 and high < 0.02, "chars: G30 %s/%s pes plantados (bola do pe anda %.1f mm, altura ate %.1f mm)" % [id, c, drift * 1000, high * 1000])
+		var st := eyes_closed_stats(vis.animation_player().get_animation(n))
+		r.check(st.x == 0.0, "chars: G30 %s/%s de olhos abertos o clipe inteiro (fechados %.0f%%)" % [id, c, st.x * 100.0])
+	# look_far: palma no ponto medido acima do olho, a frente da testa (referencial da cabeca)
+	if not par.is_empty():
+		vis.seek_clip(&"look_far", G30_MAIN["look_far"])
+		var e := _hold(sk, "HoldPoint").distance_to(_head_point(sk, par["palma_testa_m"]))
+		r.check(e < 0.015, "chars: G30 %s/look_far palma na testa (a %.1f mm do ponto medido)" % [id, e * 1000])
+		var eye_top: float = float((par["cabeca_m"] as Dictionary)["eye_top"])
+		var pt: Array = par["palma_testa_m"]
+		# braco curto para a cabeca grande: a palma fica na linha do topo do olho ou acima (Pico: -0,8 cm, ver ticket G30)
+		r.check(float(pt[2]) > eye_top - 0.01 and float(pt[1]) > float((par["cabeca_m"] as Dictionary)["eye_front"]),
+			"chars: G30 %s/look_far palma na linha do topo do olho ou acima (%.1f cm) e a frente do rosto" % [id, (float(pt[2]) - eye_top) * 100])
+		vis.seek_clip(&"think", G30_MAIN["think"])
+		var e2 := _hold(sk, "HoldPoint").distance_to(_head_point(sk, par["palma_queixo_m"]))
+		r.check(e2 < 0.015, "chars: G30 %s/think mao no queixo (a %.1f mm do ponto medido)" % [id, e2 * 1000])
+		print("  medida G30 %s: palma da testa a %.1f mm do alvo, do queixo a %.1f mm" % [id, e * 1000, e2 * 1000])
+	# nod: dois acenos (a cabeca desce > 8 graus duas vezes)
+	var hb := sk.find_bone("head")
+	var rest_fwd := (sk.get_bone_global_rest(hb).basis * Vector3(0, 1, 0)).normalized()
+	var peaks := 0
+	var down := false
+	var maxdeg := 0.0
+	for i in 40:
+		vis.seek_clip(&"nod", vis.animation_length(&"nod") * i / 39.0)
+		var up := (sk.get_bone_global_pose(hb).basis * Vector3(0, 1, 0)).normalized()
+		var deg := rad_to_deg(rest_fwd.angle_to(up))
+		maxdeg = maxf(maxdeg, deg)
+		if deg > 8.0 and not down:
+			peaks += 1
+			down = true
+		elif deg < 4.0:
+			down = false
+	r.check(peaks == 2, "chars: G30 %s/nod acena duas vezes (%d, ate %.0f graus)" % [id, peaks, maxdeg])
+	# shrug: ombros sobem e as palmas abrem para os lados
+	vis.seek_clip(&"idle", 0.0)
+	var sh0 := vis.bone_position(&"upper_arm.R").y + vis.bone_position(&"upper_arm.L").y
+	var h0 := vis.bone_position(&"HoldPoint").y
+	vis.seek_clip(&"shrug", G30_MAIN["shrug"])
+	var sh1 := vis.bone_position(&"upper_arm.R").y + vis.bone_position(&"upper_arm.L").y
+	var hr := vis.bone_position(&"HoldPoint") - o
+	var hl := vis.bone_position(&"HoldPoint_L") - o
+	r.check((sh1 - sh0) * 0.5 > 0.015 and hr.y > h0 - o.y + 0.05 and hr.x > 0.2 and hl.x < -0.2,
+		"chars: G30 %s/shrug ombros sobem %.1f cm e palmas para os lados" % [id, (sh1 - sh0) * 50.0])
+	# explain: palmas a frente do peito, abrem e fecham (distancia entre elas varia >= 12 cm, dois ciclos)
+	var lo := INF
+	var hi := -INF
+	var front := INF
+	var turns := 0
+	var last := 0.0
+	var dirn := 0
+	for i in 37:
+		var t := 0.3 + (1.45 - 0.3) * i / 36.0
+		vis.seek_clip(&"explain", t)
+		var a := vis.bone_position(&"HoldPoint")
+		var b := vis.bone_position(&"HoldPoint_L")
+		var d := a.distance_to(b)
+		lo = minf(lo, d)
+		hi = maxf(hi, d)
+		front = minf(front, -((a + b) * 0.5 - o).z)
+		if i > 0:
+			var s := int(signf(d - last))
+			if s != 0 and dirn != 0 and s != dirn:
+				turns += 1
+			if s != 0:
+				dirn = s
+		last = d
+	r.check(hi - lo > 0.12 and front > 0.12 and turns >= 3, "chars: G30 %s/explain maos abrem e fecham a frente (%.0f-%.0f cm, %.2f m a frente, %d viradas)" % [id, lo * 100, hi * 100, front, turns])
+	# interpenetracao na malha (Blender, g30_check.py)
+	var chk_p := ProjectSettings.globalize_path("res://").path_join("../source_art/characters/%s_v2/%s_v2.g30_check.json" % [id, id])
+	var chk: Variant = JSON.parse_string(FileAccess.get_file_as_string(chk_p)) if FileAccess.file_exists(chk_p) else null
+	r.check(chk is Dictionary, "chars: G30 %s tem a auditoria de interpenetracao gravada (%s_v2.g30_check.json)" % [id, id])
+	if chk is Dictionary:
+		for c: String in G30_DUR:
+			var m: Dictionary = (((chk as Dictionary)["clipes"] as Dictionary)[c] as Dictionary)["medida"]
+			var mh := int((m["mao_x_cabeca"] as Dictionary)["pares"])
+			var mt := int((m["mao_x_tronco"] as Dictionary)["pares"])
+			r.check(mh == 0 and mt == 0, "chars: G30 %s/%s mao nao cruza cabeca/capacete nem tronco no quadro principal (%d e %d pares; folga %.1f mm)"
+				% [id, c, mh, mt, float((m["mao_x_cabeca"] as Dictionary)["dist_min_mm"])])
 	root.queue_free()
 	await r.frames(1)
