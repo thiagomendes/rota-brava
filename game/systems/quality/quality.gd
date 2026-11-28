@@ -72,7 +72,10 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)
 	_apply_global()
 	if monitor_enabled:
-		RenderingServer.viewport_set_measure_render_time(get_tree().root.get_viewport_rid(), true)
+		# M1-P2r2: medir o render tem custo; so liga com override (varredura/-Perf empurram {"measure": true}).
+		measure_render = measure_wanted(override)
+		if measure_render:
+			RenderingServer.viewport_set_measure_render_time(get_tree().root.get_viewport_rid(), true)
 		perf_out(info_line())
 		if not override.is_empty():
 			perf_out("RB_PERF_OVERRIDE " + JSON.stringify(override))
@@ -116,13 +119,38 @@ func override_path(headless: bool) -> String:
 
 
 ## {} quando o caminho e vazio, o arquivo nao existe ou nao e um objeto JSON.
-static func load_override(path: String) -> Dictionary:
+## Medicao de render (CPU/GPU do viewport) so quando ha override (qualquer chave) - nunca para o jogador comum.
+var measure_render := false
+
+
+static func measure_wanted(ov: Dictionary) -> bool:
+	return not ov.is_empty()
+
+
+## Validade do override: ignorado se `expires` (unix, gravado pelo script) ja passou OU se o arquivo tem mais de
+## OVERRIDE_MAX_AGE s (mtime). Protege a crianca de um override esquecido no tablet (varredura interrompida).
+const OVERRIDE_MAX_AGE := 7200
+
+
+static func load_override(path: String, now: float = -1.0) -> Dictionary:
 	if path == "" or not FileAccess.file_exists(path):
+		return {}
+	if now < 0.0:
+		now = Time.get_unix_time_from_system()
+	var mtime := FileAccess.get_modified_time(path)
+	if mtime > 0 and now - float(mtime) > OVERRIDE_MAX_AGE:
+		print("RB_PERF_OVERRIDE ignorado: arquivo com mais de 2 h")
 		return {}
 	var j := JSON.new()  # parse() sem erro no log quando o arquivo esta quebrado
 	if j.parse(FileAccess.get_file_as_string(path)) != OK:
 		return {}
-	return j.data as Dictionary if j.data is Dictionary else {}
+	if not (j.data is Dictionary):
+		return {}
+	var d := j.data as Dictionary
+	if d.has("expires") and now > float(d["expires"]):
+		print("RB_PERF_OVERRIDE ignorado: expirou")
+		return {}
+	return d
 
 
 func _apply_dev_flags() -> void:
@@ -277,8 +305,15 @@ var _touched_shadow := false
 func _on_node_added(n: Node) -> void:
 	if n is Light3D and not n is DirectionalLight3D:
 		_pos_lights.append(n as Light3D)
+		# sai da lista ao sair da arvore (vila carregada varias vezes nao acumula luzes mortas)
+		if not n.tree_exiting.is_connected(_on_light_exit):
+			n.tree_exiting.connect(_on_light_exit.bind(n), CONNECT_ONE_SHOT)
 	if n is WorldEnvironment or n is Light3D or n is MultiMeshInstance3D:
 		_apply_node_deferred.call_deferred(n)
+
+
+func _on_light_exit(l: Light3D) -> void:
+	_pos_lights.erase(l)
 
 
 func _apply_node_deferred(n: Node) -> void:
@@ -406,8 +441,8 @@ func _sample() -> void:
 	var vp := get_tree().root.get_viewport_rid()
 	var s := {"cpu_ms": Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 		"phys_ms": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
-		"rcpu_ms": rs.viewport_get_measured_render_time_cpu(vp) + rs.get_frame_setup_time_cpu(),
-		"rgpu_ms": rs.viewport_get_measured_render_time_gpu(vp),
+		"rcpu_ms": (rs.viewport_get_measured_render_time_cpu(vp) + rs.get_frame_setup_time_cpu()) if measure_render else 0.0,
+		"rgpu_ms": rs.viewport_get_measured_render_time_gpu(vp) if measure_render else 0.0,
 		"draws": rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"prims": rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
 		"objs": rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)}

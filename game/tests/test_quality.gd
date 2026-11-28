@@ -27,6 +27,8 @@ func run(runner) -> void:
 	_test_override_absent()
 	await _test_override_applied()
 	_test_perf_extra()
+	_test_override_expiry()
+	await _test_lights_list()
 	q.source = saved_source
 	q.set_level(saved_level, false, false)
 	q.save_enabled = saved_save
@@ -396,3 +398,42 @@ func _test_perf_extra() -> void:
 	r.check(q.last_perf_line.contains(" cpu_ms=") and q.last_perf_line.contains(" rgpu_ms=") and q.last_perf_line.contains(" lights=")
 		and q.last_perf_line.contains(" fps_cap="), "M1-P2 linha real traz os campos novos: " + q.last_perf_line)
 	q.monitor_enabled = old
+
+
+## M1-P2r2: override esquecido no tablet nao vale depois de 2 h (expires ou idade do arquivo); medicao de render so com override.
+func _test_override_expiry() -> void:
+	var path := "user://rb_override_exp.json"
+	var now := Time.get_unix_time_from_system()
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string('{"start": "vila", "bot": true, "expires": %d}' % int(now - 10))
+	f.close()
+	r.check(QualityService.load_override(path).is_empty(), "M1-P2r2 override com expires no passado e ignorado")
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string('{"start": "vila", "bot": true, "expires": %d}' % int(now + 3600))
+	f.close()
+	r.check(QualityService.load_override(path).get("bot") == true, "M1-P2r2 override dentro do prazo vale")
+	var mt := float(FileAccess.get_modified_time(path))
+	r.check(QualityService.load_override(path, mt + 3.0 * 3600.0).is_empty(), "M1-P2r2 arquivo com mais de 2 h e ignorado (mtime)")
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string('{"bot": true}')
+	f.close()
+	r.check(not QualityService.load_override(path).is_empty(), "M1-P2r2 arquivo novo sem expires vale")
+	DirAccess.remove_absolute(path)
+	r.check(not QualityService.measure_wanted({}) and QualityService.measure_wanted({"measure": true})
+		and QualityService.measure_wanted({"level": "baixo"}), "M1-P2r2 medicao de render so com override")
+	r.check(not q.measure_render, "M1-P2r2 sem override (jogo comum/headless) a medicao de render fica desligada")
+
+
+func _test_lights_list() -> void:
+	await r.frames(1)
+	var base := q._pos_lights.size()
+	var sizes: Array[int] = []
+	for i in 3:
+		var w := (load(WORLD) as PackedScene).instantiate()
+		r.tree.root.add_child(w)
+		await r.frames(1)
+		sizes.append(q._pos_lights.size())
+		w.free()
+		await r.frames(1)
+	r.check(sizes[0] > base and sizes[0] == sizes[1] and sizes[1] == sizes[2] and q._pos_lights.size() == base,
+		"M1-P2r2 lista de luzes nao cresce ao carregar a vila 3 vezes (%d -> %s -> %d)" % [base, sizes, q._pos_lights.size()])
