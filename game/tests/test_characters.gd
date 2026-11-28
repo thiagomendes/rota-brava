@@ -1256,18 +1256,45 @@ func _test_g30(id: String) -> void:
 		var drift := 0.0
 		var high := 0.0
 		var t0 := [idle0[&"toe.R"], idle0[&"toe.L"]]
+		# estalo (rodada 2 do G30): em TODO osso, o passo angular (rotacao global entre quadros) nao muda mais de 15 graus de
+		# um quadro para o outro; e o passo de posicao dos ossos acompanhados nao muda mais de 3 cm entre quadros (aceleracao
+		# <= 27 m/s2: rampa continua, nao salto). Por que o passo maximo e 8 cm e nao 4: no look_far a mao sobe ~0,6 m do
+		# quadril a testa numa entrada de 0,40 s (o clipe tem no maximo 2,0 s e segura ~1,3 s); com a rampa suave
+		# (smoothstep) o pico e 1,5 x 0,6 / 0,4 = 2,25 m/s = 7,5 cm por quadro a 30 fps. 4 cm por quadro exigiria >= 0,7 s
+		# so de entrada.
+		var prev_q := {}
+		var prev_step := {}
+		var prev_d := {}
+		var dstep := 0.0
+		var dstep_at := ""
+		var dpos := 0.0
 		for i in nf + 1:
 			vis.seek_clip(n, len * i / nf)
 			for b in bones:
 				var p := vis.bone_position(b)
 				if prev.has(b):
-					jump = maxf(jump, (prev[b] as Vector3).distance_to(p))
+					var d := p - (prev[b] as Vector3)
+					jump = maxf(jump, d.length())
+					if prev_d.has(b):
+						dpos = maxf(dpos, (d - (prev_d[b] as Vector3)).length())
+					prev_d[b] = d
 				prev[b] = p
+			for bi in sk.get_bone_count():
+				var q := sk.get_bone_global_pose(bi).basis.get_rotation_quaternion()
+				if prev_q.has(bi):
+					var st := rad_to_deg((prev_q[bi] as Quaternion).angle_to(q))
+					if prev_step.has(bi) and absf(st - float(prev_step[bi])) > dstep:
+						dstep = absf(st - float(prev_step[bi]))
+						dstep_at = "%s q%d" % [sk.get_bone_name(bi), i]
+					prev_step[bi] = st
+				prev_q[bi] = q
 			for k in 2:
 				var p := vis.bone_position(&"toe.R" if k == 0 else &"toe.L")
 				var q: Vector3 = t0[k]
 				drift = maxf(drift, Vector2(p.x, p.z).distance_to(Vector2(q.x, q.z)))
 				high = maxf(high, absf(p.y - o.y))
+		r.check(dstep <= 15.0, "chars: G30 %s/%s sem estalo de rotacao (passo angular muda ate %.1f graus entre quadros, em %s)" % [id, c, dstep, dstep_at])
+		r.check(dpos <= 0.03, "chars: G30 %s/%s passo de posicao muda suave (ate %.1f mm entre quadros)" % [id, c, dpos * 1000])
 		r.check(jump < 0.08, "chars: G30 %s/%s sem salto entre quadros (maior passo %.1f mm)" % [id, c, jump * 1000])
 		r.check(drift < 0.015 and high < 0.02, "chars: G30 %s/%s pes plantados (bola do pe anda %.1f mm, altura ate %.1f mm)" % [id, c, drift * 1000, high * 1000])
 		var st := eyes_closed_stats(vis.animation_player().get_animation(n))
