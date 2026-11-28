@@ -1745,3 +1745,23 @@ O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substi
 
 **Prova:** testes que reprovam no código atual, a suíte completa e uma captura do M2 em volta da árvore.
 - **Pendente de Thiago:** jogar o M2.
+
+#### Evidência G32 parte 1 (pontilhado da árvore do varal; `gameplay`, 2026-11-28, branch `feature/rb-r1-g32-varal-oclusao`; sem merge; ninguém jogou)
+- **Causa (confirmada):** o `CameraOcclusion` testava cada árvore do kit pela AABB. A árvore do varal (`tree_a`, árvore E do G28b) tem uma caixa de 7,3 × 5,0 × 7,3 m. Em volta dela, a linha câmera→herói passava pela caixa quase sempre, mesmo com a copa acima ou o tronco ao lado.
+- **Correção** (`camera_occlusion.gd`): as peças `tree_*` testam a forma medida nos vértices da malha. O tronco é um cilindro vertical: centro e raio pelo percentil 90 do quinto de baixo, até a base da copa. A copa é uma elipsoide: 0,8 dos semieixos dos vértices longe do tronco. Para a árvore do varal ficou tronco de 0,6 m de raio (o teto do cálculo), base da copa a 1,69 m e semieixos de 2,25 × 1,19 × 2,22 m.
+- Os raios continuam os três de antes (pé, centro e cabeça).
+- A histerese tem duas partes:
+  - folga de 0,05 m para entrar e 0,25 m para sair (como antes, agora no volume real);
+  - tempo mínimo de 0,3 s ligada.
+- As outras peças seguem pela caixa.
+- **Teste** `game/tests/test_g32_tree_occlusion.gd`. O herói faz 4 voltas (raios de 2,2 m e 3,4 m) em volta da árvore do varal no M2, com a câmera do jogo. A verdade é um raio contra a malha real da árvore (forma côncava num corpo de teste).
+  - Código atual: pontilhada sem tapar em 96,2% dos quadros (1848 de 1920); reprova.
+  - Com a correção: 1,5% a 2,3% sem tapar e 0% de falta (tapando sem pontilhado), com 4 a 6 trocas em 4 voltas.
+- **Capturas** (`tests/capture_g32.tscn`, câmera do jogo), abertas:
+  - `captures/g32/g32_antes_b.png`: herói ao lado, copa acima da linha de visão, árvore pontilhada (antes).
+  - `captures/g32/g32_depois_b.png`: a mesma cena, sólida.
+  - Na posição `a` a câmera fica sob o galho, entre a copa e o herói, e a árvore continua pontilhada nas duas versões (`g32_depois_a.png`). Ali o galho tapa de fato.
+- **Suíte completa:** `FALHOU (5942 PASS, 1 FALHA)`. A única falha é a G24d, com os pares que já falhavam na integração: M1 `float_buoy` (G31b, em correção numa branch separada) e M7 `tree_c#73` (art3d). Nenhum par é do G32.
+- **Fraco:**
+  - o raio do tronco bate no teto de 0,6 m, porque as raízes abrem a base; um galho baixo fora da elipsoide pode tapar sem pontilhado;
+  - a passagem entre o tronco e a bancada ficou com o art3d, como pedido.
