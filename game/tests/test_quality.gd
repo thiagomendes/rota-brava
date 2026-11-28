@@ -22,6 +22,7 @@ func run(runner) -> void:
 	_test_perf_format()
 	await _test_levels_on_scenes()
 	_test_auto_down()
+	_test_foliage_density()
 	q.source = saved_source
 	q.set_level(saved_level, false, false)
 	q.save_enabled = saved_save
@@ -252,3 +253,29 @@ func _test_auto_down() -> void:
 	q.auto_checked = false
 	q.playing_check = Callable()
 	q.monitor_enabled = old_monitor
+
+
+## M1-P1b: o nivel chama o gancho do G28b (densidade das placas de folhagem) no material real.
+func _test_foliage_density() -> void:
+	var lc := WV2Materials.get_material("wv2_leafcard") as ShaderMaterial
+	r.check(lc != null, "M1-P1b material das placas existe")
+	if lc == null:
+		return
+	var v := WV2Materials.occl_variant(lc) as ShaderMaterial
+	r.check(is_equal_approx(q.foliage_density_for("alto"), 1.0) and is_equal_approx(q.foliage_density_for("baixo"), 0.6),
+		"M1-P1b tabela lida de WV2Materials.FOLIAGE_DENSITY (alto 1,0, baixo 0,6)")
+	q.set_level("baixo", false, false)
+	r.check(is_equal_approx(float(lc.get_shader_parameter("foliage_density")), 0.6)
+		and is_equal_approx(float(v.get_shader_parameter("foliage_density")), 0.6),
+		"M1-P1b baixo: placas (base e pontilhada) com densidade 0,6")
+	q.set_level("alto", false, false)
+	r.check(float(lc.get_shader_parameter("foliage_density")) == 1.0 and float(v.get_shader_parameter("foliage_density")) == 1.0
+		and WV2Materials.foliage_density == 1.0, "M1-P1b baixo -> alto: densidade exatamente 1,0")
+	# mundo carregando com o nivel ja em baixo: material novo nasce com a densidade do nivel
+	q.set_level("baixo", false, false)
+	WV2Materials._cache.erase("wv2_leafcard")
+	var fresh := WV2Materials.get_material("wv2_leafcard") as ShaderMaterial
+	r.check(is_equal_approx(float(fresh.get_shader_parameter("foliage_density")), 0.6),
+		"M1-P1b material criado depois (mundo carregando) ja vem em 0,6")
+	q.set_level("alto", false, false)
+	r.check(float(fresh.get_shader_parameter("foliage_density")) == 1.0, "M1-P1b e volta a 1,0")
