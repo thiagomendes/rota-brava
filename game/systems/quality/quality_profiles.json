@@ -34,5 +34,5 @@
 		"big_screen_px": 4500000
 	},
 	"auto_down": {"window_s": 20.0, "warmup_s": 10.0, "min_fps": 27.0, "skip_after_scene_s": 2.0, "stall_s": 0.5},
-	"perf_log": {"every_s": 5.0, "_doc_file": "Copia das linhas RB_PERF em arquivo, so no Android: pasta externa do proprio app (sem permissao; adb pull le em build release). Zerado a cada abertura.", "android_file": "/sdcard/Android/data/com.thiagomendes.rotabrava/files/rb_perf.log"}
+	"perf_log": {"every_s": 5.0, "_doc_file": "Copia das linhas RB_PERF em arquivo, so no Android: pasta externa do proprio app (sem permissao; adb pull le em build release). Zerado a cada abertura.", "android_file": "/sdcard/Android/data/com.thiagomendes.rotabrava/files/rb_perf.log", "android_override": "/sdcard/Android/data/com.thiagomendes.rotabrava/files/rb_override.json"}
 }

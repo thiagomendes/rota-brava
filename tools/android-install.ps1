@@ -19,6 +19,11 @@
      (adb logcat, a cada -PerfPoll s, por -PerfSeconds s; Ctrl+C para antes). Mostra na tela e grava em
      logs/perf-<modelo>-<data>.txt; no fim, resumo (fps medio, pior fps, p95, niveis, descidas automaticas).
 
+  7. -PerfSweep (M1-P2): varredura sem ninguem jogando. Para cada configuracao da escada (padrao abaixo, ou
+     -SweepFile com uma lista JSON), envia rb_override.json para a pasta externa do app (adb push), reinicia o
+     jogo (que vai direto para a vila com o bot), espera -SweepWarmup s, mede -SweepSeconds s lendo rb_perf.log e
+     no fim grava logs/sweep-<modelo>-<data>.md com a tabela comparativa. Apaga o override ao terminar.
+
   Codigos de saida:
     0  tudo instalado (ou -DryRun)
     1  erro (adb, gh, download, SHA-256 divergente, APK inexistente)
@@ -36,6 +41,7 @@
   pwsh tools/android-install.ps1 -DryRun
   pwsh tools/android-install.ps1 -Perf                   # instala, abre e grava as linhas RB_PERF por 5 min
   pwsh tools/android-install.ps1 -Perf -PerfSeconds 600 -All
+  pwsh tools/android-install.ps1 -PerfSweep              # instala, roda a escada de cortes na vila e grava a tabela
 #>
 [CmdletBinding()]
 param(
@@ -50,6 +56,10 @@ param(
     [switch]$Perf,
     [int]$PerfSeconds = 300,
     [int]$PerfPoll = 5,
+    [switch]$PerfSweep,
+    [string]$SweepFile = '',
+    [int]$SweepWarmup = 40,
+    [int]$SweepSeconds = 60,
     # --- so para testes (tools/tests/android-install.Tests.ps1) ---
     [Parameter(DontShow)][string]$AdbPath = '',
     [Parameter(DontShow)][string]$GhPath = '',
@@ -457,6 +467,16 @@ function Show-NoLinesDiagnosis($m) {
     elseif ($st -eq 'behind' -or $st -eq 'diverged') { Write-Host "    este APK e anterior ao M1-P1 (commit sem $M1P1Commit): ele nao escreve RB_PERF. Gere um APK novo." -ForegroundColor Yellow }
     else { Write-Host "    nao deu para comparar com $M1P1Commit (gh api respondeu '$st')." }
 }
+## M1-P2: so linhas com RB_PERF em MAIUSCULAS (o -match do PowerShell ignora caixa: "rb_perf.log" em mensagem do
+## sistema casava e o IndexOf devolvia -1 -> Substring(-1) quebrava o resumo no Redmi).
+function Get-PerfTexts([string]$raw) {
+    $out = @()
+    foreach ($l in @($raw -split "`r?`n")) {
+        $i = $l.IndexOf('RB_PERF', [StringComparison]::Ordinal)
+        if ($i -ge 0) { $out += $l.Substring($i).Trim() }
+    }
+    return $out
+}
 function Show-PerfSummary($m) {
     $lines = @($m.Lines)
     $rows = @($lines | Where-Object { $_ -match '^RB_PERF t=' })
@@ -491,8 +511,7 @@ if ($Perf) {
                     # copia em arquivo que o jogo grava na pasta externa do app (funciona em APK release, sem run-as)
                     $fileRaw = Adb -s $m.Serial shell cat $PerfFile
                     if ($script:AdbExit -ne 0) { $fileRaw = '' } else { $m.FileSeen = $true }
-                    foreach ($l in @("$raw`n$fileRaw" -split "`r?`n" | Where-Object { $_ -match 'RB_PERF' })) {
-                        $text = $l.Substring($l.IndexOf('RB_PERF')).Trim()
+                    foreach ($text in @(Get-PerfTexts "$raw`n$fileRaw")) {
                         if (-not $m.Seen.Add($text)) { continue }
                         Write-Host ("  [{0}] {1}" -f $m.Model, $text)
                         Add-Content -Path $m.File -Value $text
@@ -506,6 +525,77 @@ if ($Perf) {
             Step 'Resumo da medicao'
             foreach ($m in $meas) { Show-PerfSummary $m }
         }
+    }
+}
+
+# ---------- 7. Varredura (-PerfSweep, M1-P2) ----------
+$OverrideFile = "/sdcard/Android/data/$Package/files/rb_override.json"  # igual a perf_log.android_override no JSON
+$DefaultSweep = @(
+    [ordered]@{ label = 'base_baixo'; level = 'baixo' },
+    [ordered]@{ label = 'sem_sombra'; level = 'baixo'; sun_shadows = $false },
+    [ordered]@{ label = 'luzes_8'; level = 'baixo'; max_omni = 8 },
+    [ordered]@{ label = 'sem_grama'; level = 'baixo'; grass = $false },
+    [ordered]@{ label = 'escala_035'; level = 'baixo'; scale = 0.35 },
+    [ordered]@{ label = 'tudo_junto'; level = 'baixo'; sun_shadows = $false; max_omni = 8; grass = $false; scale = 0.35; post = $false; foliage_density = 0.3 }
+)
+function Get-SweepStats([string[]]$rows, [int]$fromT) {
+    $use = @($rows | Where-Object { $_ -cmatch '^RB_PERF t=(\d+)' -and [int]$Matches[1] -gt $fromT })
+    $val = { param($k) @($use | ForEach-Object { if ($_ -match " $k=([\d.]+)") { [double]$Matches[1] } }) }
+    $avg = { param($k) $v = @(& $val $k); if ($v.Count -eq 0) { $null } else { ($v | Measure-Object -Average).Average } }
+    $mn = @(& $val 'fps_min')
+    $px = @(& $val 'p95_ms')
+    return [pscustomobject]@{ N = $use.Count; Fps = (& $avg 'fps_avg'); FpsMin = $(if ($mn.Count) { ($mn | Measure-Object -Minimum).Minimum } else { $null })
+        P95 = $(if ($px.Count) { ($px | Measure-Object -Maximum).Maximum } else { $null }); Cpu = (& $avg 'cpu_ms'); RCpu = (& $avg 'rcpu_ms')
+        RGpu = (& $avg 'rgpu_ms'); Draws = (& $avg 'draws'); Prims = (& $avg 'prims'); Lights = (& $avg 'lights') }
+}
+function Format-Cell($v, [string]$fmt = '{0:N1}') { if ($null -eq $v) { return '-' }; return ($fmt -f $v) }
+if ($PerfSweep) {
+    $okDev = @($summary | Where-Object { $_.Result -like 'ok*' })
+    $configs = if ($SweepFile) { @((Get-Content $SweepFile -Raw | ConvertFrom-Json)) } else { $DefaultSweep }
+    $logs = if ($PerfDir) { $PerfDir } else { Join-Path $Root 'logs' }; New-Item -ItemType Directory -Force -Path $logs | Out-Null
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
+    $total = $configs.Count * ($SweepWarmup + $SweepSeconds + 5)
+    Step ("Varredura: {0} configuracoes, cerca de {1} min por aparelho. Deixe o tablet na mesa, tela ligada, sem mexer." -f $configs.Count, [math]::Ceiling($total / 60))
+    foreach ($dev in $okDev) {
+        $name = ($dev.Model -replace '[^\w.-]+', '_')
+        $raw = Join-Path $logs "sweep-$name-$stamp.txt"
+        $table = @()
+        foreach ($c in $configs) {
+            $cfg = [ordered]@{}
+            foreach ($k in @($c.Keys)) { $cfg[$k] = $c[$k] }
+            if ($c -is [pscustomobject]) { $cfg = [ordered]@{}; foreach ($pr in $c.PSObject.Properties) { $cfg[$pr.Name] = $pr.Value } }
+            if (-not $cfg.Contains('start')) { $cfg['start'] = 'vila' }
+            if (-not $cfg.Contains('bot')) { $cfg['bot'] = $true }
+            $label = if ($cfg.Contains('label')) { "$($cfg['label'])" } else { "cfg$($table.Count + 1)" }
+            $tmp = Join-Path $logs "rb_override-$label.json"
+            ($cfg | ConvertTo-Json -Compress) | Set-Content -Path $tmp -NoNewline
+            Write-Host ("  [{0}] {1}: {2}" -f $dev.Model, $label, (Get-Content $tmp -Raw))
+            $null = Adb -s $dev.Serial shell am force-stop $Package
+            $null = Adb -s $dev.Serial push $tmp $OverrideFile
+            if ($script:AdbExit -ne 0) { Write-Host "    adb push falhou; pulando $label"; continue }
+            $null = Adb -s $dev.Serial shell monkey -p $Package -c android.intent.category.LAUNCHER 1
+            Start-Sleep -Seconds ($SweepWarmup + $SweepSeconds)
+            $rows = @(Get-PerfTexts "$(Adb -s $dev.Serial shell cat $PerfFile)")
+            Add-Content -Path $raw -Value (@("## $label") + $rows)
+            $st = Get-SweepStats $rows $SweepWarmup
+            $table += [pscustomobject]@{ Label = $label; Stats = $st }
+            Write-Host ("    {0} janelas | fps {1} | pior {2} | p95 {3} ms | cpu {4} | render cpu {5} | gpu {6} ms" -f $st.N, (Format-Cell $st.Fps), (Format-Cell $st.FpsMin), (Format-Cell $st.P95), (Format-Cell $st.Cpu), (Format-Cell $st.RCpu), (Format-Cell $st.RGpu))
+            Remove-Item $tmp -ErrorAction SilentlyContinue
+        }
+        $null = Adb -s $dev.Serial shell am force-stop $Package
+        $null = Adb -s $dev.Serial shell rm -f $OverrideFile
+        $md = @("# Varredura $($dev.Model) $stamp", '', "Aquecimento $SweepWarmup s, medicao $SweepSeconds s por configuracao (vila, bot).", '',
+            '| config | janelas | fps medio | pior fps | pior p95 ms | cpu ms | render cpu ms | gpu ms | draws | prims | luzes |',
+            '|---|---|---|---|---|---|---|---|---|---|---|')
+        foreach ($row in $table) {
+            $t = $row.Stats
+            $md += ('| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} |' -f $row.Label, $t.N, (Format-Cell $t.Fps), (Format-Cell $t.FpsMin),
+                (Format-Cell $t.P95), (Format-Cell $t.Cpu), (Format-Cell $t.RCpu), (Format-Cell $t.RGpu), (Format-Cell $t.Draws '{0:N0}'), (Format-Cell $t.Prims '{0:N0}'), (Format-Cell $t.Lights '{0:N0}'))
+        }
+        $mdFile = Join-Path $logs "sweep-$name-$stamp.md"
+        Set-Content -Path $mdFile -Value $md
+        Step "Tabela: $mdFile (linhas brutas em $raw)"
+        $md | ForEach-Object { Write-Host "  $_" }
     }
 }
 if (@($summary | Where-Object { $_.Result -notlike 'ok*' }).Count -gt 0) { exit 4 }

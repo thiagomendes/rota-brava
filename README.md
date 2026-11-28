@@ -68,6 +68,7 @@ Opções:
 | `-Apk <arquivo>` | instala um APK local |
 | `-NoLaunch` | não abre o jogo depois de instalar |
 | `-Perf` | abre o jogo e grava as linhas de desempenho `RB_PERF` em `logs/perf-<modelo>-<data>.txt` por 5 min (`-PerfSeconds`); jogue a intro e 2 min na vila e mande o arquivo ([como ler](docs/mobile.md#6b-medir-o-desempenho-no-aparelho--perf-m1-p1)) |
+| `-PerfSweep` | sem ninguém jogando: roda uma escada de cortes na vila com o jogador automático e grava a tabela em `logs/sweep-<modelo>-<data>.md` ([passo a passo](docs/mobile.md#6c-varredura-de-cortes-sem-jogar--perfsweep-m1-p2)) |
 
 Se a assinatura do APK for diferente da que está instalada, o script avisa. Para continuar, é preciso digitar `APAGAR`, e isso apaga o save daquele aparelho.
 

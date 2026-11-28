@@ -43,6 +43,21 @@ var _scene_t := 0.0
 var _win_t := 0.0
 var _win_frames := 0
 
+# ---------- M1-P2: override de desenvolvimento (rb_override.json) ----------
+## Lido UMA vez ao abrir, so se o arquivo existir (no Android: pasta externa do app; no PC/testes: --rb-override=<arq>).
+## Vazio = nenhum efeito (params() devolve o perfil do nivel sem copia). Em headless so com --rb-override.
+## Chaves: level, scale, sun_shadows (false), max_omni (int), grass (false), foliage_density, max_fps, msaa,
+## post (false: glow, ajuste de cor, SSAO/SSIL), start ("vila"|"intro"), bot (true), label (nome na varredura).
+var override: Dictionary = {}
+## Lidos pelo menu (start) e pelo Ep01 (bot) - estaticos para nao depender da ordem dos autoloads.
+static var dev_start := ""
+static var dev_bot := false
+var _pos_lights: Array[Light3D] = []
+var _omni_t := 0.0
+## Acumulado da janela de 5 s para a linha RB_PERF (ms por quadro e contagens do quadro).
+var _acc := {}
+var _acc_n := 0
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -51,11 +66,16 @@ func _ready() -> void:
 	monitor_enabled = not headless
 	save_enabled = not headless
 	_capture_global()
+	override = load_override(override_path(headless))
+	_apply_dev_flags()
 	_resolve_start_level()
 	get_tree().node_added.connect(_on_node_added)
 	_apply_global()
 	if monitor_enabled:
+		RenderingServer.viewport_set_measure_render_time(get_tree().root.get_viewport_rid(), true)
 		perf_out(info_line())
+		if not override.is_empty():
+			perf_out("RB_PERF_OVERRIDE " + JSON.stringify(override))
 
 
 static func load_profiles() -> Dictionary:
@@ -63,7 +83,49 @@ static func load_profiles() -> Dictionary:
 
 
 func params(lv: String = level) -> Dictionary:
-	return (profiles["levels"] as Dictionary).get(lv, (profiles["levels"] as Dictionary)["alto"]) as Dictionary
+	var base := (profiles["levels"] as Dictionary).get(lv, (profiles["levels"] as Dictionary)["alto"]) as Dictionary
+	if override.is_empty():
+		return base
+	var p := base.duplicate()
+	if override.has("scale"):
+		p["scale_3d"] = float(override["scale"])
+		if p.get("scaling_mode") == null:
+			p["scaling_mode"] = "bilinear"
+	if override.has("max_fps"):
+		p["max_fps"] = int(override["max_fps"])
+	if override.has("msaa"):
+		p["msaa_3d"] = int(override["msaa"])
+	if override.has("post") and not bool(override["post"]):
+		p["glow"] = false
+		p["ssao_ssil"] = false
+		p["adjustment"] = false
+	if override.has("sun_shadows") and not bool(override["sun_shadows"]):
+		p["sun_shadows"] = false
+	if override.has("grass") and not bool(override["grass"]):
+		p["grass"] = false
+	return p
+
+
+func override_path(headless: bool) -> String:
+	for a in OS.get_cmdline_user_args() + OS.get_cmdline_args():
+		if a.begins_with("--rb-override="):
+			return a.trim_prefix("--rb-override=")
+	if headless or OS.get_name() != "Android":
+		return ""
+	return str((profiles["perf_log"] as Dictionary).get("android_override", ""))
+
+
+## {} quando o caminho e vazio, o arquivo nao existe ou nao e um objeto JSON.
+static func load_override(path: String) -> Dictionary:
+	if path == "" or not FileAccess.file_exists(path):
+		return {}
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return d as Dictionary if d is Dictionary else {}
+
+
+func _apply_dev_flags() -> void:
+	dev_start = str(override.get("start", ""))
+	dev_bot = bool(override.get("bot", false))
 
 
 ## Deteccao pura (testavel): hw = {os, gpu, vendor, cores, screen: Vector2i}. Devolve [nivel, motivo].
@@ -99,6 +161,11 @@ static func hardware() -> Dictionary:
 
 
 func _resolve_start_level() -> void:
+	if str(override.get("level", "")) in LEVELS:
+		level = str(override["level"])
+		source = "override"
+		detect_reason = "rb_override.json"
+		return
 	for a in OS.get_cmdline_user_args() + OS.get_cmdline_args():
 		if a.begins_with("--rb-quality="):
 			var v := a.trim_prefix("--rb-quality=")
@@ -142,6 +209,8 @@ func set_level(lv: String, manual: bool = false, save: bool = true) -> void:
 		_save()
 	_apply_global()
 	_apply_tree(get_tree().root)
+	if not override.has("max_omni"):
+		limit_omni(1 << 30)  # sem limite: devolve as luzes que um override anterior apagou
 	_reset_window()
 	level_changed.emit(level)
 
@@ -204,6 +273,8 @@ var _touched_shadow := false
 # ---------- valores por no (ambiente, luzes, folhagem) ----------
 
 func _on_node_added(n: Node) -> void:
+	if n is Light3D and not n is DirectionalLight3D:
+		_pos_lights.append(n as Light3D)
 	if n is WorldEnvironment or n is Light3D or n is MultiMeshInstance3D:
 		_apply_node_deferred.call_deferred(n)
 
@@ -229,11 +300,12 @@ func apply_node(n: Node) -> void:
 			return
 		if not n.has_meta(META):
 			n.set_meta(META, {"glow": env.glow_enabled, "ssao": env.ssao_enabled, "ssil": env.ssil_enabled,
-				"radiance": env.sky.radiance_size if env.sky != null else -1})
+				"adj": env.adjustment_enabled, "radiance": env.sky.radiance_size if env.sky != null else -1})
 		var o: Dictionary = n.get_meta(META)
 		env.glow_enabled = bool(o["glow"]) and bool(_pick(p, "glow", true))
 		env.ssao_enabled = bool(o["ssao"]) and bool(_pick(p, "ssao_ssil", true))
 		env.ssil_enabled = bool(o["ssil"]) and bool(_pick(p, "ssao_ssil", true))
+		env.adjustment_enabled = bool(o["adj"]) and bool(_pick(p, "adjustment", true))
 		if env.sky != null and int(o["radiance"]) >= 0:
 			var want: int = int(o["radiance"])
 			if p.get("sky_radiance") != null:
@@ -244,8 +316,9 @@ func apply_node(n: Node) -> void:
 		var l := n as DirectionalLight3D
 		if not n.has_meta(META):
 			n.set_meta(META, {"dist": l.directional_shadow_max_distance, "mode": l.directional_shadow_mode,
-				"blend": l.directional_shadow_blend_splits})
+				"blend": l.directional_shadow_blend_splits, "shadow": l.shadow_enabled})
 		var o: Dictionary = n.get_meta(META)
+		l.shadow_enabled = bool(o["shadow"]) and bool(_pick(p, "sun_shadows", true))
 		l.directional_shadow_max_distance = minf(float(o["dist"]), float(_pick(p, "dir_shadow_max_distance", o["dist"])))
 		var mode: int = int(o["mode"])
 		if p.get("dir_shadow_splits") != null:
@@ -264,7 +337,9 @@ func apply_node(n: Node) -> void:
 	elif n is MultiMeshInstance3D:
 		var g := n as GeometryInstance3D
 		if not n.has_meta(META):
-			n.set_meta(META, {"end": g.visibility_range_end})
+			n.set_meta(META, {"end": g.visibility_range_end, "vis": g.visible})
+		if String(n.name).begins_with("grass_") or String(n.name).begins_with("flowers_"):
+			g.visible = bool(n.get_meta(META)["vis"]) and bool(_pick(p, "grass", true))
 		var end := float(n.get_meta(META)["end"])
 		if end > 0.0:
 			g.visibility_range_end = end * float(_pick(p, "foliage_range_scale", 1.0))
@@ -278,7 +353,7 @@ func foliage_density_for(lv: String) -> float:
 
 
 func _apply_foliage_density() -> void:
-	var d := foliage_density_for(level)
+	var d := float(override["foliage_density"]) if override.has("foliage_density") else foliage_density_for(level)
 	if not is_equal_approx(WV2Materials.foliage_density, d) or WV2Materials._cache.has("wv2_leafcard"):
 		WV2Materials.set_foliage_density(d)
 
@@ -308,10 +383,79 @@ func info_line() -> String:
 
 
 ## Formato da linha (testado): RB_PERF t=<s> fps_avg=<f> fps_min=<f> p95_ms=<f> level=<nivel> scale=<f> scene=<nome>
+## M1-P2: `extra` acrescenta, nesta ordem, cpu_ms (process), phys_ms, rcpu_ms/rgpu_ms (render do viewport, CPU e GPU;
+## 0 = o driver nao mediu), draws, prims, objs (medias por quadro), lights (luzes locais visiveis) e fps_cap.
+const PERF_EXTRA_KEYS: Array[String] = ["cpu_ms", "phys_ms", "rcpu_ms", "rgpu_ms", "draws", "prims", "objs", "lights", "fps_cap"]
+
+
 static func format_perf_line(t: float, fps_avg: float, fps_min: float, p95_ms: float, lv: String, scale: float,
-		scene: String) -> String:
-	return "RB_PERF t=%d fps_avg=%.1f fps_min=%.1f p95_ms=%.1f level=%s scale=%.2f scene=%s" % [
+		scene: String, extra: Dictionary = {}) -> String:
+	var line := "RB_PERF t=%d fps_avg=%.1f fps_min=%.1f p95_ms=%.1f level=%s scale=%.2f scene=%s" % [
 		int(t), fps_avg, fps_min, p95_ms, lv, scale, scene.replace(" ", "_")]
+	for k in PERF_EXTRA_KEYS:
+		if extra.has(k):
+			var v: float = float(extra[k])
+			line += (" %s=%.1f" % [k, v]) if k.ends_with("_ms") else (" %s=%d" % [k, roundi(v)])
+	return line
+
+
+func _sample() -> void:
+	var rs := RenderingServer
+	var vp := get_tree().root.get_viewport_rid()
+	var s := {"cpu_ms": Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+		"phys_ms": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		"rcpu_ms": rs.viewport_get_measured_render_time_cpu(vp) + rs.get_frame_setup_time_cpu(),
+		"rgpu_ms": rs.viewport_get_measured_render_time_gpu(vp),
+		"draws": rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		"prims": rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+		"objs": rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)}
+	for k: String in s:
+		_acc[k] = float(_acc.get(k, 0.0)) + float(s[k])
+	_acc_n += 1
+
+
+func perf_extra() -> Dictionary:
+	var out := {}
+	for k: String in _acc:
+		out[k] = float(_acc[k]) / maxf(_acc_n, 1)
+	out["lights"] = visible_local_lights()
+	out["fps_cap"] = Engine.max_fps
+	return out
+
+
+func visible_local_lights() -> int:
+	var n := 0
+	for l in _pos_lights:
+		if is_instance_valid(l) and l.is_inside_tree() and l.is_visible_in_tree():
+			n += 1
+	return n
+
+
+## M1-P2 (override max_omni): deixa acesas so as `nmax` OmniLight mais perto da camera; as outras ficam invisiveis
+## (marcadas, voltam quando ficam entre as mais perto). Luz que o jogo apagou por conta propria nao e acesa.
+func limit_omni(nmax: int) -> void:
+	var cam := get_tree().root.get_camera_3d()
+	var cands: Array[OmniLight3D] = []
+	var alive: Array[Light3D] = []
+	for l in _pos_lights:
+		if not is_instance_valid(l):
+			continue
+		alive.append(l)
+		if l is OmniLight3D and l.is_inside_tree() and (l.visible or l.has_meta(&"_rb_omni_off")):
+			cands.append(l as OmniLight3D)
+	_pos_lights = alive
+	var origin := cam.global_position if cam != null else Vector3.ZERO
+	cands.sort_custom(func(a: OmniLight3D, b: OmniLight3D) -> bool:
+		return a.global_position.distance_squared_to(origin) < b.global_position.distance_squared_to(origin))
+	for i in cands.size():
+		var l := cands[i]
+		if i < nmax:
+			if l.has_meta(&"_rb_omni_off"):
+				l.remove_meta(&"_rb_omni_off")
+				l.visible = true
+		elif l.visible:
+			l.visible = false
+			l.set_meta(&"_rb_omni_off", true)
 
 
 ## Estatistica de uma janela de tempos de quadro (s): [fps_medio, fps_minimo, p95_ms].
@@ -330,6 +474,11 @@ static func frame_stats(frames: PackedFloat32Array) -> Array:
 
 
 func _process(delta: float) -> void:
+	if override.has("max_omni"):
+		_omni_t -= delta
+		if _omni_t <= 0.0:
+			_omni_t = 0.5
+			limit_omni(int(override["max_omni"]))
 	if monitor_enabled:
 		feed(delta)
 
@@ -338,14 +487,17 @@ func _process(delta: float) -> void:
 func feed(delta: float) -> void:
 	_clock += delta
 	_frames.append(delta)
+	_sample()
 	_log_t += delta
 	if _log_t >= float(profiles["perf_log"]["every_s"]):
 		var s := frame_stats(_frames)
 		var scene := get_tree().current_scene
 		last_perf_line = format_perf_line(_clock, s[0], s[1], s[2], level, get_tree().root.scaling_3d_scale,
-			str(scene.name) if scene != null else "-")
+			str(scene.name) if scene != null else "-", perf_extra())
 		perf_out(last_perf_line)
 		_frames.clear()
+		_acc.clear()
+		_acc_n = 0
 		_log_t = 0.0
 	_watch(delta)
 

@@ -204,6 +204,30 @@ try {
         'compare.txt' = 'ahead' }
     $r = Invoke-Installer $d "-All -Perf -PerfSeconds 0 -PerfDir '$d/logs'" @('s')
     Check '-Perf 0 linhas: APK com M1-P1 nao recebe o aviso' ($r.Out -match 'contem o M1-P1' -and $r.Out -notmatch 'anterior ao M1-P1') $r
+
+    # 16. M1-P2: linha do sistema com "rb_perf.log" em minusculas nao quebra (Substring(-1) no Redmi)
+    $mixed = "11-28 10:00:01.000 W/System  ( 99): open /sdcard/Android/data/com.thiagomendes.rotabrava/files/rb_perf.log`n" + $one
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'logcat-R52TAB01.txt' = $mixed; 'pidof-R52TAB01.txt' = '123' }
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -Perf -PerfSeconds 0 -PerfDir '$d/logs'"
+    Check '-Perf: linha com rb_perf.log minusculo nao quebra (Substring -1)' ($r.Code -eq 0 -and $r.Out -notmatch 'Substring' -and $r.Out -match '1 linhas RB_PERF') $r
+
+    # 17. -PerfSweep: envia cada override, reinicia, mede e grava a tabela
+    $sw = @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x' }
+    $mk = { param($fps, $gpu) "RB_PERF_INFO level=baixo`nRB_PERF t=5 fps_avg=5.0 fps_min=3.0 p95_ms=300.0 level=baixo scale=0.50 scene=Ep01 cpu_ms=9.0 rcpu_ms=5.0 rgpu_ms=$gpu draws=400 prims=500000 objs=200 lights=20 fps_cap=30`nRB_PERF t=10 fps_avg=$fps fps_min=$($fps - 2) p95_ms=90.0 level=baixo scale=0.50 scene=Ep01 cpu_ms=9.0 rcpu_ms=5.0 rgpu_ms=$gpu draws=400 prims=500000 objs=200 lights=20 fps_cap=30" }
+    $sw['sweepfile-base_baixo.txt'] = (& $mk 12.0 70.0)
+    $sw['sweepfile-sem_sombra.txt'] = (& $mk 16.0 52.0)
+    $sw['sweepfile-luzes_8.txt'] = (& $mk 14.0 60.0)
+    $sw['sweepfile-sem_grama.txt'] = (& $mk 13.0 66.0)
+    $sw['sweepfile-escala_035.txt'] = (& $mk 18.0 45.0)
+    $sw['sweepfile-tudo_junto.txt'] = (& $mk 27.0 30.0)
+    $d = New-Scenario $sw
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -PerfSweep -SweepWarmup 6 -SweepSeconds 0 -PerfDir '$d/logs'"
+    $pushed = if (Test-Path "$d/pushed.log") { Get-Content "$d/pushed.log" -Raw } else { '' }
+    Check '-PerfSweep: envia as 6 configuracoes com start=vila e bot' (([regex]::Matches($pushed, '"start":"vila"')).Count -eq 6 -and $pushed -match '"sun_shadows":false' -and $pushed -match '"max_omni":8' -and $pushed -match '"bot":true') $r
+    Check '-PerfSweep: reinicia o jogo e apaga o override no fim' ($r.Adb -match 'am force-stop com\.thiagomendes\.rotabrava' -and $r.Adb -match 'push .*rb_override\.json' -and $r.Adb -match 'rm -f /sdcard/Android/data/com\.thiagomendes\.rotabrava/files/rb_override\.json') $r
+    $md = @(Get-ChildItem (Join-Path $d 'logs') -Filter 'sweep-*.md' -ErrorAction SilentlyContinue)
+    $mdText = if ($md.Count -eq 1) { Get-Content $md[0].FullName -Raw } else { '' }
+    Check '-PerfSweep: tabela com uma linha por configuracao, so depois do aquecimento' ($mdText -match '\| base_baixo \| 1 \| 12[.,]0 \| 10[.,]0 \| 90[.,]0 \| 9[.,]0 \| 5[.,]0 \| 70[.,]0 \|' -and $mdText -match '\| tudo_junto \| 1 \| 27[.,]0 ') $r
 } finally {
     Remove-Item $Tmp -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item Env:RB_STUB_DIR -ErrorAction SilentlyContinue

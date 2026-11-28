@@ -296,6 +296,9 @@ func _user_arg(flag: String) -> String:
 
 
 func _has_flag(flag: String) -> bool:
+	# M1-P2: rb_override.json com bot=true liga o jogador automatico como a demo (medicao sem ninguem jogando).
+	if flag == "--ep01-demo" and QualityService.dev_bot:
+		return true
 	return OS.get_cmdline_user_args().has(flag) or OS.get_cmdline_args().has(flag)
 
 
