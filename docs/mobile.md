@@ -79,13 +79,22 @@ Os workflows só existem no GitHub depois que a branch com `.github/workflows/` 
 
 **No PC (PowerShell 7, na pasta do repositório):**
 ```powershell
-pwsh tools/android-install.ps1                       # baixa o último APK do Actions (precisa do gh: winget install GitHub.cli; gh auth login)
-pwsh tools/android-install.ps1 -Apk C:\caminho\RotaBrava.apk   # sem gh: baixe o artefato pelo site e passe o caminho
-pwsh tools/android-install.ps1 -DryRun               # só mostra o que faria
+pwsh tools/android-install.ps1                 # baixa o APK da última execução verde do android.yml, lista os aparelhos, você escolhe, instala e abre
+pwsh tools/android-install.ps1 -Branch main    # só execuções verdes da branch main
+pwsh tools/android-install.ps1 -Pick           # escolhe entre as 5 últimas execuções verdes (branch, data, commit)
+pwsh tools/android-install.ps1 -All            # instala em todos os aparelhos prontos, sem perguntar
+pwsh tools/android-install.ps1 -Device R52W70ABCDE -NoLaunch   # um aparelho pelo serial; não abre o jogo depois
+pwsh tools/android-install.ps1 -Apk C:\caminho\RotaBrava.apk   # APK já baixado (sem gh)
+pwsh tools/android-install.ps1 -DryRun         # só mostra o que faria; funciona sem aparelho e sem gh
+pwsh tools/tests/android-install.Tests.ps1     # testes com adb/gh falsos (sem aparelho, sem rede)
 ```
-- O script instala o `adb` sozinho em `.tools/platform-tools` (não precisa do Android SDK).
-- Se o celular tiver uma build com outra assinatura, o script avisa que desinstalar **apaga o save** e só continua se você digitar `APAGAR`.
-- Sem o `gh`: Actions > Android APK > última execução verde > **Artifacts** > `rota-brava-android-apk` (vem em .zip; descompacte).
+- **adb:** usa o do Android SDK se existir (`ANDROID_HOME`, `ANDROID_SDK_ROOT` ou `%LOCALAPPDATA%\Android\Sdk\platform-tools`); senão instala em `.tools/platform-tools`. Enquanto o SHA-256 estiver `PENDENTE` em `tools/toolchain.json`, o script mostra o hash e só segue se você digitar `SIM`.
+- **gh:** se faltar, oferece `winget install --id GitHub.cli -e` e depois `gh auth login`. O APK fica em `build/android/run-<id>`; se já estiver lá com SHA-256 válido, não baixa de novo. SHA divergente apaga o download e para.
+- **Aparelhos:** só físicos (ignora `emulator-*` e `ro.kernel.qemu=1`). Mostra fabricante, modelo, Android, ABI e a versão do Rota Brava instalada. `unauthorized`: desbloqueie e toque em Permitir. `offline`: tire e ponha o cabo ou `adb kill-server`. ABI diferente de `arm64-v8a` é pulada. Sem aparelho, espera até 60 s.
+- **Escolha:** 1 aparelho pede confirmação (Enter = sim); 2 ou mais mostram um menu numerado com "todos".
+- Se o aparelho tiver uma build com outra assinatura, o script avisa que desinstalar **apaga o save** e só continua se você digitar `APAGAR`; sem isso, pula aquele aparelho.
+- **Saída:** 0 ok; 1 erro; 2 nenhum aparelho; 3 cancelado; 4 algum aparelho falhou ou foi pulado. No fim há um resumo por aparelho.
+- Sem o `gh`: Actions > Android APK > última execução verde > **Artifacts** > `rota-brava-android-apk` (vem em .zip; descompacte) e use `-Apk`.
 
 ## 7. O que é verificado onde
 | Item | Onde | Quem |

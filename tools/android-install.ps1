@@ -1,17 +1,33 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-  RB-M1: instala o APK do Rota Brava num celular Android ligado por cabo ao PC Windows.
+  RB-M1 (M1-I2): baixa o ultimo APK do Rota Brava e instala nos aparelhos Android fisicos ligados ao PC.
 
 .DESCRIPTION
-  1. Instala as platform-tools do Google (adb) em .tools/platform-tools, com SHA-256 conferido (tools/toolchain.json).
-  2. Pega o APK: opcao A, baixa o ultimo artefato "rota-brava-android-apk" do GitHub Actions com o gh;
-     opcao B, usa o APK ja baixado passado em -Apk.
-  3. Lista os aparelhos (adb devices) e instala com "adb install -r".
-  4. Se a assinatura for diferente da build instalada, avisa que desinstalar apaga o save e pede confirmacao.
+  1. adb: usa o do Android SDK (ANDROID_HOME, ANDROID_SDK_ROOT ou %LOCALAPPDATA%\Android\Sdk\platform-tools);
+     senao instala as platform-tools em .tools/platform-tools, com SHA-256 conferido (tools/toolchain.json).
+  2. APK: -Apk <caminho>, ou baixa com o gh o artefato "rota-brava-android-apk" da ultima execucao verde
+     do android.yml (filtro -Branch, escolha -Pick). Confere o SHA-256. Reaproveita build/android/run-<id>.
+     Sem gh: oferece "winget install --id GitHub.cli -e" e depois "gh auth login".
+  3. Aparelhos: so fisicos (descarta emulator-* e ro.kernel.qemu=1). Mostra fabricante, modelo, Android,
+     ABI e versao instalada. Pula ABI diferente de arm64-v8a. Sem aparelho, espera ate 60 s.
+  4. Escolha: 1 aparelho confirma; 2 ou mais, menu numerado com "todos". -Device e -All nao perguntam.
+  5. Instala com "adb install -r"; assinatura diferente so segue com APAGAR (apaga o save). Abre o jogo
+     (monkey), exceto com -NoLaunch. Resumo por aparelho no fim.
+
+  Codigos de saida:
+    0  tudo instalado (ou -DryRun)
+    1  erro (adb, gh, download, SHA-256 divergente, APK inexistente)
+    2  nenhum aparelho fisico pronto
+    3  cancelado por quem esta rodando
+    4  ao menos um aparelho falhou ou foi pulado (ABI, assinatura recusada)
 
 .EXAMPLE
-  pwsh tools/android-install.ps1
+  pwsh tools/android-install.ps1                         # ultimo APK verde, escolhe o aparelho
+  pwsh tools/android-install.ps1 -Branch feature/rb-r1-reorientacao
+  pwsh tools/android-install.ps1 -Pick                   # escolhe entre as 5 ultimas execucoes verdes
+  pwsh tools/android-install.ps1 -All -NoLaunch          # todos os aparelhos, sem abrir o jogo
+  pwsh tools/android-install.ps1 -Device R52W70ABCDE
   pwsh tools/android-install.ps1 -Apk "$HOME\Downloads\RotaBrava.apk"
   pwsh tools/android-install.ps1 -DryRun
 #>
@@ -19,7 +35,19 @@
 param(
     [string]$Apk = '',
     [string]$Repo = 'thiagomendes/rota-brava',
-    [switch]$DryRun
+    [string]$Branch = '',
+    [switch]$Pick,
+    [string]$Device = '',
+    [switch]$All,
+    [switch]$NoLaunch,
+    [switch]$DryRun,
+    # --- so para testes (tools/tests/android-install.Tests.ps1) ---
+    [Parameter(DontShow)][string]$AdbPath = '',
+    [Parameter(DontShow)][string]$GhPath = '',
+    [Parameter(DontShow)][string]$WingetPath = '',
+    [Parameter(DontShow)][string[]]$Answers = $null,
+    [Parameter(DontShow)][int]$WaitSeconds = 60,
+    [Parameter(DontShow)][string]$BuildDir = ''
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -28,139 +56,342 @@ $Root = Split-Path $PSScriptRoot -Parent
 $Tools = Join-Path $Root '.tools'
 $Package = 'com.thiagomendes.rotabrava'
 $Artifact = 'rota-brava-android-apk'
+$WantAbi = 'arm64-v8a'
+if (-not $BuildDir) { $BuildDir = Join-Path $Root 'build/android' }
+$IsWin = $IsWindows
 
 function Step([string]$msg) { Write-Host "`n> $msg" -ForegroundColor Cyan }
+function Fail([string]$msg, [int]$code = 1) { Write-Host "ERRO: $msg" -ForegroundColor Red; exit $code }
 
-# ---------- 1. platform-tools (adb) ----------
-$tc = Get-Content (Join-Path $PSScriptRoot 'toolchain.json') -Raw | ConvertFrom-Json
-$pt = $tc.android.platformToolsWindows
-$ptDir = Join-Path $Tools 'platform-tools'
-$adb = Join-Path $ptDir 'adb.exe'
+$script:AnswerQueue = $null
+if ($null -ne $Answers) { $script:AnswerQueue = [System.Collections.Generic.Queue[string]]::new([string[]]$Answers) }
+function Ask([string]$prompt) {
+    if ($null -ne $script:AnswerQueue) {
+        $a = if ($script:AnswerQueue.Count -gt 0) { $script:AnswerQueue.Dequeue() } else { '' }
+        Write-Host "$prompt : $a"
+        return $a
+    }
+    return (Read-Host $prompt)
+}
 
-if (-not (Test-Path $adb)) {
-    Step "Instalando platform-tools $($pt.version) em $ptDir"
-    $cache = Join-Path $Tools 'cache'
-    New-Item -ItemType Directory -Force -Path $cache | Out-Null
-    $zip = Join-Path $cache "platform-tools-$($pt.version)-win.zip"
-    if ($DryRun) {
-        Write-Host "[dry-run] baixaria $($pt.url) e conferiria o SHA-256 '$($pt.sha256)'"
-    } else {
-        if (-not (Test-Path $zip)) { Invoke-WebRequest -Uri $pt.url -OutFile $zip }
-        $got = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($pt.sha256 -eq 'PENDENTE') {
-            Write-Warning "O SHA-256 das platform-tools ainda nao esta fixado em tools/toolchain.json."
-            Write-Host "SHA-256 do arquivo baixado: $got"
-            Write-Host "Compare com o valor do resumo do ultimo job 'Android APK' no GitHub Actions (secao 'platform-tools Windows')."
-            $ok = Read-Host 'Os dois sao iguais? Digite SIM para continuar'
-            if ($ok -cne 'SIM') { Remove-Item $zip -Force; throw 'Instalacao cancelada: hash nao confirmado.' }
-        } elseif ($got -ne $pt.sha256.ToLowerInvariant()) {
-            Remove-Item $zip -Force
-            throw "SHA-256 divergente nas platform-tools (esperado $($pt.sha256), obtido $got). Arquivo apagado."
+# ---------- 1. adb ----------
+function Find-SdkAdb {
+    $exe = if ($IsWin) { 'adb.exe' } else { 'adb' }
+    $cands = @()
+    foreach ($v in 'ANDROID_HOME', 'ANDROID_SDK_ROOT') {
+        $p = [Environment]::GetEnvironmentVariable($v)
+        if ($p) { $cands += (Join-Path $p "platform-tools/$exe") }
+    }
+    if ($env:LOCALAPPDATA) { $cands += (Join-Path $env:LOCALAPPDATA "Android/Sdk/platform-tools/$exe") }
+    foreach ($c in $cands) { if (Test-Path $c) { return $c } }
+    return ''
+}
+
+$adb = $AdbPath
+if ($adb) {
+    Write-Host "adb (parametro): $adb"
+} else {
+    $adb = Find-SdkAdb
+    if ($adb) { Write-Host "adb do Android SDK: $adb" }
+}
+if (-not $adb) {
+    $tc = Get-Content (Join-Path $PSScriptRoot 'toolchain.json') -Raw | ConvertFrom-Json
+    $pt = $tc.android.platformToolsWindows
+    $ptDir = Join-Path $Tools 'platform-tools'
+    $adb = Join-Path $ptDir 'adb.exe'
+    if (-not (Test-Path $adb)) {
+        Step "Instalando platform-tools $($pt.version) em $ptDir"
+        $cache = Join-Path $Tools 'cache'
+        $zip = Join-Path $cache "platform-tools-$($pt.version)-win.zip"
+        if ($DryRun) {
+            Write-Host "[dry-run] baixaria $($pt.url) e conferiria o SHA-256 '$($pt.sha256)'"
+        } else {
+            New-Item -ItemType Directory -Force -Path $cache | Out-Null
+            if (-not (Test-Path $zip)) { Invoke-WebRequest -Uri $pt.url -OutFile $zip }
+            $got = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($pt.sha256 -eq 'PENDENTE') {
+                Write-Warning 'O SHA-256 das platform-tools ainda nao esta fixado em tools/toolchain.json.'
+                Write-Host "SHA-256 do arquivo baixado: $got"
+                Write-Host "Compare com o valor do resumo do ultimo job 'Android APK' no GitHub Actions (secao 'platform-tools Windows')."
+                $ok = Ask 'Os dois sao iguais? Digite SIM para continuar'
+                if ($ok -cne 'SIM') { Remove-Item $zip -Force; Fail 'Instalacao cancelada: hash nao confirmado.' 3 }
+            } elseif ($got -ne $pt.sha256.ToLowerInvariant()) {
+                Remove-Item $zip -Force
+                Fail "SHA-256 divergente nas platform-tools (esperado $($pt.sha256), obtido $got). Arquivo apagado."
+            }
+            Expand-Archive -Path $zip -DestinationPath $Tools -Force
+            if (-not (Test-Path $adb)) { Fail "adb.exe nao encontrado depois de extrair $zip" }
         }
-        Expand-Archive -Path $zip -DestinationPath $Tools -Force
-        if (-not (Test-Path $adb)) { throw "adb.exe nao encontrado depois de extrair $zip" }
     }
 }
+$script:HasAdb = [bool](Test-Path $adb)
 
 $script:AdbExit = 0
 function Adb {
     # sem param(): assim "-s <serial>" passa direto ao adb em $args
-    if ($DryRun -and -not (Test-Path $adb)) { Write-Host "[dry-run] adb $($args -join ' ')"; $script:AdbExit = 0; return '' }
+    if (-not $script:HasAdb) { Write-Host "[dry-run] adb $($args -join ' ')"; $script:AdbExit = 0; return '' }
     $out = & $adb @args 2>&1 | Out-String
     $script:AdbExit = $LASTEXITCODE
     return $out
 }
 
 # ---------- 2. APK ----------
+function Test-ApkSha([string]$apkFile) {
+    # $true = confere; $false = diverge; $null = sem arquivo .sha256
+    $shaFile = "$apkFile.sha256"
+    if (-not (Test-Path $shaFile)) { return $null }
+    $want = ((Get-Content $shaFile -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+    $got = (Get-FileHash $apkFile -Algorithm SHA256).Hash.ToLowerInvariant()
+    return ($want -eq $got)
+}
+
+function Format-When($v) { if ($v -is [datetime]) { return $v.ToUniversalTime().ToString('yyyy-MM-dd HH:mm') + ' UTC' } return "$v" }
+
+function Resolve-Gh {
+    if ($GhPath) { if (Test-Path $GhPath) { return $GhPath } else { return '' } }
+    $c = Get-Command gh -ErrorAction SilentlyContinue
+    if ($c) { return $c.Source }
+    if ($env:ProgramFiles) {
+        $p = Join-Path $env:ProgramFiles 'GitHub CLI/gh.exe'
+        if (Test-Path $p) { return $p }
+    }
+    return ''
+}
+
 if ($Apk) {
-    if (-not (Test-Path $Apk)) { throw "APK nao encontrado: $Apk" }
+    if (-not (Test-Path $Apk)) { Fail "APK nao encontrado: $Apk" }
     $Apk = (Resolve-Path $Apk).Path
 } else {
-    Step "Baixando o ultimo APK do GitHub Actions ($Repo)"
-    $gh = Get-Command gh -ErrorAction SilentlyContinue
+    Step "Procurando o APK no GitHub Actions ($Repo)"
+    $gh = Resolve-Gh
     if (-not $gh) {
-        throw @"
-O GitHub CLI (gh) nao esta instalado. Duas saidas:
-  - Instale com: winget install --id GitHub.cli   e depois: gh auth login
-  - Ou baixe o APK no site: aba Actions > Android APK > ultima execucao verde > Artifacts > $Artifact,
-    descompacte e rode: pwsh tools/android-install.ps1 -Apk <caminho do RotaBrava.apk>
-"@
-    }
-    & gh auth status *> $null
-    if ($LASTEXITCODE -ne 0) { throw 'O gh nao esta autenticado. Rode: gh auth login (ou use -Apk <caminho>).' }
-    $runRaw = & gh run list --repo $Repo --workflow android.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId'
-    $runId = if ($LASTEXITCODE -eq 0 -and $runRaw) { "$runRaw".Trim() } else { '' }
-    if (-not $runId -or $runId -eq 'null') { throw 'Nenhuma execucao verde do workflow android.yml. Dispare em Actions > Android APK > Run workflow.' }
-    $dest = Join-Path $Root "build/android/run-$runId"
-    if ($DryRun) {
-        Write-Host "[dry-run] gh run download $runId --repo $Repo --name $Artifact --dir $dest"
-        $Apk = Join-Path $dest 'RotaBrava.apk'
-    } else {
-        if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
-        & gh run download $runId --repo $Repo --name $Artifact --dir $dest
-        if ($LASTEXITCODE -ne 0) { throw "Falha ao baixar o artefato $Artifact da execucao $runId." }
-        $Apk = Join-Path $dest 'RotaBrava.apk'
-        $shaFile = "$Apk.sha256"
-        if (Test-Path $shaFile) {
-            $want = ((Get-Content $shaFile -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
-            $got = (Get-FileHash $Apk -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($want -ne $got) { throw "SHA-256 do APK nao confere com o do Actions ($want x $got)." }
-            Write-Host "SHA-256 do APK confere: $got"
+        if ($DryRun) {
+            Write-Host '[dry-run] gh nao encontrado; ofereceria: winget install --id GitHub.cli -e, depois gh auth login'
+        } else {
+            Write-Host 'O GitHub CLI (gh) nao esta instalado. Ele baixa o APK sozinho.'
+            Write-Host "Sem ele: Actions > Android APK > ultima execucao verde > Artifacts > $Artifact, descompacte e rode com -Apk <caminho>."
+            $ok = Ask 'Instalar agora com "winget install --id GitHub.cli -e"? (s/N)'
+            if ($ok -notmatch '^(s|sim)$') { Write-Host 'Cancelado.'; exit 3 }
+            $winget = if ($WingetPath) { $WingetPath } else { (Get-Command winget -ErrorAction SilentlyContinue)?.Source }
+            if (-not $winget) { Fail 'winget nao encontrado. Instale o "Instalador de Aplicativo" pela Microsoft Store ou baixe o gh em cli.github.com.' }
+            & $winget install --id GitHub.cli -e
+            if ($LASTEXITCODE -ne 0) { Fail "winget falhou (codigo $LASTEXITCODE)." }
+            $gh = Resolve-Gh
+            if (-not $gh) { Fail 'gh instalado, mas nao achado neste terminal. Feche e abra o PowerShell e rode de novo.' }
+            Write-Host 'Agora faca login no GitHub (abre o navegador; o token fica com o gh, este script nao o le).'
+            & $gh auth login
+            if ($LASTEXITCODE -ne 0) { Fail 'gh auth login nao concluiu.' }
         }
+    }
+    if ($gh) {
+        & $gh auth status *> $null
+        if ($LASTEXITCODE -ne 0) {
+            if ($DryRun) { Write-Host '[dry-run] gh sem login; pediria gh auth login' }
+            else {
+                Write-Host 'O gh nao esta autenticado. Abrindo gh auth login.'
+                & $gh auth login
+                if ($LASTEXITCODE -ne 0) { Fail 'gh auth login nao concluiu (ou use -Apk <caminho>).' }
+            }
+        }
+        $limit = if ($Pick) { 5 } else { 1 }
+        $ghArgs = @('run', 'list', '--repo', $Repo, '--workflow', 'android.yml', '--status', 'success',
+            '--limit', "$limit", '--json', 'databaseId,headBranch,headSha,createdAt')
+        if ($Branch) { $ghArgs += @('--branch', $Branch) }
+        $raw = & $gh @ghArgs
+        if ($LASTEXITCODE -ne 0) { Fail 'gh run list falhou.' }
+        $runs = @(("$raw" | ConvertFrom-Json))
+        if ($runs.Count -eq 0) {
+            $onde = if ($Branch) { " na branch $Branch" } else { '' }
+            Fail "Nenhuma execucao verde do android.yml$onde. Dispare em Actions > Android APK > Run workflow."
+        }
+        $run = $runs[0]
+        if ($Pick) {
+            Write-Host 'Execucoes verdes do android.yml:'
+            for ($i = 0; $i -lt $runs.Count; $i++) {
+                $r = $runs[$i]
+                $sha = "$($r.headSha)"; if ($sha.Length -gt 7) { $sha = $sha.Substring(0, 7) }
+                Write-Host ("  {0}) {1}  {2}  {3}  (run {4})" -f ($i + 1), $r.headBranch, (Format-When $r.createdAt), $sha, $r.databaseId)
+            }
+            $n = Ask "Numero da execucao (1-$($runs.Count))"
+            $k = 0
+            if (-not [int]::TryParse($n, [ref]$k) -or $k -lt 1 -or $k -gt $runs.Count) { Write-Host 'Cancelado.'; exit 3 }
+            $run = $runs[$k - 1]
+        }
+        $runId = "$($run.databaseId)"
+        Write-Host "Execucao $runId ($($run.headBranch), $(Format-When $run.createdAt))"
+        $dest = Join-Path $BuildDir "run-$runId"
+        $Apk = Join-Path $dest 'RotaBrava.apk'
+        if ((Test-Path $Apk) -and ((Test-ApkSha $Apk) -eq $true)) {
+            Write-Host "APK ja baixado e com SHA-256 valido; nao baixo de novo."
+        } elseif ($DryRun) {
+            Write-Host "[dry-run] gh run download $runId --repo $Repo --name $Artifact --dir $dest"
+        } else {
+            if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
+            & $gh run download $runId --repo $Repo --name $Artifact --dir $dest
+            if ($LASTEXITCODE -ne 0) { Fail "Falha ao baixar o artefato $Artifact da execucao $runId." }
+            if (-not (Test-Path $Apk)) { Fail "O artefato nao trouxe RotaBrava.apk ($dest)." }
+            $v = Test-ApkSha $Apk
+            if ($null -eq $v) { Fail 'O artefato nao trouxe RotaBrava.apk.sha256; nao da para conferir.' }
+            if (-not $v) { Remove-Item $dest -Recurse -Force; Fail 'SHA-256 do APK nao confere com o do Actions. Download apagado.' }
+            Write-Host 'SHA-256 do APK confere.'
+        }
+    } else {
+        $Apk = Join-Path $BuildDir 'run-<id>/RotaBrava.apk'
     }
 }
 Write-Host "APK: $Apk"
 
 # ---------- 3. Aparelhos ----------
-Step 'Procurando aparelhos (adb devices)'
-$list = Adb devices
-Write-Host $list
-$devices = @($list -split "`r?`n" | Where-Object { $_ -match '^\S+\s+device$' })
-$unauth = @($list -split "`r?`n" | Where-Object { $_ -match '\sunauthorized$' })
-if ($unauth.Count -gt 0) {
-    Write-Warning 'O celular esta ligado mas nao autorizou este PC. Desbloqueie a tela e toque em "Permitir" na janela de depuracao USB.'
+function Get-Props([string]$serial) {
+    $p = @{}
+    foreach ($line in ((Adb -s $serial shell getprop) -split "`r?`n")) {
+        if ($line -match '^\[([^\]]+)\]:\s*\[(.*)\]\s*$') { $p[$Matches[1]] = $Matches[2] }
+    }
+    return $p
 }
-if ($devices.Count -eq 0 -and -not $DryRun) {
-    Write-Host @"
+function Get-Prop($props, [string]$key) { if ($props.ContainsKey($key)) { return $props[$key] } return '' }
 
-Nenhum aparelho pronto. Para ligar a depuracao USB:
-  1. No celular: Configuracoes > Sobre o telefone > toque 7 vezes em "Numero da versao" (ativa o modo desenvolvedor).
-  2. Configuracoes > Sistema > Opcoes do desenvolvedor > ligue "Depuracao USB".
-  3. Ligue o cabo USB (de dados, nao so de carga) e escolha "Transferir arquivos" se o celular perguntar.
+function Get-Devices {
+    $list = Adb devices
+    $ready = @(); $bad = @()
+    foreach ($line in ($list -split "`r?`n")) {
+        if ($line -notmatch '^(\S+)\s+(device|unauthorized|offline|no permissions.*)$') { continue }
+        $s = $Matches[1]; $st = $Matches[2]
+        if ($s -like 'emulator-*') { Write-Host "  (ignorado: emulador $s)"; continue }
+        if ($st -ne 'device') { $bad += [pscustomobject]@{ Serial = $s; State = $st }; continue }
+        $props = Get-Props $s
+        if ((Get-Prop $props 'ro.kernel.qemu') -eq '1') { Write-Host "  (ignorado: emulador $s)"; continue }
+        $ver = ''
+        $dump = Adb -s $s shell dumpsys package $Package
+        if ($dump -match 'versionCode=(\d+)') {
+            $ver = "versionCode $($Matches[1])"
+            if ($dump -match 'versionName=(\S+)') { $ver = "$($Matches[1]) ($ver)" }
+        }
+        $ready += [pscustomobject]@{
+            Serial = $s
+            Maker = Get-Prop $props 'ro.product.manufacturer'
+            Model = Get-Prop $props 'ro.product.model'
+            Android = Get-Prop $props 'ro.build.version.release'
+            Abi = Get-Prop $props 'ro.product.cpu.abi'
+            Installed = $ver
+        }
+    }
+    return [pscustomobject]@{ Ready = $ready; Bad = $bad }
+}
+
+$UsbHelp = @"
+Para ligar a depuracao USB:
+  1. No aparelho: Configuracoes > Sobre o telefone (ou tablet) > Informacoes do software > toque 7 vezes em "Numero de compilacao".
+  2. Configuracoes > Opcoes do desenvolvedor > ligue "Depuracao USB".
+  3. Ligue o cabo USB (de dados, nao so de carga) e escolha "Transferir arquivos" se perguntar.
   4. Desbloqueie a tela e aceite "Permitir depuracao USB" para este computador.
-  5. Rode este script de novo.
 "@
+
+Step 'Procurando aparelhos fisicos (adb devices)'
+$found = $null
+if (-not $script:HasAdb) {
+    Write-Host '[dry-run] sem adb; nao da para listar aparelhos.'
+} else {
+    $deadline = (Get-Date).AddSeconds($WaitSeconds)
+    $shownHelp = $false
+    while ($true) {
+        $found = Get-Devices
+        if (@($found.Ready).Count -gt 0 -or $DryRun -or (Get-Date) -ge $deadline) { break }
+        if (-not $shownHelp) {
+            Write-Host "Nenhum aparelho pronto. Esperando ate $WaitSeconds s..."
+            Write-Host $UsbHelp
+            $shownHelp = $true
+        }
+        Start-Sleep -Seconds 3
+    }
+    foreach ($b in $found.Bad) {
+        if ($b.State -eq 'unauthorized') {
+            Write-Warning "$($b.Serial): nao autorizado. Desbloqueie a tela e toque em ""Permitir"" na janela de depuracao USB (marque ""Sempre permitir"")."
+        } elseif ($b.State -eq 'offline') {
+            Write-Warning "$($b.Serial): offline. Tire e ponha o cabo; se continuar, rode ""adb kill-server"" e tente de novo."
+        } else {
+            Write-Warning "$($b.Serial): $($b.State). Troque a porta ou o cabo USB."
+        }
+    }
+}
+$ready = @(if ($found) { $found.Ready })
+if ($ready.Count -eq 0 -and $script:HasAdb -and -not $DryRun) {
+    Write-Host "`nNenhum aparelho fisico pronto."
+    Write-Host $UsbHelp
     exit 2
 }
-if ($devices.Count -gt 1) {
-    Write-Warning "Ha $($devices.Count) aparelhos; instalando no primeiro. Deixe so um ligado para escolher."
+for ($i = 0; $i -lt $ready.Count; $i++) {
+    $d = $ready[$i]
+    $inst = if ($d.Installed) { $d.Installed } else { 'nao instalado' }
+    $warn = if ($d.Abi -ne $WantAbi) { "  << ABI $($d.Abi): o APK e so $WantAbi, sera pulado" } else { '' }
+    Write-Host ("  {0}) {1} {2} {3}  Android {4}  {5}  Rota Brava: {6}{7}" -f ($i + 1), $d.Serial, $d.Maker, $d.Model, $d.Android, $d.Abi, $inst, $warn)
 }
-$serial = if ($devices.Count -gt 0) { ($devices[0] -split '\s+')[0] } else { '<aparelho>' }
 
-# ---------- 4. Instalar ----------
-Step "Instalando em $serial (adb install -r)"
+# ---------- 4. Escolha ----------
+$targets = @()
+if ($Device) {
+    $targets = @($ready | Where-Object { $_.Serial -eq $Device })
+    if ($targets.Count -eq 0 -and -not $DryRun) { Fail "Aparelho $Device nao esta pronto (veja a lista acima)." 2 }
+    if ($targets.Count -eq 0) { $targets = @([pscustomobject]@{ Serial = $Device; Maker = ''; Model = ''; Android = ''; Abi = $WantAbi; Installed = '' }) }
+} elseif ($All -or $DryRun) {
+    $targets = @($ready)
+} elseif ($ready.Count -eq 1) {
+    $ok = Ask "Instalar em $($ready[0].Maker) $($ready[0].Model) ($($ready[0].Serial))? (S/n)"
+    if ($ok -match '^(n|nao)$') { Write-Host 'Cancelado.'; exit 3 }
+    $targets = @($ready)
+} else {
+    Write-Host "  $($ready.Count + 1)) todos"
+    $n = Ask "Numero do aparelho (1-$($ready.Count + 1), Enter cancela)"
+    $k = 0
+    if (-not [int]::TryParse($n, [ref]$k) -or $k -lt 1 -or $k -gt $ready.Count + 1) { Write-Host 'Cancelado.'; exit 3 }
+    $targets = @(if ($k -eq $ready.Count + 1) { $ready } else { $ready[$k - 1] })
+}
+
+# ---------- 5. Instalar e abrir ----------
 if ($DryRun) {
-    Write-Host "[dry-run] adb -s $serial install -r `"$Apk`""
+    if ($targets.Count -eq 0) { $targets = @([pscustomobject]@{ Serial = '<aparelho>'; Abi = $WantAbi }) }
+    foreach ($t in $targets) {
+        Write-Host "[dry-run] adb -s $($t.Serial) install -r `"$Apk`""
+        if (-not $NoLaunch) { Write-Host "[dry-run] adb -s $($t.Serial) shell monkey -p $Package -c android.intent.category.LAUNCHER 1" }
+    }
     Write-Host '[dry-run] nada foi instalado.'
     exit 0
 }
-$res = Adb -s $serial install -r $Apk
-Write-Host $res
-if ($script:AdbExit -eq 0 -and $res -match 'Success') {
-    Write-Host "`nPronto: Rota Brava instalado. Abra pelo icone no celular." -ForegroundColor Green
-    exit 0
-}
-if ($res -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match|INSTALL_FAILED_SHARED_USER_INCOMPATIBLE') {
-    Write-Warning @"
-A build instalada no celular foi assinada com outra chave (acontece quando o Actions usa keystore temporaria).
+
+function Install-One($t) {
+    if ($t.Abi -ne $WantAbi) { return "pulado (ABI $($t.Abi), o APK e so $WantAbi)" }
+    Step "Instalando em $($t.Serial) (adb install -r)"
+    $res = Adb -s $t.Serial install -r $Apk
+    Write-Host $res.Trim()
+    $okInst = ($script:AdbExit -eq 0 -and $res -match 'Success')
+    if (-not $okInst -and $res -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|signatures do not match|INSTALL_FAILED_SHARED_USER_INCOMPATIBLE') {
+        Write-Warning @"
+A build instalada em $($t.Serial) foi assinada com outra chave (acontece quando o Actions usa keystore temporaria).
 Para instalar esta, e preciso DESINSTALAR a anterior. Isso APAGA O SAVE do jogo neste aparelho
 (missoes, emblemas e opcoes). Nao ha como recuperar.
 "@
-    $ok = Read-Host 'Digite APAGAR para desinstalar e reinstalar, ou Enter para cancelar'
-    if ($ok -cne 'APAGAR') { Write-Host 'Cancelado. Nada mudou no aparelho.'; exit 3 }
-    Write-Host (Adb -s $serial uninstall $Package)
-    $res = Adb -s $serial install $Apk
-    Write-Host $res
-    if ($script:AdbExit -eq 0 -and $res -match 'Success') { Write-Host "`nPronto: reinstalado (save anterior apagado)." -ForegroundColor Green; exit 0 }
+        $ok = Ask 'Digite APAGAR para desinstalar e reinstalar, ou Enter para pular este aparelho'
+        if ($ok -cne 'APAGAR') { return 'pulado (assinatura diferente, nada mudou)' }
+        Write-Host (Adb -s $t.Serial uninstall $Package).Trim()
+        $res = Adb -s $t.Serial install $Apk
+        Write-Host $res.Trim()
+        $okInst = ($script:AdbExit -eq 0 -and $res -match 'Success')
+        if ($okInst) { Write-Host 'Reinstalado (save anterior apagado).' }
+    }
+    if (-not $okInst) { return "falhou (adb codigo $script:AdbExit)" }
+    if (-not $NoLaunch) {
+        $null = Adb -s $t.Serial shell monkey -p $Package -c android.intent.category.LAUNCHER 1
+        if ($script:AdbExit -ne 0) { return 'ok (instalado; nao abriu, abra pelo icone)' }
+        return 'ok (instalado e aberto)'
+    }
+    return 'ok (instalado)'
 }
-throw "Falha na instalacao (adb saiu com codigo $script:AdbExit). Saida do adb acima."
+
+$summary = @()
+foreach ($t in $targets) { $summary += [pscustomobject]@{ Serial = $t.Serial; Model = "$($t.Maker) $($t.Model)".Trim(); Result = (Install-One $t) } }
+
+Step 'Resumo'
+foreach ($s in $summary) { Write-Host ("  {0} {1}: {2}" -f $s.Serial, $s.Model, $s.Result) }
+if (@($summary | Where-Object { $_.Result -notlike 'ok*' }).Count -gt 0) { exit 4 }
+Write-Host "`nPronto." -ForegroundColor Green
+exit 0
