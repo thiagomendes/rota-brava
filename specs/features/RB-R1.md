@@ -1751,3 +1751,14 @@ O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substi
   - `radio nivel` (call_climber −9,3 LUFS): falha instável já conhecida.
   - `G24d`, com pares novos no M1: o Actor_pilot atravessa as boias flutuantes `float_buoy#0/#1` em 15–16 cm. Também aparece o M7 × `tree_c#73`, que já está em correção com o art3d.
 - O par das boias no M1 não aparecia antes do G31. A suspeita é que a guinada do comando (`current_move_yaw`/rebase) mudou a trajetória. A correção é o **G31b**, com o `gameplay`, em `feature/rb-r1-g31b-m1-boias`.
+
+#### Evidência G31b (boias do M1; `gameplay`, 2026-11-28, branch `feature/rb-r1-g31b-m1-boias`; sem merge)
+- **Causa:** as `float_buoy` de enfeite no chão perto do início do M1 ((−5,6; 0,9), (−5,9; 1,25)) e a do cais (0,9; −1,3) não tinham colisão em `Collision/Props`. Uma sonda confirma: chão em y 0,00 e nenhuma colisão nesses pontos. Qualquer herói passava por dentro delas.
+- **Por que só apareceu depois do G31:** antes, o percurso não passava por elas. Com o G31 a câmera volta para trás do herói, e o teleporte de seguidor usa a guinada e a vista da câmera (`follower_teleport_point`, `in_camera_view`). Os lugares escolhidos para o seguidor mudaram e o Pico ou a Leme passaram pelas boias.
+  - **Não reproduzi o par sem carga:** com `motion_audit,ep01_v3,ep01_v3_late`, 2 de 2 rodadas antes da correção só deram o M7 do art3d.
+  - A ligação com o G31 é uma leitura do código, não medida.
+- **Correção (comportamento):** `Ep01V3Main._solid_ground_props()` põe um cilindro (0,21 × 0,46 m, com a escala da instância) em cada boia sobre o chão, no corpo `Collision/Props` (camada 1, que a câmera já ignora). As boias na água ficam sem colisão, para o barco do M6 passar. Nada mudou na lista KNOWN.
+- **Teste:** `game/tests/test_g31b_ground_props.gd` (4 PASS). O herói anda contra cada boia no chão, pelos quatro lados, e o centro dele fica sempre a pelo menos 0,51 m do centro dela (mediu 0,56 / 0,53 / 0,56). Sem a correção reprova: 0,00 / 0,00 / 0,11 m.
+- **Reprodução depois da correção:** `motion_audit,ep01_v3,ep01_v3_late` × 2 deu 1 falha só no M7 `tree_c#73` (art3d) e depois OK com 421 PASS.
+- **Suíte completa:** `RESULTADO: OK (5943 PASS, 0 FALHA(S))` em 640 s. Nessa rodada o M7 do art3d também não apareceu.
+- **Fraco:** o cilindro é aproximado (sem a malha). Não conferi outros enfeites do kit sem colisão no caminho; só as boias apareceram na auditoria.

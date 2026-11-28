@@ -96,6 +96,7 @@ func _ready() -> void:
 	world = (load(WORLD_SCENE) as PackedScene).instantiate() as VillageWorld
 	world.name = "World"
 	add_child(world)
+	_solid_ground_props()
 	for m: StringName in HEROES:
 		var a := MemberActor.new()
 		a.setup(m)
@@ -183,6 +184,35 @@ func _ready() -> void:
 		bot.main = self
 		bot.finished.connect(func(ok: bool) -> void: get_tree().quit(0 if ok else 1))
 		add_child(bot)
+
+
+## G31b: as boias de enfeite no chao (perto do inicio do M1, no cais e na prateleira) nao tinham colisao: seguidor e
+## heroi passavam por dentro delas (G24d: Leme/Pico x float_buoy no M1). Ganham um cilindro na colisao de pecas
+## (Collision/Props, camada 1; a camera ja ignora esse corpo). As boias na agua ficam sem (o barco do M6 passa).
+const SOLID_PROPS := {"float_buoy": [0.21, 0.46]}
+
+
+func _solid_ground_props() -> void:
+	var body := world.get_node_or_null("Collision/Props") as CollisionObject3D
+	var kit: Dictionary = world.layout.get("kit", {}) if world.layout is Dictionary else {}
+	if body == null:
+		return
+	for kind: String in SOLID_PROPS:
+		var rows: Array = kit.get(kind, [])
+		for i in rows.size():
+			var row: Array = rows[i]
+			var at := Vector3(float(row[0]), float(row[1]), float(row[2]))
+			if at.y < -0.1:
+				continue   # na agua
+			var k := float(row[4])
+			var cyl := CylinderShape3D.new()
+			cyl.radius = float(SOLID_PROPS[kind][0]) * k
+			cyl.height = float(SOLID_PROPS[kind][1]) * k
+			var cs := CollisionShape3D.new()
+			cs.name = "%s_%d" % [kind, i]
+			cs.shape = cyl
+			body.add_child(cs)
+			cs.global_position = at + Vector3(0, cyl.height * 0.5, 0)
 
 
 ## Camera desvia de paredes, telhados e troncos (camada 1) e das copas das arvores; paredes invisiveis nao contam.
