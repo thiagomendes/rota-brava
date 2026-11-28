@@ -133,3 +133,115 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
     - cancelamento e falha de carga não são exercitados pelo teste.
   - **Confirmar no iPhone que o travamento sumiu** é o próximo passo, com o build 2.
 - **Build 2 no iPhone** (Thiago, 2026-11-27): "rodou bem aparentemente". Passou da estrela e o jogo abriu. O travamento do build 1 não se repetiu, o que confirma o efeito do G16 + G14 no aparelho. Defeito novo: na abertura, as vozes saem um pouco adiantadas, e um personagem fala enquanto outro aparece na tela (G17 do RB-R1).
+
+## M1-I2 · Instalador Android inteligente (pedido de Thiago, 2026-11-28)
+**Pedido:** "um script de instalação android mais inteligente para eu rodar localmente sem eu precisar fazer o download manual... que identifique os devices, eu escolha... e ele instale". Decisão de Thiago: **só aparelhos físicos** (celulares e tablets); emulador fica fora, e o APK continua só arm64.
+
+**Escopo:** evoluir `tools/android-install.ps1` no Windows com PowerShell 7, sem quebrar o uso atual (`-Apk`, `-DryRun`). Também entra `docs/mobile.md` §6.
+
+**Critérios:**
+1. **Download sem passo manual.** Baixa sozinho o APK da última execução verde do `android.yml`, com SHA-256 conferido.
+   - Sem `gh`: oferece instalar com `winget install --id GitHub.cli -e`, pede confirmação e depois chama `gh auth login`.
+   - Se o APK dessa execução já estiver em `build/android/run-<id>`, com sha válido, não baixa de novo.
+   - `-Branch <nome>` filtra a branch. `-Pick` lista as 5 últimas execuções verdes, com branch, data e commit, para escolher.
+2. **Aparelhos.**
+   - Lista só os físicos e descarta emuladores (serial `emulator-*` ou `ro.kernel.qemu=1`).
+   - Para cada um mostra fabricante, modelo, versão do Android, ABI e a versão do Rota Brava instalada, se houver (`dumpsys package` → `versionCode`).
+   - Avisa sobre os aparelhos em `unauthorized` e `offline`, com a instrução de como resolver.
+   - Avisa se a ABI não for arm64-v8a (o APK não roda) e não instala nesse aparelho.
+3. **Escolha.**
+   - Com 1 aparelho, confirma e instala. Com 2 ou mais, mostra um menu numerado, com a opção "todos".
+   - `-Device <serial>` e `-All` permitem rodar sem perguntar.
+   - Sem nenhum aparelho, espera até 60 s, mostrando o passo a passo da depuração USB, antes de desistir.
+4. **Instalar e abrir.**
+   - Usa `adb install -r`. Mantém o fluxo atual de assinatura diferente, que só continua com `APAGAR`.
+   - Depois de instalar, abre o jogo no aparelho (`monkey -p com.thiagomendes.rotabrava 1`). `-NoLaunch` desliga isso.
+   - No fim, mostra um resumo por aparelho: ok, falhou ou pulado.
+5. **adb.**
+   - Se o Android SDK estiver instalado (`ANDROID_HOME` ou `%LOCALAPPDATA%\Android\Sdk\platform-tools`), usa o `adb` de lá.
+   - Senão, usa `.tools/platform-tools`, com o fluxo de SHA atual.
+6. **Robustez.**
+   - Não imprime nem grava token ou segredo.
+   - Tem `Set-StrictMode`, códigos de saída documentados e mensagens em português.
+   - `-DryRun` funciona sem aparelho e sem `gh`.
+
+**Prova:**
+- `pwsh` no Linux, se disponível: análise estática (`Invoke-ScriptAnalyzer`, se der) e `-DryRun`.
+- Testes Pester ou script de teste com `adb` e `gh` falsos (stubs) cobrindo:
+  - 0 aparelhos;
+  - 1 aparelho;
+  - 3 aparelhos, sendo um emulador, um não autorizado e um com ABI x86;
+  - escolha "todos";
+  - APK em cache;
+  - `gh` ausente.
+- **Pendente de Thiago:** rodar no Windows com o tablet Samsung ligado. Teste na nuvem não prova o Windows real.
+
+**Evidência M1-I2 (build-qa, 2026-11-28, nuvem Linux, branch `feature/rb-m1-android-install`):**
+- **Ambiente:** PowerShell 7.4.6 (tarball linux-x64 do GitHub releases, no scratchpad, fora do repositório). Pester e PSScriptAnalyzer **não instalados**: o proxy bloqueia `www.powershellgallery.com` (403). Por isso o teste é um script próprio, sem Pester.
+- **Medição realizada:**
+  - `pwsh -NoProfile tools/tests/android-install.Tests.ps1` → `RESULTADO: OK (34 PASS, 0 FALHA(S))`. Stubs `adb`, `gh` e `winget` em `tools/tests/android-stubs/*.ps1`, injetados pelos parâmetros ocultos `-AdbPath`, `-GhPath` e `-WingetPath` (também `-Answers`, `-WaitSeconds`, `-BuildDir`). Cenários: 0 aparelhos (sai 2, ajuda USB); 1 aparelho (versão instalada lida do `dumpsys`, `install -r`, `monkey`, resumo); cache em `run-<id>` (não baixa de novo); misto com `emulator-*`, `ro.kernel.qemu=1`, `unauthorized`, `offline`, x86_64 e um arm64 ("todos" instala só no arm64, sai 4); "todos" com 2 arm64; `-All`; `-Device`; Enter cancela (3); `gh` ausente com winget aceito e recusado; `-Branch` + `-Pick`; SHA divergente (apaga, sai 1); assinatura diferente (`apagar` minúsculo não desinstala; `APAGAR` reinstala); `-DryRun` sem aparelho e sem gh; `-Apk` local.
+  - Análise estática: só o parser do PowerShell (`Parser::ParseFile`, 0 erros). `Invoke-ScriptAnalyzer` não rodou (módulo indisponível).
+  - `pwsh tools/android-install.ps1 -DryRun` com o `gh` real da nuvem: achou a execução verde `45921259074` (feature/rb-r1-reorientacao), mostrou o download e a instalação que faria, exit 0. Sem adb no Linux, a lista de aparelhos não foi exercitada de verdade.
+- **Problema conhecido:** SHA-256 das platform-tools Windows continua `PENDENTE` (confirmação manual com `SIM`, como antes).
+- **Pendente de Thiago:** rodar no Windows com o Galaxy Tab FE: `pwsh tools/tests/android-install.Tests.ps1`, depois `pwsh tools/android-install.ps1`. Nada aqui prova o Windows real, o winget real nem o `adb` real.
+
+### M1-I2 · revisão (reviewer) e integração (2026-11-28)
+- **Veredito: APROVADO COM RESSALVAS.**
+  - O revisor rodou a suíte de stubs: `OK (34 PASS)`.
+  - Cinco mutações, cada uma reprovada pela suíte:
+    - deixar de filtrar `emulator-*`;
+    - aceitar `apagar` em minúsculas;
+    - manter o download com SHA divergente;
+    - ignorar `ro.kernel.qemu`;
+    - instalar sem `-r`.
+- **Leitura para Windows, sem achado:** CRLF, aspas, `$LASTEXITCODE`, `.Count` sob StrictMode, `gh` resolvido depois do `winget`, nenhum token impresso, `APAGAR` pedido por aparelho.
+- **Ressalvas:**
+  - Os códigos de saída mudaram: recusar o `APAGAR` e falhar na instalação agora saem com 4. Está documentado.
+  - Não se sabe se o `monkey` repassa o código de saída no `adb.exe` real.
+  - O `Invoke-ScriptAnalyzer` não rodou, porque o proxy bloqueia a PowerShell Gallery.
+  - O texto da depuração USB divergia entre o doc e o script. Corrigido pelo lead no `docs/mobile.md`, citando "Número da versão" e "Número de compilação".
+- Integrado em `feature/rb-r1-reorientacao`.
+- **Pendente de Thiago:** rodar no Windows com o Galaxy Tab FE.
+
+## M1-P1 · Desempenho em aparelho fraco (Thiago, 2026-11-28)
+**Relato de Thiago.** O instalador M1-I2 funcionou nos dois tablets.
+- **Samsung Galaxy Tab S10 FE:** "funcionou bem, sem enroscar".
+- **Xiaomi Redmi Pad 2:** "lag gigante, travando". O menu está normal; o problema começa **já na intro**.
+- O Redmi Pad 2 tem GPU Mali-G57 MC2 (MediaTek Helio G100-Ultra) e tela 2.5K. Esses dados são da ficha pública, não foram medidos.
+- Hoje o jogo não tem nenhum ajuste para celular: renderer `mobile`, resolução nativa cheia, sombras e efeitos de PC.
+
+**Decisão de Thiago:** em aparelho fraco, a meta é **30 fps estável com visual reduzido**. Nos aparelhos fortes nada muda.
+
+**Critérios:**
+1. **Níveis de qualidade** `alto`, `medio` e `baixo`, num ponto único (autoload ou recurso). Cada nível define:
+   - escala 3D (`scaling_3d_scale` com FSR1 ou bilinear, o que o renderer mobile aceitar);
+   - tamanho e filtro das sombras, distância da sombra direcional e sombras de luzes pontuais;
+   - MSAA e glow;
+   - densidade e distância da grama e da folhagem, se houver como reduzir;
+   - LOD bias e `max_fps`.
+   - O nível `alto` reproduz exatamente o visual atual.
+2. **Detecção automática no primeiro uso.** Usa nome da GPU e fabricante (`RenderingServer.get_video_adapter_name/vendor`), resolução da tela e núcleos de CPU.
+   - Mali-G5x/G6x com poucos núcleos, PowerVR e Adreno 6xx baixos vão para `baixo`.
+   - Desktop vai para `alto`.
+   - A lista de GPUs e limites fica num JSON.
+   - Depois de rodar, se a média de fps nos primeiros 20 s de jogo ficar abaixo de 27, o jogo desce um nível sozinho e grava no save.
+   - Não dá aviso nem pergunta à criança.
+3. **Trava de 30 fps** nos níveis `medio` e `baixo`, com `Engine.max_fps` e VSync compatível. Sem engasgo de ritmo: as animações e a física continuam corretas a 30.
+4. **Intro da Lumi e vila.** Nenhum shader, efeito ou luz exclusiva da intro pode escapar do nível. Se houver um custo específico da intro (luzes extras, sombras do palco, plano de mar), ele também tem de seguir o nível.
+5. **Medição para o aparelho.**
+   - O jogo grava no log, a cada 5 s, uma linha `RB_PERF` com fps médio e mínimo, tempo de quadro p95, nível ativo, escala 3D e cena.
+   - Isso não pode aparecer para a criança.
+   - O `tools/android-install.ps1 -Perf` (ou um script irmão) lê `adb logcat` e mostra ou salva essas linhas, para que Thiago só precise jogar.
+   - Um overlay de fps escondido, ativado por parâmetro de linha de comando ou por um gesto de adulto já existente, é opcional.
+6. **Opção manual** para o adulto, na área de opções de adulto, se ela existir. Se não existir, fica registrado e não se cria uma tela nova.
+
+**Prova:**
+- Testes headless:
+  - mapeamento GPU → nível;
+  - valores de cada nível aplicados no Viewport/RenderingServer;
+  - `alto` igual ao atual;
+  - descida automática simulada;
+  - formato da linha `RB_PERF`.
+- Suíte completa OK com 0 SCRIPT ERROR.
+- Capturas da intro e da vila em `alto` e em `baixo`, para comparar o visual.
+- **Pendente de Thiago:** gerar o APK, instalar com `-Perf` nos dois tablets, jogar a intro e 2 min na vila e mandar as linhas. Teste headless e Vulkan por software não medem o desempenho real.

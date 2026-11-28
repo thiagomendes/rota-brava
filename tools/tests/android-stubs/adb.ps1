@@ -1,0 +1,26 @@
+# Stub de adb para tools/tests/android-install.Tests.ps1. Cenario em $env:RB_STUB_DIR.
+$d = $env:RB_STUB_DIR
+Add-Content (Join-Path $d 'adb.log') ($args -join ' ')
+function Read-Scenario([string]$name, [string]$default = '') {
+    $p = Join-Path $d $name
+    if (Test-Path $p) { Get-Content $p -Raw } else { $default }
+}
+if ($args[0] -eq 'devices') { Write-Output 'List of devices attached'; Write-Output (Read-Scenario 'devices.txt'); exit 0 }
+if ($args[0] -eq '-s') {
+    $s = $args[1]; $rest = @($args[2..($args.Count - 1)])
+    switch ($rest[0]) {
+        'shell' {
+            if ($rest[1] -eq 'getprop') { Write-Output (Read-Scenario "props-$s.txt"); exit 0 }
+            if ($rest[1] -eq 'dumpsys') { Write-Output (Read-Scenario "dumpsys-$s.txt" 'Unable to find package'); exit 0 }
+            if ($rest[1] -eq 'monkey') { Write-Output 'Events injected: 1'; exit 0 }
+        }
+        'install' {
+            $f = Join-Path $d "install-$s.txt"
+            Write-Output 'Performing Streamed Install'
+            if ((Test-Path $f) -and $rest[1] -eq '-r') { Write-Output (Get-Content $f -Raw); exit 1 }
+            Write-Output 'Success'; exit 0
+        }
+        'uninstall' { Write-Output 'Success'; exit 0 }
+    }
+}
+Write-Output "stub adb: comando nao previsto: $($args -join ' ')"; exit 1

@@ -1375,3 +1375,92 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
 - **Suíte:**
   - `bash tools/test.sh ep01_v3_g29`: OK, 60 PASS;
   - `bash tools/test.sh` (completa): `RESULTADO: OK (5564 PASS, 0 FALHA(S))` em 765 s.
+### G28 · rodada 1 e decisão de Thiago (2026-11-28)
+- Estudo em `feature/rb-r1-g28-arvores-estudo` (`8e889a0`, `3833208`), sem mudar nada no jogo. As 3 opções:
+  - A, tufos: 3.492 / 2.852 tris, −11% em relação a hoje;
+  - B, cachos: 4.408 / 3.608 tris, +12%;
+  - C, camadas: 2.316 / 1.728 tris, −42%.
+  - As três mantêm 509 draw calls, como hoje, e não usam alpha.
+  - A recomendação do art3d foi A.
+- O lead abriu as duas pranchas (`docs/proposals/g28/g28_prancha_comparativa.png` e `g28_prancha_lado_a_lado.png`).
+- Decisão de Thiago: **reprovou as três**. Disse: "Ainda acho que não está legal! Queria galhos com folhas mesmo…".
+- Rodada 2 (art3d), na mesma branch, com 2 ou 3 variantes de "galhos com folhas". Critérios:
+  - tronco ramificado em 3 ou mais níveis, com galhos visíveis nos vãos e no contorno;
+  - folhas individuais, geométricas ou em cartão com alpha scissor e textura original em SVG/procedural;
+  - tabela de custo contra a árvore atual e LOD distante para celular;
+  - pontilhado G24a2 funcionando;
+  - um close a 3 m do herói.
+
+### G30 · decisão de Thiago sobre o `look_far` (2026-11-28)
+- A rodada 2 corrigiu o estalo do `explain` e criou o teste de passo angular. No `look_far` sobrou um problema: o antebraço atravessa a orelha (34, 49 e 44 pares). A conta mostra que não existe pose com a mão na testa sem mexer na malha, porque braço + meia mão mede 0,27–0,30 m e a testa está a 0,30–0,38 m do ombro. Visto de frente, o gesto ainda parece continência.
+- **Decisão de Thiago:** trocar por **"apontar longe"**. O herói fica na ponta dos pés, com o tronco inclinado e o braço esticado para o horizonte, e não leva mais a mão à testa. O nome do clipe continua `look_far`. A rodada 3 fica com o art3d.
+
+### G29 · revisão 1 (reviewer): APROVADO COM RESSALVAS → rodada 2
+- **Defeito:** qualquer toque na tela pula a fala, até no joystick (`touch_controls.gd:297-303`).
+- **Riscos e ajustes pedidos:**
+  - `aloft` só é limpo em dois lugares;
+  - o teste do M5 mede o corpo, não a cabeça;
+  - o rosto sai fora do centro na captura;
+  - o indicador do aside fica alto demais.
+- **Instabilidade:** `test_audio_radio_level` e `test_cutscene_g21i` (9b/9c) falharam às vezes na suíte cheia. Ainda não foi apurado se já falhavam na base.
+- O ERROR `village_world.tscn:7` no filtro `ui_glyphs,ui_study` foi confirmado como já existente na base `dfa7f9b`.
+- A rodada 2 fica com o gameplay.
+
+### G28 · rodada 2 e decisão de Thiago (2026-11-28): **E · placas recortadas**
+- **Estudo** (`3a48b3a`, `0bfbb94`, no origin): esqueleto ramificado em 3 níveis com três folhagens.
+  - D · folhas 3D: 3,3× os tris de hoje.
+  - E · cartões scissor: −34%.
+  - F · híbrido: 1,8×.
+  - Overdraw igual ou menor que o de hoje nas três. Pontilhado ok.
+  - Causa da "noite escura" da rodada 1: céu `PROCESS_MODE_INCREMENTAL` na captura, não a árvore.
+  - O lead abriu as duas pranchas da rodada 2.
+- **Decisão de Thiago:** **E**.
+
+### G28b · integrar a árvore E no jogo (ticket)
+**Objetivo:** trocar `tree_a`, `tree_b` e `tree_c` do kit v2 pela árvore de galhos com placas recortadas (E). A geometria e a textura continuam originais e feitas por script.
+
+**Critérios:**
+1. O kit (`wv2_kit.py`/env build) gera as variantes G e M a partir do script do estudo. A `tree_b` ganha uma versão "coluna": copa estreita e alta, no mesmo esqueleto, para manter o horizonte do morro.
+2. O material das placas fica registrado em `WV2Materials`:
+   - alpha **scissor** com cobertura preservada no mipmap, para a placa não afinar de longe;
+   - parâmetros de noite e festival iguais aos de `wv2_leaf`;
+   - variante pontilhada do G24a2 com `occl_variant`/`occl_mesh`;
+   - sombra projetada respeitando o recorte.
+3. Continua um MultiMesh por tipo, com o LOD automático do importador, e as draw calls não aumentam mais que +5.
+4. Nenhuma árvore atravessa cordão de lanterna, toldo, telhado, caminho de missão ou colisor. A auditoria de movimento (`motion_audit`) e o `prop_overlap` continuam passando, e as colisões do tronco seguem o tronco novo.
+5. **Desempenho (M1-P1):**
+   - nos níveis `medio` e `baixo`, a densidade de placas cai (por exemplo, 60%) ou o morro usa uma copa simplificada;
+   - deixar o gancho pronto para o nível de qualidade, combinando com o `build-qa`, que trabalha em `feature/rb-m1-p1-desempenho`;
+   - a medição real fica para o tablet Redmi.
+
+**Prova:**
+- suíte completa OK com 0 SCRIPT ERROR;
+- capturas de dia e de noite no trio, na margem, na rua do cais e no morro, mais o pontilhado, abertas pelo autor;
+- tabela de tris, primitivas e draw calls antes e depois;
+- **pendente de Thiago:** ver no jogo e no tablet.
+
+### G31 · câmera volta para trás do herói ao andar (pedido de Thiago, 2026-11-28)
+**Relato de Thiago.** Hoje a câmera é solta: o jogador gira e ela fica onde foi largada. Se ele parou olhando o rosto do herói e começa a andar, anda "vendo atrás dele". Ele pede: "quando ele andasse, a câmera lentamente voltasse para frente... quando ele girasse, ela respondia".
+
+**Critérios:**
+1. **Recentralizar ao andar.** Com o herói em movimento e sem giro manual recente, a guinada (`yaw`) da câmera vai suavemente para trás do herói, na direção do movimento.
+   - A velocidade cresce com a velocidade do herói.
+   - Partindo de 180° (olhando o rosto), a câmera fica a menos de 20° de trás do herói em 1,5 a 2,5 s de caminhada, sem tranco: sem salto de guinada acima de 4° por quadro a 60 fps, e com a aceleração angular suave.
+   - Parado, a câmera não se mexe sozinha.
+2. **O giro manual manda.** Qualquer giro manual (alavanca direita, mouse ou arrasto de toque) suspende a recentralização imediatamente. Ela só volta depois de cerca de 1 s sem giro manual, e com uma rampa de entrada.
+3. **Casos que não recentralizam:**
+   - andar em direção à câmera, de frente para ela: só recentraliza se a criança continuar nessa direção por mais de cerca de 1 s, para não girar a tela em cada zigue-zague;
+   - deslocamentos laterais curtos;
+   - cutscene;
+   - foco de fala do G29;
+   - escalada;
+   - barco: segue a regra própria do barco, se houver. Se não houver, a recentralização vale para a direção do casco.
+4. **Movimento reduzido** (acessibilidade): a recentralização mais lenta e sem acelerar com a corrida. Ela pode ser desligada nas opções do adulto, se essa área existir. Se não existir, a decisão fica registrada.
+5. **Convivência** com o lead da mira (G24a), o `_keep_arm`, o pontilhado (G24a2) e o foco do G29: nenhum deles pode piorar.
+
+**Prova:**
+- teste determinístico: partindo de 180°, mede o tempo até ficar abaixo de 20°, o maior passo por quadro e a suspensão pelo giro manual;
+- suíte completa OK;
+- **pendente de Thiago:** jogar e sentir.
+
+**Responsável:** `gameplay`, depois do G29, porque os dois mexem em `camera_rig.gd`.
