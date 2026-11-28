@@ -1354,3 +1354,29 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
 - capturas de dia e de noite no trio, na margem, na rua do cais e no morro, mais o pontilhado, abertas pelo autor;
 - tabela de tris, primitivas e draw calls antes e depois;
 - **pendente de Thiago:** ver no jogo e no tablet.
+
+### G31 · câmera volta para trás do herói ao andar (pedido de Thiago, 2026-11-28)
+**Relato de Thiago.** Hoje a câmera é solta: o jogador gira e ela fica onde foi largada. Se ele parou olhando o rosto do herói e começa a andar, anda "vendo atrás dele". Ele pede: "quando ele andasse, a câmera lentamente voltasse para frente... quando ele girasse, ela respondia".
+
+**Critérios:**
+1. **Recentralizar ao andar.** Com o herói em movimento e sem giro manual recente, a guinada (`yaw`) da câmera vai suavemente para trás do herói, na direção do movimento.
+   - A velocidade cresce com a velocidade do herói.
+   - Partindo de 180° (olhando o rosto), a câmera fica a menos de 20° de trás do herói em 1,5 a 2,5 s de caminhada, sem tranco: sem salto de guinada acima de 4° por quadro a 60 fps, e com a aceleração angular suave.
+   - Parado, a câmera não se mexe sozinha.
+2. **O giro manual manda.** Qualquer giro manual (alavanca direita, mouse ou arrasto de toque) suspende a recentralização imediatamente. Ela só volta depois de cerca de 1 s sem giro manual, e com uma rampa de entrada.
+3. **Casos que não recentralizam:**
+   - andar em direção à câmera, de frente para ela: só recentraliza se a criança continuar nessa direção por mais de cerca de 1 s, para não girar a tela em cada zigue-zague;
+   - deslocamentos laterais curtos;
+   - cutscene;
+   - foco de fala do G29;
+   - escalada;
+   - barco: segue a regra própria do barco, se houver. Se não houver, a recentralização vale para a direção do casco.
+4. **Movimento reduzido** (acessibilidade): a recentralização mais lenta e sem acelerar com a corrida. Ela pode ser desligada nas opções do adulto, se essa área existir. Se não existir, a decisão fica registrada.
+5. **Convivência** com o lead da mira (G24a), o `_keep_arm`, o pontilhado (G24a2) e o foco do G29: nenhum deles pode piorar.
+
+**Prova:**
+- teste determinístico: partindo de 180°, mede o tempo até ficar abaixo de 20°, o maior passo por quadro e a suspensão pelo giro manual;
+- suíte completa OK;
+- **pendente de Thiago:** jogar e sentir.
+
+**Responsável:** `gameplay`, depois do G29, porque os dois mexem em `camera_rig.gd`.
