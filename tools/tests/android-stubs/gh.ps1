@@ -14,4 +14,5 @@ if ($args[0] -eq 'run' -and $args[1] -eq 'download') {
     Set-Content -Path "$apk.sha256" -Value "$h  RotaBrava.apk"
     exit 0
 }
+if ($args[0] -eq 'api') { $c = Join-Path $d 'compare.txt'; if (Test-Path $c) { Write-Output (Get-Content $c -Raw).Trim(); exit 0 }; exit 1 }
 Write-Output "stub gh: comando nao previsto: $($args -join ' ')"; exit 1
