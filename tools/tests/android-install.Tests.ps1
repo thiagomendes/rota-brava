@@ -228,6 +228,45 @@ try {
     $md = @(Get-ChildItem (Join-Path $d 'logs') -Filter 'sweep-*.md' -ErrorAction SilentlyContinue)
     $mdText = if ($md.Count -eq 1) { Get-Content $md[0].FullName -Raw } else { '' }
     Check '-PerfSweep: tabela com uma linha por configuracao, so depois do aquecimento' ($mdText -match '\| base_baixo \| 1 \| 12[.,]0 \| 10[.,]0 \| 90[.,]0 \| 9[.,]0 \| 5[.,]0 \| 70[.,]0 \|' -and $mdText -match '\| tudo_junto \| 1 \| 27[.,]0 ') $r
+
+    # 18. M1-P2r2: varredura que quebra no meio ainda apaga o override e desfaz o stayon (try/finally)
+    $sw2 = @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'pidof-R52TAB01.txt' = '123'
+        'ladder.json' = '[{"label":"um","level":"baixo"},{"label":"dois/quebra","level":"baixo"}]' }
+    $d = New-Scenario $sw2
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -PerfSweep -SweepFile '$d/ladder.json' -SweepWarmup 0 -SweepSeconds 0 -PerfDir '$d/logs'"
+    Check '-PerfSweep interrompida por erro: apaga rb_override.json e desfaz stayon' ($r.Adb -match 'rm -f /sdcard/Android/data/com\.thiagomendes\.rotabrava/files/rb_override\.json' -and $r.Adb -match 'svc power stayon false') $r
+
+    # 19. instalacao normal com override esquecido no tablet: avisa e apaga
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'devoverride-R52TAB01.txt' = 'x' }
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All" @('s')
+    Check 'instalacao: override esquecido no tablet e avisado e apagado' ($r.Out -match 'rb_override\.json' -and $r.Out -match 'esquecido' -and $r.Adb -match 'rm -f /sdcard/.*rb_override\.json') $r
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x' }
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All"
+    Check 'instalacao sem override no tablet: nao pergunta nem apaga' ($r.Adb -notmatch 'rm -f' -and $r.Out -notmatch 'esquecido' -and $r.Code -eq 0) $r
+
+    # 20. -Perf liga a medicao de render com override minimo (measure + expires) e apaga no fim
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'logcat-R52TAB01.txt' = $one; 'pidof-R52TAB01.txt' = '123' }
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -Perf -PerfSeconds 0 -PerfDir '$d/logs'"
+    $pushed = if (Test-Path "$d/pushed.log") { Get-Content "$d/pushed.log" -Raw } else { '' }
+    Check '-Perf: envia {measure, expires} antes de abrir e apaga no fim' ($pushed -match '"measure":true' -and $pushed -match '"expires":\d+' -and $pushed -notmatch 'bot' -and $r.Adb -match '(?s)push .*rb_override\.json.*monkey.*rm -f .*rb_override\.json') $r
+
+    # 21. varredura: acorda a tela, stayon usb, pede desbloqueio, confere o app em primeiro plano, avisa N = 0, expires
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'pidof-R52TAB01.txt' = '123'
+        'window-R52TAB01.txt' = 'mDreamingLockscreen=true'; 'activity-R52TAB01.txt' = 'topResumedActivity=ActivityRecord{1 u0 com.android.launcher3/.Launcher}'
+        'ladder.json' = '[{"label":"vazio","level":"baixo"}]' }
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -PerfSweep -SweepFile '$d/ladder.json' -SweepWarmup 0 -SweepSeconds 0 -PerfDir '$d/logs'" @('')
+    $pushed = if (Test-Path "$d/pushed.log") { Get-Content "$d/pushed.log" -Raw } else { '' }
+    Check '-PerfSweep: acorda a tela e liga stayon usb' ($r.Adb -match 'input keyevent KEYCODE_WAKEUP' -and $r.Adb -match 'svc power stayon usb') $r
+    Check '-PerfSweep: tela bloqueada pede desbloqueio' ($r.Out -match 'desbloque') $r
+    Check '-PerfSweep: app fora do primeiro plano e N = 0 avisados' ($r.Out -match 'primeiro plano' -and $r.Out -match 'AVISO.*vazio.*0 janelas') $r
+    Check '-PerfSweep: cada override leva expires' ($pushed -match '"expires":\d+') $r
+
+    # 22. adb que trava: tempo maximo por chamada
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'logcat-R52TAB01.txt' = $one; 'hang-pidof.txt' = 'x' }
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -Perf -PerfSeconds 0 -AdbTimeout 2 -PerfDir '$d/logs'"
+    $sw.Stop()
+    Check 'adb travado: desiste depois do tempo maximo e segue' ($r.Code -eq 0 -and $r.Out -match 'sem resposta' -and $sw.Elapsed.TotalSeconds -lt 18) $r
 } finally {
     Remove-Item $Tmp -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item Env:RB_STUB_DIR -ErrorAction SilentlyContinue

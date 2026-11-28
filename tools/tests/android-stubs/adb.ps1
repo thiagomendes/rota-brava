@@ -11,7 +11,12 @@ if ($args[0] -eq '-s') {
     switch ($rest[0]) {
         'shell' {
             if ($rest[1] -eq 'getprop') { Write-Output (Read-Scenario "props-$s.txt"); exit 0 }
+            if ($rest[1] -eq 'dumpsys' -and $rest[2] -eq 'window') { Write-Output (Read-Scenario "window-$s.txt" 'mDreamingLockscreen=false'); exit 0 }
+            if ($rest[1] -eq 'dumpsys' -and $rest[2] -eq 'activity') { Write-Output (Read-Scenario "activity-$s.txt" 'topResumedActivity=ActivityRecord{1 u0 com.thiagomendes.rotabrava/com.godot.game.GodotApp t9}'); exit 0 }
             if ($rest[1] -eq 'dumpsys') { Write-Output (Read-Scenario "dumpsys-$s.txt" 'Unable to find package'); exit 0 }
+            if ($rest[1] -eq 'ls') { if (Test-Path (Join-Path $d "devoverride-$s.txt")) { Write-Output $rest[2]; exit 0 }; Write-Output 'No such file or directory'; exit 1 }
+            if ($rest[1] -eq 'input' -or $rest[1] -eq 'svc') { exit 0 }
+            if ($rest[1] -eq 'sleep') { Start-Sleep -Seconds ([int]$rest[2]); exit 0 }
             if ($rest[1] -eq 'cat' -and (Test-Path (Join-Path $d 'pushed.json'))) {
                 # varredura: o "jogo" responde conforme o override enviado (sweepfile-<label>.txt)
                 $lab = ((Get-Content (Join-Path $d 'pushed.json') -Raw) | ConvertFrom-Json).label
@@ -19,6 +24,7 @@ if ($args[0] -eq '-s') {
             }
             if ($rest[1] -eq 'cat') { $f = Join-Path $d "perffile-$s.txt"; if (Test-Path $f) { Write-Output (Get-Content $f -Raw); exit 0 }; Write-Output 'No such file or directory'; exit 1 }
             if ($rest[1] -eq 'am' -or $rest[1] -eq 'rm') { exit 0 }
+            if ($rest[1] -eq 'pidof' -and (Test-Path (Join-Path $d "hang-pidof.txt"))) { Start-Sleep -Seconds 20; exit 0 }
             if ($rest[1] -eq 'pidof') { $p = Read-Scenario "pidof-$s.txt"; if ($p) { Write-Output $p; exit 0 }; exit 1 }
             if ($rest[1] -eq 'monkey') { Write-Output 'Events injected: 1'; exit 0 }
         }
