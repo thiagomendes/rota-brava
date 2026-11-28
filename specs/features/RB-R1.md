@@ -1321,3 +1321,36 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
 - **Instabilidade:** `test_audio_radio_level` e `test_cutscene_g21i` (9b/9c) falharam às vezes na suíte cheia. Ainda não foi apurado se já falhavam na base.
 - O ERROR `village_world.tscn:7` no filtro `ui_glyphs,ui_study` foi confirmado como já existente na base `dfa7f9b`.
 - A rodada 2 fica com o gameplay.
+
+### G28 · rodada 2 e decisão de Thiago (2026-11-28): **E · placas recortadas**
+- **Estudo** (`3a48b3a`, `0bfbb94`, no origin): esqueleto ramificado em 3 níveis com três folhagens.
+  - D · folhas 3D: 3,3× os tris de hoje.
+  - E · cartões scissor: −34%.
+  - F · híbrido: 1,8×.
+  - Overdraw igual ou menor que o de hoje nas três. Pontilhado ok.
+  - Causa da "noite escura" da rodada 1: céu `PROCESS_MODE_INCREMENTAL` na captura, não a árvore.
+  - O lead abriu as duas pranchas da rodada 2.
+- **Decisão de Thiago:** **E**.
+
+### G28b · integrar a árvore E no jogo (ticket)
+**Objetivo:** trocar `tree_a`, `tree_b` e `tree_c` do kit v2 pela árvore de galhos com placas recortadas (E). A geometria e a textura continuam originais e feitas por script.
+
+**Critérios:**
+1. O kit (`wv2_kit.py`/env build) gera as variantes G e M a partir do script do estudo. A `tree_b` ganha uma versão "coluna": copa estreita e alta, no mesmo esqueleto, para manter o horizonte do morro.
+2. O material das placas fica registrado em `WV2Materials`:
+   - alpha **scissor** com cobertura preservada no mipmap, para a placa não afinar de longe;
+   - parâmetros de noite e festival iguais aos de `wv2_leaf`;
+   - variante pontilhada do G24a2 com `occl_variant`/`occl_mesh`;
+   - sombra projetada respeitando o recorte.
+3. Continua um MultiMesh por tipo, com o LOD automático do importador, e as draw calls não aumentam mais que +5.
+4. Nenhuma árvore atravessa cordão de lanterna, toldo, telhado, caminho de missão ou colisor. A auditoria de movimento (`motion_audit`) e o `prop_overlap` continuam passando, e as colisões do tronco seguem o tronco novo.
+5. **Desempenho (M1-P1):**
+   - nos níveis `medio` e `baixo`, a densidade de placas cai (por exemplo, 60%) ou o morro usa uma copa simplificada;
+   - deixar o gancho pronto para o nível de qualidade, combinando com o `build-qa`, que trabalha em `feature/rb-m1-p1-desempenho`;
+   - a medição real fica para o tablet Redmi.
+
+**Prova:**
+- suíte completa OK com 0 SCRIPT ERROR;
+- capturas de dia e de noite no trio, na margem, na rua do cais e no morro, mais o pontilhado, abertas pelo autor;
+- tabela de tris, primitivas e draw calls antes e depois;
+- **pendente de Thiago:** ver no jogo e no tablet.
