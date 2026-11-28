@@ -193,7 +193,7 @@ size = Vector3(0.800, 1.200, 0.600)
 size = Vector3(0.700, 0.700, 0.600)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_58"]
-size = Vector3(0.340, 0.220, 1.430)
+size = Vector3(0.340, 0.060, 1.430)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_59"]
 size = Vector3(2.828, 1.000, 0.120)
@@ -2059,7 +2059,7 @@ transform = Transform3D(-0.93969, 0, -0.34202, 0, 1, 0, 0.34202, 0, -0.93969, 10
 shape = SubResource("BoxShape3D_57")
 
 [node name="TreeBranch" type="CollisionShape3D" parent="Structures"]
-transform = Transform3D(0.50262, 0.14593, -0.8521, 0, 0.98565, 0.1688, 0.86451, -0.084843, 0.49541, 14.518, 1.5069, 7.0708)
+transform = Transform3D(0.50262, 0.14593, -0.8521, 0, 0.98565, 0.1688, 0.86451, -0.084843, 0.49541, 14.518, 1.5869, 7.0708)
 shape = SubResource("BoxShape3D_58")
 
 [node name="Fence_0" type="CollisionShape3D" parent="Structures"]
@@ -3955,7 +3955,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35.372, 22.929, -71.971)
 shape = SubResource("CylinderShape3D_418")
 
 [node name="tree_c_73_0" type="CollisionShape3D" parent="Props"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.3, 2.3, -25.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.3, 3.345, -25.5)
 shape = SubResource("CylinderShape3D_350")
 
 [node name="tree_c_74_0" type="CollisionShape3D" parent="Props"]

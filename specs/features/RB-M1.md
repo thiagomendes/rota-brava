@@ -415,3 +415,4 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
 - testes de headless, script e stubs;
 - suíte completa.
 - **Pendente de Thiago:** rodar a varredura uma vez no Redmi e uma no Galaxy (só ligar, deixar o tablet na mesa e mandar os arquivos).
+- A medição no Galaxy Tab S10 FE fica pendente: Thiago não conseguiu rodar em 2026-11-28.

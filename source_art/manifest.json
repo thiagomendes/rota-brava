@@ -2430,11 +2430,11 @@
       },
       "saida": "game/worlds/village_v3",
       "arquivos_sha256": {
-        "village_collision.tscn": "6098f8645f63e7813045574b6c64d0c255704962c3286a1fd5ca1eecfef4766d",
+        "village_collision.tscn": "e418f17c545bb4bc2b8144bc6c452267cf826392e44cd9c84807124f43e5f929",
         "village_world.tscn": "e3b9b85a13029069ec340062ffedcad6016ab2f87c5b215ff2de936cdeedd0ef"
       },
       "arquivos_bytes": {
-        "village_collision.tscn": 185621,
+        "village_collision.tscn": 185623,
         "village_world.tscn": 10173
       },
       "colisao": {

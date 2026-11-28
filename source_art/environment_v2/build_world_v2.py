@@ -1081,7 +1081,9 @@ def street_props():
     put("parasol", 19.6, 0.0, -15.5, 20)
     put("pot_c", 21.6, 0.0, -17.2, 0)
     put("barrel", 22.0, 0.0, -18.4, 0)
-    put("tree_c", 24.3, 1.2, -25.5, 0, 1.1)
+    # G28b-fix (M7): a base estava em y 1,2 com o chao a 2,35 (tronco 1,15 m enterrado; a bola antiga ficava acima dos
+    # herois, a copa de galhos descia ate o caminho do M7). Base no chao (head_h - 0,1) e girada para o lado ralo dar no caminho
+    put("tree_c", 24.3, round(head_h(24.3, -25.5) - 0.1, 3), -25.5, 240, 1.1)
     # praca / mercado
     put("stall_red", -26.0, 0.0, -9.6, 90)
     put("stall_yellow", -26.0, 0.0, -1.2, 90)
