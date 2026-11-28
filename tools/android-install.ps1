@@ -15,6 +15,10 @@
   5. Instala com "adb install -r"; assinatura diferente so segue com APAGAR (apaga o save). Abre o jogo
      (monkey), exceto com -NoLaunch. Resumo por aparelho no fim.
 
+  6. -Perf (M1-P1): limpa o logcat antes de abrir o jogo e, depois, le as linhas RB_PERF do jogo
+     (adb logcat, a cada -PerfPoll s, por -PerfSeconds s; Ctrl+C para antes). Mostra na tela e grava em
+     logs/perf-<modelo>-<data>.txt; no fim, resumo (fps medio, pior fps, p95, niveis, descidas automaticas).
+
   Codigos de saida:
     0  tudo instalado (ou -DryRun)
     1  erro (adb, gh, download, SHA-256 divergente, APK inexistente)
@@ -30,6 +34,8 @@
   pwsh tools/android-install.ps1 -Device R52W70ABCDE
   pwsh tools/android-install.ps1 -Apk "$HOME\Downloads\RotaBrava.apk"
   pwsh tools/android-install.ps1 -DryRun
+  pwsh tools/android-install.ps1 -Perf                   # instala, abre e grava as linhas RB_PERF por 5 min
+  pwsh tools/android-install.ps1 -Perf -PerfSeconds 600 -All
 #>
 [CmdletBinding()]
 param(
@@ -41,6 +47,9 @@ param(
     [switch]$All,
     [switch]$NoLaunch,
     [switch]$DryRun,
+    [switch]$Perf,
+    [int]$PerfSeconds = 300,
+    [int]$PerfPoll = 5,
     # --- so para testes (tools/tests/android-install.Tests.ps1) ---
     [Parameter(DontShow)][string]$AdbPath = '',
     [Parameter(DontShow)][string]$GhPath = '',
@@ -352,7 +361,9 @@ if ($DryRun) {
     if ($targets.Count -eq 0) { $targets = @([pscustomobject]@{ Serial = '<aparelho>'; Abi = $WantAbi }) }
     foreach ($t in $targets) {
         Write-Host "[dry-run] adb -s $($t.Serial) install -r `"$Apk`""
+        if ($Perf) { Write-Host "[dry-run] adb -s $($t.Serial) logcat -c" }
         if (-not $NoLaunch) { Write-Host "[dry-run] adb -s $($t.Serial) shell monkey -p $Package -c android.intent.category.LAUNCHER 1" }
+        if ($Perf) { Write-Host "[dry-run] adb -s $($t.Serial) logcat -d -v time -s godot:* (linhas RB_PERF por $PerfSeconds s)" }
     }
     Write-Host '[dry-run] nada foi instalado.'
     exit 0
@@ -379,6 +390,7 @@ Para instalar esta, e preciso DESINSTALAR a anterior. Isso APAGA O SAVE do jogo 
         if ($okInst) { Write-Host 'Reinstalado (save anterior apagado).' }
     }
     if (-not $okInst) { return "falhou (adb codigo $script:AdbExit)" }
+    if ($Perf) { $null = Adb -s $t.Serial logcat -c }
     if (-not $NoLaunch) {
         $null = Adb -s $t.Serial shell monkey -p $Package -c android.intent.category.LAUNCHER 1
         if ($script:AdbExit -ne 0) { return 'ok (instalado; nao abriu, abra pelo icone)' }
@@ -392,6 +404,56 @@ foreach ($t in $targets) { $summary += [pscustomobject]@{ Serial = $t.Serial; Mo
 
 Step 'Resumo'
 foreach ($s in $summary) { Write-Host ("  {0} {1}: {2}" -f $s.Serial, $s.Model, $s.Result) }
+
+# ---------- 6. Medicao (-Perf) ----------
+function Read-PerfLines([string]$serial) {
+    $raw = Adb -s $serial logcat -d -v time -s 'godot:*'
+    return @($raw -split "`r?`n" | Where-Object { $_ -match 'RB_PERF' } | ForEach-Object { $_.Substring($_.IndexOf('RB_PERF')).Trim() })
+}
+function Show-PerfSummary($m) {
+    $rows = @($m.Lines | Where-Object { $_ -match '^RB_PERF t=' })
+    Write-Host ("  {0} {1}: {2} linhas RB_PERF -> {3}" -f $m.Serial, $m.Model, $rows.Count, $m.File)
+    foreach ($l in @($m.Lines | Where-Object { $_ -match '^RB_PERF_(INFO|DOWN)' })) { Write-Host "    $l" }
+    if ($rows.Count -eq 0) { Write-Host '    nenhuma linha: o jogo abriu? (build anterior ao M1-P1 nao escreve RB_PERF)'; return }
+    $num = { param($k) @($rows | ForEach-Object { if ($_ -match "$k=([\d.]+)") { [double]$Matches[1] } }) }
+    $avg = (& $num 'fps_avg' | Measure-Object -Average).Average
+    $min = (& $num 'fps_min' | Measure-Object -Minimum).Minimum
+    $p95 = (& $num 'p95_ms' | Measure-Object -Maximum).Maximum
+    $below = @(& $num 'fps_avg' | Where-Object { $_ -lt 27 }).Count
+    $levels = (@($rows | ForEach-Object { if ($_ -match 'level=(\w+)') { $Matches[1] } }) | Select-Object -Unique) -join ', '
+    Write-Host ("    fps medio {0:N1} | pior fps {1:N1} | pior p95 {2:N1} ms | janelas abaixo de 27 fps: {3} de {4} | niveis: {5}" -f $avg, $min, $p95, $below, $rows.Count, $levels)
+}
+if ($Perf) {
+    $ok = @($summary | Where-Object { $_.Result -like 'ok*' })
+    if ($ok.Count -gt 0) {
+        Step "Medicao: lendo RB_PERF por $PerfSeconds s (Ctrl+C para antes). Jogue a intro e uns 2 min na vila."
+        $logs = Join-Path $Root 'logs'; New-Item -ItemType Directory -Force -Path $logs | Out-Null
+        $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
+        $meas = @($ok | ForEach-Object {
+            $name = ($_.Model -replace '[^\w.-]+', '_')
+            [pscustomobject]@{ Serial = $_.Serial; Model = $_.Model; File = (Join-Path $logs "perf-$name-$stamp.txt"); Lines = @() }
+        })
+        $end = (Get-Date).AddSeconds($PerfSeconds)
+        try {
+            do {
+                foreach ($m in $meas) {
+                    $all = Read-PerfLines $m.Serial
+                    if ($all.Count -gt $m.Lines.Count) {
+                        $new = $all[$m.Lines.Count..($all.Count - 1)]
+                        foreach ($l in $new) { Write-Host ("  [{0}] {1}" -f $m.Model, $l) }
+                        Add-Content -Path $m.File -Value $new
+                        $m.Lines = $all
+                    }
+                }
+                if ((Get-Date) -ge $end) { break }
+                Start-Sleep -Seconds ([math]::Max(1, $PerfPoll))
+            } while ((Get-Date) -lt $end)
+        } finally {
+            Step 'Resumo da medicao'
+            foreach ($m in $meas) { Show-PerfSummary $m }
+        }
+    }
+}
 if (@($summary | Where-Object { $_.Result -notlike 'ok*' }).Count -gt 0) { exit 4 }
 Write-Host "`nPronto." -ForegroundColor Green
 exit 0

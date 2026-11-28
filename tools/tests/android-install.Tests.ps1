@@ -149,6 +149,22 @@ try {
     $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x' }
     $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -NoLaunch"
     Check '-Apk: instala o arquivo local sem gh' ($r.Gh -eq '' -and $r.Adb -match 'install -r .*local\.apk' -and $r.Code -eq 0) $r
+
+    # 12. -Perf (M1-P1): limpa o logcat antes de abrir, le as linhas RB_PERF, grava o arquivo e resume
+    $log = @"
+11-28 10:00:01.000 I/godot   ( 123): RB_PERF_INFO gpu="Mali-G57 MC2" vendor="ARM" os=Android cores=8 screen=2560x1600 level=baixo source=auto why="Mali-G5x/G6x com 1 a 4 nucleos"
+11-28 10:00:02.000 I/godot   ( 123): outra linha do jogo
+11-28 10:00:06.000 I/godot   ( 123): RB_PERF t=5 fps_avg=29.8 fps_min=24.0 p95_ms=36.1 level=baixo scale=0.50 scene=GameIntro
+11-28 10:00:11.000 I/godot   ( 123): RB_PERF t=10 fps_avg=25.0 fps_min=12.5 p95_ms=48.0 level=baixo scale=0.50 scene=GameIntro
+"@
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'logcat-R52TAB01.txt' = $log }
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -Perf -PerfSeconds 0"
+    Check '-Perf: limpa o logcat antes de abrir o jogo' ($r.Adb -match '(?s)logcat -c.*monkey') $r
+    Check '-Perf: mostra as linhas RB_PERF e esconde as outras' ($r.Out -match 'RB_PERF t=10 fps_avg=25\.0' -and $r.Out -notmatch 'outra linha do jogo') $r
+    Check '-Perf: resumo com fps medio, pior fps e janelas abaixo de 27' ($r.Out -match 'fps medio 27[.,]4 \| pior fps 12[.,]5 \| pior p95 48[.,]0 ms \| janelas abaixo de 27 fps: 1 de 2 \| niveis: baixo') $r
+    $saved = @(Get-ChildItem (Join-Path (Split-Path $Script -Parent) '..' 'logs') -Filter 'perf-samsung_SM-X510-*.txt' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1)
+    Check '-Perf: grava logs/perf-<modelo>-<data>.txt com 3 linhas' ($saved.Count -eq 1 -and @(Get-Content $saved[0].FullName).Count -eq 3) $r
+    if ($saved.Count -eq 1) { Remove-Item $saved[0].FullName }
 } finally {
     Remove-Item $Tmp -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item Env:RB_STUB_DIR -ErrorAction SilentlyContinue

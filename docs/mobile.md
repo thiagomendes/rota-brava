@@ -96,6 +96,31 @@ pwsh tools/tests/android-install.Tests.ps1     # testes com adb/gh falsos (sem a
 - **Saída:** 0 ok; 1 erro; 2 nenhum aparelho; 3 cancelado; 4 algum aparelho falhou ou foi pulado. No fim há um resumo por aparelho.
 - Sem o `gh`: Actions > Android APK > última execução verde > **Artifacts** > `rota-brava-android-apk` (vem em .zip; descompacte) e use `-Apk`.
 
+### 6b. Medir o desempenho no aparelho (`-Perf`, M1-P1)
+```powershell
+pwsh tools/android-install.ps1 -Perf                     # instala, abre o jogo e grava as linhas RB_PERF por 5 min
+pwsh tools/android-install.ps1 -Perf -All -PerfSeconds 600   # os dois tablets ao mesmo tempo, 10 min
+pwsh tools/android-install.ps1 -Apk C:\caminho\RotaBrava.apk -Perf
+```
+- O script limpa o `adb logcat`, abre o jogo e, a cada `-PerfPoll` s (padrão 5), lê as linhas do jogo. Você só joga: a intro inteira e uns 2 min na vila. Ctrl+C encerra antes do tempo; o arquivo já fica gravado.
+- Arquivo: `logs/perf-<modelo>-<data>.txt` (fora do Git). Mande esse arquivo.
+- Nada aparece na tela para a criança: é só log.
+
+**Como ler as linhas:**
+```
+RB_PERF_INFO gpu="Mali-G57 MC2" vendor="ARM" os=Android cores=8 screen=2560x1600 level=baixo source=auto why="Mali-G5x/G6x com 1 a 4 nucleos"
+RB_PERF t=35 fps_avg=29.8 fps_min=24.1 p95_ms=36.4 level=baixo scale=0.50 scene=GameIntro
+RB_PERF_DOWN from=medio to=baixo fps_avg=22.3
+```
+- `RB_PERF_INFO` (uma vez, ao abrir): GPU, núcleos, tela, nível escolhido e por quê. `source`: `auto` (detecção), `auto_down` (desceu sozinho), `manual`, `cmdline`.
+- `RB_PERF` (a cada 5 s): `t` segundos desde que abriu; `fps_avg` média da janela; `fps_min` o pior quadro da janela (1 / maior tempo de quadro); `p95_ms` tempo de quadro que 95% dos quadros não passam; `level`, `scale` (escala 3D) e `scene` (cena atual).
+- **Bom em `medio`/`baixo`** (trava de 30): `fps_avg` perto de 30 e `p95_ms` abaixo de ~40. Em `alto` não há trava (até 60).
+- `RB_PERF_DOWN`: a média dos primeiros 20 s de jogo ficou abaixo de 27 fps e o jogo desceu um nível e gravou (vale no próximo uso também).
+- Para voltar à detecção do zero: apagar os dados do app (ou o `[video]` de `user://options.cfg`).
+- No fim, o script mostra um resumo por aparelho: fps médio, pior fps, pior p95, quantas janelas abaixo de 27 e os níveis vistos.
+
+**Níveis** (`game/systems/quality/quality_profiles.json`): `alto` não mexe em nada (visual de hoje); `medio` escala 3D 0,75 com FSR1, 30 fps, sombra 2048 em 2 cortes até 50 m; `baixo` escala 0,5 bilinear, 30 fps, sombra 1024 ortogonal até 30 m, sem glow, céu com radiância 32, grama e aderecos pequenos até metade da distância. No PC dá para forçar com `--rb-quality=baixo` na linha de comando.
+
 ## 7. O que é verificado onde
 | Item | Onde | Quem |
 |---|---|---|
