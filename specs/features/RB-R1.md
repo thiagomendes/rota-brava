@@ -1809,3 +1809,14 @@ O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substi
 - **Fraco:**
   - o raio do tronco bate no teto de 0,6 m, porque as raízes abrem a base; um galho baixo fora da elipsoide pode tapar sem pontilhado;
   - a passagem entre o tronco e a bancada ficou com o art3d, como pedido.
+
+#### Evidência G31b (boias do M1; `gameplay`, 2026-11-28, branch `feature/rb-r1-g31b-m1-boias`; sem merge)
+- **Causa:** as `float_buoy` de enfeite no chão perto do início do M1 ((−5,6; 0,9), (−5,9; 1,25)) e a do cais (0,9; −1,3) não tinham colisão em `Collision/Props`. Uma sonda confirma: chão em y 0,00 e nenhuma colisão nesses pontos. Qualquer herói passava por dentro delas.
+- **Por que só apareceu depois do G31:** antes, o percurso não passava por elas. Com o G31 a câmera volta para trás do herói, e o teleporte de seguidor usa a guinada e a vista da câmera (`follower_teleport_point`, `in_camera_view`). Os lugares escolhidos para o seguidor mudaram e o Pico ou a Leme passaram pelas boias.
+  - **Não reproduzi o par sem carga:** com `motion_audit,ep01_v3,ep01_v3_late`, 2 de 2 rodadas antes da correção só deram o M7 do art3d.
+  - A ligação com o G31 é uma leitura do código, não medida.
+- **Correção (comportamento):** `Ep01V3Main._solid_ground_props()` põe um cilindro (0,21 × 0,46 m, com a escala da instância) em cada boia sobre o chão, no corpo `Collision/Props` (camada 1, que a câmera já ignora). As boias na água ficam sem colisão, para o barco do M6 passar. Nada mudou na lista KNOWN.
+- **Teste:** `game/tests/test_g31b_ground_props.gd` (4 PASS). O herói anda contra cada boia no chão, pelos quatro lados, e o centro dele fica sempre a pelo menos 0,51 m do centro dela (mediu 0,56 / 0,53 / 0,56). Sem a correção reprova: 0,00 / 0,00 / 0,11 m.
+- **Reprodução depois da correção:** `motion_audit,ep01_v3,ep01_v3_late` × 2 deu 1 falha só no M7 `tree_c#73` (art3d) e depois OK com 421 PASS.
+- **Suíte completa:** `RESULTADO: OK (5943 PASS, 0 FALHA(S))` em 640 s. Nessa rodada o M7 do art3d também não apareceu.
+- **Fraco:** o cilindro é aproximado (sem a malha). Não conferi outros enfeites do kit sem colisão no caminho; só as boias apareceram na auditoria.
