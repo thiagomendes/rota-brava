@@ -1356,3 +1356,49 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
   - a mão esquerda "na cintura" fica mais afastada do corpo que apoiada (Rastro e Leme);
   - pela leitura de frente, o `look_far` ainda pode ser lido como continência; nas pranchas, a cabeça inclinada e a ponta dos pés ajudam pouco;
   - nada foi visto em movimento.
+
+#### G30, rodada 3 (`art3d`, mesma branch, 2026-11-28): `look_far` vira "apontar longe" (decisão de Thiago)
+O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substitui o que as rodadas 1 e 2 diziam do `look_far`: a mão na testa, os alvos de palma da testa e o aviso de antebraço na orelha.
+- **Pose** (`_g_look_far`), 2,0 s, sem laço, entrando e saindo do quadro 0 do idle:
+  - na ponta dos pés: 12°, calcanhar a 3,3–3,6 cm do chão no quadro principal;
+  - tronco 12° à frente e queixo erguido 12°;
+  - braço direito esticado (99% do alcance), 24° acima da horizontal e 40° para a direita da frente, com a mão de lado ("fio" para o alvo);
+  - mão esquerda na cintura;
+  - cabeça e tronco virados para o dedo.
+
+  Elevação, azimute e mão na cintura saem de uma lista fixa (elevação 24/30/18°, azimute 40/30/50°, cintura sim ou não). Fica a primeira opção sem cruzamento na malha deformada, conferida no quadro principal e no clipe inteiro, de 2 em 2 quadros. Os três heróis ficaram com 24°, 40° e mão na cintura.
+- **Diferente do `point`** (medido na Godot; o `point` foi comparado pelo seu ponto mais alto e mais afastado):
+
+  | Herói | Altura da ponta da mão (`look_far` / `point`) | Distância ao eixo do corpo (`look_far` / `point`) |
+  |---|---|---|
+  | Rastro | 79 / 71 cm | 44 / 38 cm |
+  | Pico | 74 / 63 cm | 41 / 38 cm |
+  | Leme | 81 / 74 cm | 44 / 38 cm |
+
+  O braço vai de ombro à ponta com o comprimento inteiro (37/37, 34/34, 36/36 cm). O `point` não sobe na ponta dos pés.
+- **Interpenetração** (`g30_check.py --all-frames`, agora reprovando também antebraço × cabeça e o pior quadro): 0 pares em todos os quadros dos 15 clipes, nos três heróis, para mão × cabeça/orelha/cabelo/pescoço, mão × tronco e antebraço × cabeça.
+  - **Folgas no `look_far`** (menor distância em todo o clipe):
+
+    | Herói | Mão à cabeça | Antebraço à cabeça | Mão ao tronco |
+    |---|---|---|---|
+    | Rastro | 45,5 mm | 24,8 mm | 24,0 mm |
+    | Pico | 37,1 mm | 17,9 mm | 35,7 mm |
+    | Leme | 48,3 mm | 23,0 mm | 85,8 mm |
+
+  - **Achado no caminho:** uma ênfase de "lá!" subia o braço 2°, e no Rastro e no Pico o antebraço raspava o cabelo nesse trecho (28 e 29 pares no quadro 16). A ênfase saiu, e por isso a busca passou a conferir o clipe inteiro.
+- **Testes** (`test_characters`):
+  - saíram os alvos de palma na testa (também do `info.json`, que agora tem `g30.parametros.apontar`);
+  - entraram: "aponta mais alto e mais longe que o point", "braço acima da horizontal e na ponta dos pés" e "mão e antebraço não cruzam em nenhum quadro" (lido do `g30_check.json`).
+  - **Passo angular no `look_far`:** até 6,6° de variação entre quadros.
+  - **Aceleração de posição:** até 18,2 mm.
+  - **Passo máximo:** até 66,9 mm.
+- **Prova:**
+  - `g30_compare_glb.py` deu IGUAL nos três (malha, materiais, texturas, 30 ossos e animações antigas, diferença 0);
+  - `bash tools/test.sh characters,assets`: `OK (1904 PASS, 0 FALHA(S))`;
+  - prancha nova `captures/g30/prancha_look_far_explain.png` (frente e 3/4 dos três), vista. O `look_far` aparece como braço esticado para cima e para a direita, na ponta dos pés.
+- **Fraco:**
+  - com braço curto e cabeça grande, o braço esticado chega só um pouco além da largura da cabeça;
+  - sem osso de dedo, o "apontar" é a mão aberta de lado;
+  - no 3/4 pelo lado esquerdo, o tronco virado esconde o braço;
+  - o olhar segue o dedo só pela cabeça; o olho (`look_*`) fica com o G29;
+  - nada foi visto em movimento.

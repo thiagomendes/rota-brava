@@ -51,7 +51,7 @@
   - O build 2 do iPhone rodou sem o travamento.
 - **Em andamento:**
   - G28 (árvores: estudo de 3 opções para Thiago) com `art3d`; G29 (fala de herói com trava e câmera no rosto) com `gameplay`.
-  - G30 (gestos de fala no trio), rodada 2 na `feature/rb-r1-g30-gestos`, sem merge: estalo do `explain` corrigido e teste de passo angular; `characters,assets` 1904 PASS. Aberto para Thiago: no `look_far` o antebraço encosta na orelha; zerar pede mudar a malha. Detalhes no ticket.
+  - G30 (gestos de fala no trio), rodada 3 na `feature/rb-r1-g30-gestos`, sem merge: `look_far` agora e "apontar longe" (decisao de Thiago, mesmo nome); mao e antebraco com 0 cruzamentos em todos os quadros; `explain` sem estalo; `characters,assets` 1904 PASS. Aguarda revisao; depois o G29 usa os clipes.
   - G18: varal do M2.
   - G19 e G19b: ações no jogo revisadas e integradas (pausa congela, sem mágica na troca de herói). Lente do M7 na parede da galeria (decisão de Thiago).
   - G21: Lumi aprovado por Thiago. G21i (plano na abertura) revisado e integrado; falas novas pendentes para o lote de 28/11; G23 (pés) revisado e integrado (dívida: build do cabelo do Lumi não determinístico).
