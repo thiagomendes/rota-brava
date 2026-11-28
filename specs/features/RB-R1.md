@@ -1290,3 +1290,39 @@ Thiago: "melhorou bastante as interações, a coesão, a explicação dos contex
   - `explain`: mãos abertas ao explicar.
 
   Seguem o padrão dos clipes do G19: mesmos ossos, sem mexer em malha nem nos clipes antigos, com captura e revisão. Depois o G29 usa esses clipes nas falas certas.
+
+#### Evidência G30 (`art3d`, branch `feature/rb-r1-g30-gestos`, 2026-11-28, sem merge)
+- **Clipes** (os três heróis, sem laço, 30 ossos, nenhuma malha nova): `look_far` 2,0 s (pose inteira 0,35–1,69 s), `think` 1,8 s, `nod` 1,3 s, `shrug` 1,4 s, `explain` 1,8 s. Código em `source_art/scripts/hero_gestures_g30.py`, ligado em `rv2_anim.py`, `pv2_anim.py` e `lv2_anim.py`; regravado por `build_<heroi>_v2.py --anim-only`.
+- **Começo e fim no idle:** cada clipe é a pose do gesto misturada com o quadro 0 do idle do herói (slerp por osso, pernas de novo por IK). Na Godot, o primeiro e o último quadro ficam a 0,0 mm do idle; o maior passo de um osso entre quadros vai de 3,5 a 70,5 mm (limite do teste: 80 mm a 30 fps).
+- **Olhos:** sem piscada e sem o "alegre" (sorriso de olhos fechados); 0% de olho fechado nos 15 clipes.
+- **Pés:** a bola do pé anda no máximo 10,5 mm (Pico `look_far`) e fica a até 1,7 mm do chão. No `think` o pé esquerdo rola sobre a bola.
+- **Mãos (alvos da malha da cabeça):** a mão da testa fica a 0,9–1,2 mm do ponto medido e a do queixo a 0,0–0,1 mm.
+  - **Achado:** os braços do trio (braço + meia mão: 0,27–0,30 m) não alcançam o meio da testa (0,30–0,38 m do ombro). No `look_far`, a mão faz aba na lateral da testa, com a palma para baixo e os dedos para a frente. Para isso a cabeça inclina 32° para a mão, o ombro sobe 40° e o tronco gira 14–28°; no Rastro e na Leme a cabeça também vira 20° para a direita.
+  - **Altura da palma em relação ao topo do olho:** Rastro +2,8 cm, Leme +1,7 cm (abaixo da aba do boné), Pico −0,8 cm (o braço mais curto). A pose sai de uma grade fixa conferida na malha deformada.
+- **Interpenetração** (`source_art/scripts/g30_check.py`, malha deformada, todos os quadros, teste triângulo a triângulo):
+  - Mão × cabeça/capacete/óculos/cabelo/pescoço e mão × tronco: 0 pares em todos os quadros dos 15 clipes.
+  - Folga mínima da mão à cabeça no quadro principal do `look_far`: Rastro 17,1 mm, Leme 3,3 mm, Pico 0,3 mm.
+  - Folga no `think` (mão ao queixo): 21,1 / 30,5 / 20,2 mm.
+  - Resultado gravado em `source_art/characters/<heroi>_v2/<heroi>_v2.g30_check.json` e conferido pelo `test_characters`.
+  - **Aviso, não aprovado como limpo:** no `look_far` o antebraço passa rente à orelha. No quadro principal, antebraço × pele da cabeça dá 34 pares no Rastro, 49 no Pico e 44 na Leme.
+- **Antigo igual:** `python3 source_art/scripts/g30_compare_glb.py <GLB anterior> <GLB novo>` deu IGUAL nos três heróis. Foram comparadas, com diferença máxima 0:
+  - 7, 6 e 7 malhas (atributos, índices, alvos);
+  - 11, 10 e 11 materiais;
+  - texturas (bytes iguais);
+  - 30 ossos (bind e TRS);
+  - 18, 26 e 19 animações antigas (1656, 2392 e 1748 canais).
+
+  Prova de que o comparador não é vácuo: com 1e-4 somado a um valor do `walk`, ele reprova (código 1). No `info.json` só mudaram `animations` (as novas) e `g30` (na Leme também `botas`, por causa dos clipes novos). O mínimo entre as botas continua 0,0522 m.
+- **Capturas** (`tools/capture_g30.gd`, Vulkan llvmpipe, vila v3 com a luz do jogo, câmera de estudo FOV 30): `captures/g30/` tem frente e 3/4 no quadro principal e uma sequência de 5 instantes por clipe, com pranchas `prancha_principal.png` e `prancha_<heroi>.png`. Vistas `prancha_principal.png` e `prancha_pico.png`:
+  - o `look_far` aparece como mão em aba ao lado da testa, com a cabeça inclinada;
+  - o `think` mostra o punho sob o queixo;
+  - o `shrug` mostra palmas para cima e para os lados;
+  - o `explain` mostra as mãos à frente.
+- **Testes:** `bash tools/test.sh characters,assets` deu `OK (1874 PASS, 0 FALHA(S))`, com 144 checagens G30.
+- **Fraco:**
+  - a mão não fica no meio da testa;
+  - a cabeça inclina muito (32°);
+  - no Pico a palma fica na linha do olho;
+  - o antebraço encosta na orelha no `look_far`;
+  - ninguém viu em movimento: só quadros parados;
+  - suíte completa não rodada.
