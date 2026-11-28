@@ -111,6 +111,7 @@ func _ready() -> void:
 	camera_rig = CameraRig.new()
 	add_child(camera_rig)
 	camera_rig.set_low_view(0.0)
+	camera_rig.recenter_enabled = true   # G31
 	_setup_camera_avoidance()
 	Options.apply_all()
 	camera_rig.reduced_motion = Options.reduced_motion()
@@ -496,7 +497,11 @@ func _finish_episode() -> void:
 	hud.open_complete()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	# G31 r2: no passo de fisica, antes dos atores (filhos andam depois do pai), com o corte de camera ja descontado
+	_update_move_yaw(delta)
+	for m: StringName in actors:
+		(actors[m] as MemberActor).move_yaw = move_yaw_latch
 	_update_followers()
 	if controlled_node == null or current == null:
 		return
@@ -519,8 +524,6 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
-	for m: StringName in actors:
-		(actors[m] as MemberActor).move_yaw = camera_rig.yaw
 	_update_prompt()
 	if current != null and current.is_active() and not blocked() and not guide.looking:
 		help.tick(delta)
@@ -530,6 +533,54 @@ func _process(delta: float) -> void:
 			_hide_arrow()
 		else:
 			arrow.global_position = t.global_position + Vector3(0, 2.0 + 0.15 * sin(_clock * 4.0), 0)
+
+
+# ---------- G31: camera volta para tras do heroi; direcao do controle presa enquanto o comando nao muda ----------
+
+## Guinada usada para traduzir o comando de andar: a da camera menos o que a recentralizacao girou desde que o comando
+## comecou ou mudou. Sem isso, segurar "para a camera" com a camera voltando faria o heroi girar junto com ela, sem fim.
+## Sem recentralizacao em curso e igual a guinada da camera (o comando continua relativo a camera, como antes).
+var move_yaw_latch: float = 0.0
+var _stick_last: Vector2 = Vector2.ZERO
+var _rc_base: float = 0.0
+var _rebasing: bool = false
+var _cut_seen: int = -1
+const STICK_SAME_DEG := 20.0
+## G31 r2: o desconto volta a zero (rebase) com velocidade limitada: sem virada brusca do heroi quando o comando muda.
+const REBASE_DEG_S := 720.0
+
+
+## Guinada do comando de andar agora (calculada na hora em que e lida): um corte de camera (set_view, cena, troca de
+## heroi) zera o desconto na hora, para o primeiro comando depois do corte ja sair relativo a camera nova.
+func current_move_yaw() -> float:
+	if camera_rig.cut_serial != _cut_seen:
+		_cut_seen = camera_rig.cut_serial
+		_rc_base = camera_rig.recenter_total
+		_rebasing = false
+	return wrapf(camera_rig.yaw - (camera_rig.recenter_total - _rc_base), -PI, PI)
+
+
+func _update_move_yaw(delta: float = 0.0) -> void:
+	var stick := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	if stick.length() < 0.2:
+		_stick_last = Vector2.ZERO
+		_rc_base = camera_rig.recenter_total   # parado: nada anda, pode zerar na hora
+		_rebasing = false
+	elif _stick_last == Vector2.ZERO:
+		_stick_last = stick
+		_rc_base = camera_rig.recenter_total
+		_rebasing = false
+	elif rad_to_deg(absf(stick.angle_to(_stick_last))) > STICK_SAME_DEG or camera_rig.manual_recent():
+		_stick_last = stick
+		_rebasing = true
+	if _rebasing:
+		_rc_base = move_toward(_rc_base, camera_rig.recenter_total, deg_to_rad(REBASE_DEG_S) * delta)
+		_rebasing = absf(_rc_base - camera_rig.recenter_total) > 0.0001
+	move_yaw_latch = current_move_yaw()
+	camera_rig.recenter_hold = (cutscene != null and cutscene.playing) or posing or guide.looking \
+		or (controlled_node is MemberActor and ((controlled_node as MemberActor).scripted \
+		or (controlled_node as MemberActor).airborne or (controlled_node as MemberActor).aloft \
+		or (controlled_node as MemberActor).hands == &"push"))   # carrinho do M4: a camera fica onde o jogador deixou
 
 
 # ---------- acao contextual ----------
