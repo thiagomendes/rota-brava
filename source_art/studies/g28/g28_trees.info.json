@@ -1,0 +1,124 @@
+{
+ "estudo": "RB-R1 G28",
+ "status": "estudo (provisorio), nao entra no jogo",
+ "arvores": {
+  "g28_A_G": {
+   "estilo": "A",
+   "tamanho": "G",
+   "triangulos": 3492,
+   "tris_por_material": {
+    "wv2_bark": 772,
+    "wv2_leaf": 2720
+   },
+   "tamanho_m": [
+    4.832,
+    5.387,
+    4.803
+   ],
+   "materiais": [
+    "wv2_bark",
+    "wv2_leaf"
+   ],
+   "alpha": false
+  },
+  "g28_A_M": {
+   "estilo": "A",
+   "tamanho": "M",
+   "triangulos": 2852,
+   "tris_por_material": {
+    "wv2_bark": 772,
+    "wv2_leaf": 2080
+   },
+   "tamanho_m": [
+    3.581,
+    4.144,
+    3.594
+   ],
+   "materiais": [
+    "wv2_bark",
+    "wv2_leaf"
+   ],
+   "alpha": false
+  },
+  "g28_B_G": {
+   "estilo": "B",
+   "tamanho": "G",
+   "triangulos": 4408,
+   "tris_por_material": {
+    "wv2_bark": 688,
+    "wv2_leaf": 3720
+   },
+   "tamanho_m": [
+    4.008,
+    5.609,
+    3.13
+   ],
+   "materiais": [
+    "wv2_bark",
+    "wv2_leaf"
+   ],
+   "alpha": false
+  },
+  "g28_B_M": {
+   "estilo": "B",
+   "tamanho": "M",
+   "triangulos": 3608,
+   "tris_por_material": {
+    "wv2_bark": 688,
+    "wv2_leaf": 2920
+   },
+   "tamanho_m": [
+    3.143,
+    4.325,
+    2.512
+   ],
+   "materiais": [
+    "wv2_bark",
+    "wv2_leaf"
+   ],
+   "alpha": false
+  },
+  "g28_C_G": {
+   "estilo": "C",
+   "tamanho": "G",
+   "triangulos": 2316,
+   "tris_por_material": {
+    "wv2_bark": 636,
+    "wv2_leaf": 1680
+   },
+   "tamanho_m": [
+    3.574,
+    5.121,
+    3.765
+   ],
+   "materiais": [
+    "wv2_bark",
+    "wv2_leaf"
+   ],
+   "alpha": false
+  },
+  "g28_C_M": {
+   "estilo": "C",
+   "tamanho": "M",
+   "triangulos": 1728,
+   "tris_por_material": {
+    "wv2_bark": 636,
+    "wv2_leaf": 1092
+   },
+   "tamanho_m": [
+    2.993,
+    3.912,
+    2.727
+   ],
+   "materiais": [
+    "wv2_bark",
+    "wv2_leaf"
+   ],
+   "alpha": false
+  }
+ },
+ "glb_sha256": "b958188693865c1ddf3a8640036afb163745f9413c07b330c40fe5cbcbbaac99",
+ "glb_bytes": 757496,
+ "blend_sha256": "8efca80a2ee2dcb46af05b3cdb0d78ba315e7795e55725d33922016d70dc4bb0",
+ "blend_bytes": 545562
+}
