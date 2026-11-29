@@ -677,3 +677,30 @@ Dados: vila com o bot, aquecimento de 40 s e medição de 60 s por configuraçã
 - capturas `alto` e `minimo`, antes e depois;
 - tabela de prims e draws.
 - **Pendente de Thiago:** varredura no Redmi e olhar o visual.
+
+### Evidência M1-P4, critérios 6 e 7 (build-qa, 2026-11-29, branch `feature/rb-m1-p4-cpu`)
+- **O que `Performance.TIME_PROCESS` mede.** Probe `game/tests/probe_time_process.gd`, rodado em headless, com 12 quadros por cenário:
+  - (A) `_process` gastando 20 ms: monitor 20,1 ms, quadro real 20,1 ms.
+  - (B) `_process` leve com `max_fps` 10: o monitor **continua em 20,2 ms** com quadros reais de 100 ms. O valor não é do quadro e não inclui a espera da trava.
+  - (C/E) 15 ms num `call_deferred` ou no sinal `process_frame`: aparecem.
+  - (D) 15 ms no `_physics_process`: o `TIME_PHYSICS` continua em 0,1 nos quadros mostrados.
+  - **Conclusão:** o monitor é atualizado em lote. Pelo que sei do `main.cpp` (código não lido nesta sessão), ele publica o **maior** tempo do último segundo, uma vez por segundo, e o probe bate com isso.
+  - Daí o `cpu_ms` de 152–270 ms no menu do Redmi: era o pico de cada segundo (carga, shader, vídeo), não a média por quadro.
+  - Não houve probe no aparelho. A conclusão vem do probe acima e vale para a Godot 4.7.2 em qualquer plataforma.
+- **Medida nova:**
+  - A `Quality` roda primeiro (`process_priority`/`process_physics_priority` = mínimo) e o nó filho `QualityClockEnd` por último (máximo). `Time.get_ticks_usec()` entre os dois dá o tempo de script da thread principal em cada passo.
+  - `cpu_ms` = process + física do quadro, sem espera. `phys_ms` = só a física.
+  - `wait_ms` = `frame_ms − cpu_ms − rcpu_ms`: trava de fps, vsync ou espera da GPU. Só com a medição de render ligada.
+  - O tempo de render na CPU (`rcpu_ms`) e o trabalho dos servidores (física, navegação) fora dos callbacks não entram no `cpu_ms`.
+- **Gancho para o art3d:** `Quality.static_lod_enabled()`. Ordem: override `lod_static` → perfil do nível (`lod_static`) → ligado.
+- **`-SweepPreset lod`:** 4 degraus alternados, `minimo_sem_lod`, `minimo_lod`, `minimo_sem_lod_2` e `minimo_lod_2`, com `lod_static` false/true. Docs atualizados.
+- **Testes:**
+
+| Comando | Resultado |
+|---|---|
+| `bash tools/test.sh quality` | `OK (121 PASS)` |
+| `pwsh tools/tests/android-install.Tests.ps1` | `OK (62 PASS)`; caso 23: preset lod |
+| `bash tools/test.sh` | **`OK (6005 PASS, 0 FALHA(S))`** em 645 s, 0 SCRIPT ERROR |
+
+  - `quality` inclui: nó gastando 8 ms no `_process` → `last_process_ms` 8,01; 6 ms no `_physics_process` → 6,02; sem o nó, cai para 0,01; `cpu_ms` = process + física; gancho `lod_static`.
+- **Pendente de Thiago:** confirmar no aparelho que o `cpu_ms` novo do menu fica abaixo do `frame_ms`.
