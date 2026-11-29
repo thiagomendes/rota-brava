@@ -649,3 +649,31 @@ Dados: vila com o bot, aquecimento de 40 s e medição de 60 s por configuraçã
 - **Diminuir o `far` não tira prims.** O cenário fixo (`wv2_static`) é feito de malhas enormes: basta um pedaço estar perto para a malha inteira ser desenhada. É o mesmo motivo pelo qual o corte por distância não rendeu nada.
 - A GPU tem uma parte presa à quantidade de pixels, cerca de 15 ms entre as escalas 0,5 e 0,35, e outra parte presa à quantidade de geometria e de draws, cerca de 30 ms com ~300 k prims. Para chegar a 33 ms é preciso reduzir as duas.
 - **O `cpu_ms` continua incoerente.** No menu ele marca de 152 a 270 ms com `frame_ms` em torno de 35. Na vila, de 40 a 55 ms com `frame_ms` em torno de 60. Se o valor da vila for real, a CPU também está perto do limite. Precisa de outra investigação: `Performance.TIME_PROCESS` no Android pode ter semântica diferente, ou a janela da média está errada.
+- **Decisão de Thiago (2026-11-29):** "Só arte, sem paliativo". O `minimo` fica como está, sem trava em 20 e sem baixar a escala. O caminho é simplificar a geometria da vila, mirando 30 fps.
+
+### M1-P4 · cenário em pedaços com LOD (ticket, `art3d` + `build-qa`)
+**Objetivo:** cortar a geometria da vila no Redmi para a GPU caber em 33 ms no `minimo` com escala 0,5. Nos níveis `alto` e `medio` o visual fica igual.
+
+**Critérios (art3d, build do mundo):**
+1. **Dividir o `wv2_static`** em pedaços por casa, quarteirão ou zona, com tamanho de célula da ordem de 10–20 m, para o culling por frustum e por distância passar a funcionar.
+   - A colisão não muda.
+   - Os marcadores e objetos de missão continuam onde estão.
+   - O build continua determinístico.
+2. **LOD gerado por script para cada pedaço:**
+   - casas com telhado de telhas modeladas viram telhado simples com textura de telha;
+   - janelas, molduras, floreiras e cornijas simplificadas.
+   - Pelo menos 2 níveis: perto (o atual) e longe.
+   - Usar o LOD do importador (`generate_lods`) onde ele resolver, e LOD feito à mão no script onde ele não resolver, como nas telhas.
+3. O `minimo` (e o `baixo`, se valer a pena) usa o LOD de longe mais cedo e um `visibility_range_end` por pedaço. O `alto` fica visualmente igual: provar com captura comparada e teste de prims.
+4. **Meta medida no probe (lavapipe, renderer mobile):** ≤ 150 k prims na vila no `minimo`, nas duas vistas do probe. Draws sem explosão: no máximo +30% sobre o atual.
+5. A auditoria de movimento, o `prop_overlap`, o pontilhado (G24a2/G32) e a oclusão de câmera continuam funcionando com o cenário em pedaços.
+
+**Critérios (build-qa):**
+6. **Investigar o `cpu_ms`.** No Android, o menu marca 152–270 ms com `frame_ms` de ~35. Descobrir o que `Performance.TIME_PROCESS` mede de fato no 4.7, provar com um probe no aparelho e corrigir.
+7. A escada do `-PerfSweep` passa a comparar `minimo` antigo e novo.
+
+**Prova:**
+- suíte completa;
+- capturas `alto` e `minimo`, antes e depois;
+- tabela de prims e draws.
+- **Pendente de Thiago:** varredura no Redmi e olhar o visual.
