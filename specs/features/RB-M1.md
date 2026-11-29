@@ -812,3 +812,28 @@ Dados: vila com o bot, aquecimento de 40 s e medição de 60 s por configuraçã
   - A vista baixa da rua, colada às casas, fica em 196 mil.
   - As luzes no `alto` do tablet mudam, como descrito acima.
   - A medida real no aparelho é de Thiago (`-SweepPreset lod`).
+
+### M1-P4 (arte) · revisão (reviewer): **APROVADO COM RESSALVAS** (2026-11-29)
+Revisado `70e24fe` num worktree próprio (removido no fim), com `.godot` copiado e import headless.
+- **Suíte:** `bash tools/test.sh` deu `OK (6023 PASS, 0 FALHA(S))` em 620 s. `test_static_lod`, `test_prop_overlap`, `test_motion_audit`, `test_camera_occlusion(_life)`, `test_camera_wall`, `test_g32_tree_occlusion` e `test_g32_passage` estão dentro.
+- **Critério 1:**
+  - `wv3_chunks_check.py` (GLB `22b5e60` contra o novo) deu 206.068 triângulos, 0 faltando, 0 sobrando e normal de no máximo 0,040°.
+  - Rodei o build duas vezes. `wv2_static`, `wv2_kit`, `wv3_props` e `village_collision.tscn` saíram iguais ao commit, bit a bit.
+  - Só variam `wv2_boat.glb` e o ruído de float do `village_world.tscn`, que são dívidas antigas e foram restauradas do Git. O manifesto confere com os sha commitados.
+- **Prims no `alto` (−10 a −19%):**
+  - A soma das faces de perto é idêntica à de antes, e no `alto` não há range nenhum (`test_static_lod.gd:60,72`). Por isso a queda só pode vir de culling: frustum, e também passes de sombra, por célula. Com o `generate_lods=false`, o desenho só tem a ganhar detalhe, nunca perder.
+  - Nas capturas, as diferenças do Forward+ (`diff_alto_fwd`) e do mobile (`diff_alto`) aparecem só em água, folhas, nuvens, reflexo e nas arandelas (luz por objeto, `crop_porta.png`). Não achei buraco nem costura.
+  - Não medi os prims eu mesmo.
+- **Ressalva 1 (pendente de Thiago, só no `minimo`):**
+  - A troca usa a distância até o **centro da caixa da célula**, não até a casa (`village_world.gd:79,98`). As caixas vão até 52 m (`c_0_n1`: 52×24 m).
+  - Varri a câmera em XZ contra as paredes e telhados de cada `_far`. Com a de longe ativa (≥ 26 m do centro), a casa mais próxima pode estar a 9,9 m (`c_n2_n1`), 10,7 m (`c_0_n1`), 11,7 m (`c_1_n1`) e 12–16 m (nas demais).
+  - Logo, "a partir de ~24 m", como diz a evidência, não vale. A célula troca inteira, várias casas de uma vez e sem fade, com 4 m de histerese no centro. É provável que o estalo apareça ao andar pela rua; só um humano pode julgar.
+  - Ponto de retorno: medir a troca por casa, ou dividir `c_0_n1`, ou subir `STATIC_LOD_M`. Há folga: 130 k contra a meta de 150 k.
+- **Ressalva 2 (latente):** `Quality.cullable()` (`quality.gd:600`) considera pequena qualquer peça com o maior lado abaixo de 25 m. Hoje as células de 20 m entram nessa regra. Se alguém ligar `static_cull_m`, células inteiras de casas somem à distância; o filtro por marcador só protege parte delas. Hoje está `null`, então não há defeito.
+- **Luz no `alto` mobile:** a mudança das 8 luzes por objeto está confirmada. O mesmo limite por objeto vale para decais e sondas no renderer mobile. Não verifiquei se mudou também, e fica pendente olhar.
+- **Critério 5:**
+  - A câmera e a oclusão usam a colisão, que é igual.
+  - O `prop_overlap` lê `Static` no `alto`, onde as de longe ficam ocultas.
+  - Os marcadores não mudaram.
+- **Tamanho:** GLB +14% (10,58 → 12,05 MB) e `.blend` +12%. Acho aceitável.
+- **Origem:** PROVENANCE e manifesto estão atualizados e a geometria é toda por script. Não há nada de terceiros.
