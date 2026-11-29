@@ -1841,3 +1841,22 @@ O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substi
 - O `.uid` órfão `test_zz_probe_tmp.gd.uid` foi removido no merge.
 - Integrados em `feature/rb-r1-reorientacao`.
 - **Pendente de Thiago:** ver a árvore do varal sem pontilhar à toa e passar pelas boias do M1.
+
+### Vozes 5 (ticket, 2026-11-29; tarefa agendada D19e, cota diária renovada)
+**Objetivo:** gerar o lote do dia com o Gemini 3.8 Flash TTS sem gastar cota com divagação, a partir da `feature/rb-r1-reorientacao` (`561fb25`), na branch `feature/rb-r1-vozes-5`, com o agente `audio`.
+
+**Critérios:**
+1. **Antes do lote: dívida do Vozes 4.** No Vozes 4, cerca de 40% da cota se perdeu em reprovações do detector, com áudios de 39 a 45 s. O `gen_v3.py` passa a evitar que o modelo divague. Opções: ajustar o prompt (instrução curta, "diga só o texto", sem contexto narrativo extra), limitar a duração esperada por fala e descartar antes de reamostrar, ou os dois.
+   - Isso deve ser provado com um ensaio pequeno, de no máximo 5 chamadas, antes do lote, e as chamadas do ensaio contam na cota.
+   - Nenhuma chave, segredo ou token no repositório ou nos logs. A chave chega pelo proxy (`x-goog-api-key: proxy-injected`).
+2. **Lote.**
+   - Comando: `.tools/audio-venv/bin/python tools/voice/gen_v3.py --max-calls 95` e depois `python3 tools/voice/register_v3.py`.
+   - Ordem: `tools/voice/priority.json`, com `ep01.call.c1.lumi_go` primeiro e depois as 127 pendentes.
+   - As falas que reprovaram 3 vezes (`c1.lumi_go`, `bay.pilot.see_buoys`, `lighthouse.pilot.aim`) recebem atenção especial: texto falado (`spoken`) mais curto ou direção diferente, se o texto da legenda puder continuar igual.
+3. **Fechamento.**
+   - Rodar `detect_double.py --catalog` sem reprovados.
+   - Catálogo e PROVENANCE completos, sem órfãos.
+   - Testes de voz e cutscene, mais a suíte completa.
+   - Medir a abertura (`scene_length(game_intro)`) e registrar.
+   - Revisor independente.
+   - **Pendente de Thiago:** ouvir os takes. Nada aqui foi ouvido.
