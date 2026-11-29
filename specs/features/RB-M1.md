@@ -704,3 +704,21 @@ Dados: vila com o bot, aquecimento de 40 s e medição de 60 s por configuraçã
 
   - `quality` inclui: nó gastando 8 ms no `_process` → `last_process_ms` 8,01; 6 ms no `_physics_process` → 6,02; sem o nó, cai para 0,01; `cpu_ms` = process + física; gancho `lod_static`.
 - **Pendente de Thiago:** confirmar no aparelho que o `cpu_ms` novo do menu fica abaixo do `frame_ms`.
+
+### Evidência M1-P4 build-qa, rodada 2 (2026-11-29)
+1. **Teste do `cpu_ms` determinístico.** Todas as chamadas de `_sample` no teste passam `physics_s = 0.0`. `bash tools/test.sh quality` rodado 5 vezes seguidas: `OK (125 PASS)` nas 5.
+2. **`lod_static` por perfil:**
+   - `alto`, `medio` e `baixo` com `false`; `minimo` com `true`. Ausente vale false; o override manda.
+   - Testes por nível, incluindo "alto: `static_lod_enabled()` == false".
+   - Mutação com o `alto` em true: `FALHOU (124 PASS, 1)`, justamente nesse teste.
+3. **Nomes honestos** (comentário da `Quality` e `docs/mobile.md`):
+   - `cpu_ms` = script do quadro (`_process` + `_physics_process`). Ficam fora `call_deferred`, fila de mensagens, solver de física, navegação, áudio e render.
+   - **`frame_cpu_ms` novo:** thread principal do início do quadro (primeiro passo de física ou de process) até o `RenderingServer.frame_pre_draw`. Inclui o que o `cpu_ms` deixa de fora, menos áudio e render. Custo: um sinal por quadro.
+   - Em headless o `frame_pre_draw` não chegou a medir nada (valor 0), então o teste só exige `frame_cpu_ms` ≥ `cpu_ms` quando houver medida. O valor real precisa ser conferido no aparelho.
+   - `wait_ms` absorve o resto.
+- **Testes:**
+
+| Comando | Resultado |
+|---|---|
+| `pwsh tools/tests/android-install.Tests.ps1` | `OK (62 PASS)` |
+| `bash tools/test.sh` | **`OK (6009 PASS, 0 FALHA(S))`** em 636 s, 0 SCRIPT ERROR |
