@@ -31,6 +31,8 @@ func run(runner) -> void:
 	_test_cpu_ms()
 	await _test_minimo()
 	await _test_festa_lights()
+	await _test_cpu_clock()
+	_test_static_lod_hook()
 	await _test_lights_list()
 	q.source = saved_source
 	q.set_level(saved_level, false, false)
@@ -451,9 +453,9 @@ func _test_cpu_ms() -> void:
 	q._acc.clear()
 	q._acc_n = 0
 	for i in 10:
-		q._sample(1.0 / 30.0, 0.008)
-	q._sample(2.5, 0.004)   # quadro de carga (delta longo): fora
-	q._sample(1.0 / 30.0, 1.9)  # quadro com 1,9 s de process (carregamento sincrono): fora
+		q._sample(1.0 / 30.0, 0.008, 0.0)
+	q._sample(2.5, 0.004, 0.0)   # quadro de carga (delta longo): fora
+	q._sample(1.0 / 30.0, 1.9, 0.0)  # quadro com 1,9 s de process (carregamento sincrono): fora
 	var e := q.perf_extra()
 	r.check(is_equal_approx(float(e["cpu_ms"]), 8.0) and q._acc_n == 10, "M1-P3 cpu_ms = 8,0 ms (10 quadros de 8 ms; cargas fora): %.2f" % e["cpu_ms"])
 	r.check(absf(float(e["frame_ms"]) - 33.33) < 0.01, "M1-P3 frame_ms = delta medio 33,3 ms: %.2f" % e["frame_ms"])
@@ -574,3 +576,70 @@ func _test_festa_lights() -> void:
 	r.check(lit == 0, "M1-P3r2 de volta ao alto, as luzes da festa seguem apagadas como o jogo deixou (%d)" % lit)
 	world.queue_free()
 	await r.frames(1)
+
+
+class Burn8:
+	extends Node
+	var phys := false
+
+	func _process(_d: float) -> void:
+		if not phys:
+			_spin(8000)
+
+	func _physics_process(_d: float) -> void:
+		if phys:
+			_spin(6000)
+
+	static func _spin(us: int) -> void:
+		var t0 := Time.get_ticks_usec()
+		while Time.get_ticks_usec() - t0 < us:
+			pass
+
+
+## M1-P4: cpu_ms vem do relogio proprio (primeiro e ultimo no do quadro), nao do TIME_PROCESS (maximo do segundo).
+func _test_cpu_clock() -> void:
+	var b := Burn8.new()
+	r.tree.root.add_child(b)
+	await r.frames(4)
+	var proc := q.last_process_ms
+	r.check(proc >= 7.5 and proc < 20.0, "M1-P4 relogio do quadro: no que gasta 8 ms no _process -> last_process_ms %.2f" % proc)
+	b.phys = true
+	await r.frames(6)
+	r.check(q.last_physics_ms >= 5.5 or q.last_physics_ms == 0.0, "M1-P4 fisica medida a parte (0 se nao houve passo no quadro): %.2f" % q.last_physics_ms)
+	var mx := 0.0
+	for i in 6:
+		await r.frames(1)
+		mx = maxf(mx, q.last_physics_ms)
+	r.check(mx >= 5.5, "M1-P4 no que gasta 6 ms no _physics_process aparece em last_physics_ms (max %.2f)" % mx)
+	r.check(q.last_frame_cpu_ms == 0.0 or q.last_frame_cpu_ms >= q.last_process_ms,
+		"M1-P4 frame_cpu_ms (inicio do quadro ate frame_pre_draw) >= script: %.2f >= %.2f" % [q.last_frame_cpu_ms, q.last_process_ms])
+	b.queue_free()
+	await r.frames(2)
+	r.check(q.last_process_ms < 7.0, "M1-P4 sem o no pesado o process volta a cair (%.2f)" % q.last_process_ms)
+	q._acc.clear()
+	q._acc_n = 0
+	for i in 5:
+		q._sample(1.0 / 30.0, 0.004, 0.002)
+	var e := q.perf_extra()
+	r.check(is_equal_approx(float(e["cpu_ms"]), 6.0) and is_equal_approx(float(e["phys_ms"]), 2.0) and e.has("wait_ms"),
+		"M1-P4 cpu_ms = process + fisica (4 + 2 = %.1f), phys_ms %.1f, wait_ms presente" % [e["cpu_ms"], e["phys_ms"]])
+	q._acc.clear()
+	q._acc_n = 0
+
+
+func _test_static_lod_hook() -> void:
+	var saved := q.level
+	q.set_level("alto", false, false)
+	r.check(not q.static_lod_enabled(), "M1-P4 alto: static_lod_enabled() == false (alto igual ao visual atual)")
+	q.set_level("medio", false, false)
+	r.check(not q.static_lod_enabled(), "M1-P4 medio: LOD do cenario desligado")
+	q.set_level("baixo", false, false)
+	r.check(not q.static_lod_enabled(), "M1-P4 baixo: LOD do cenario desligado (ate o art3d medir ganho)")
+	q.set_level("minimo", false, false)
+	r.check(q.static_lod_enabled(), "M1-P4 minimo: LOD do cenario ligado")
+	q.set_level(saved, false, false)
+	q.override = {"lod_static": false}
+	r.check(not q.static_lod_enabled(), "M1-P4 override lod_static=false desliga")
+	q.override = {"lod_static": true}
+	r.check(q.static_lod_enabled(), "M1-P4 override lod_static=true liga")
+	q.override = {}

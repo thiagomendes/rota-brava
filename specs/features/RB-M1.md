@@ -678,6 +678,64 @@ Dados: vila com o bot, aquecimento de 40 s e medição de 60 s por configuraçã
 - tabela de prims e draws.
 - **Pendente de Thiago:** varredura no Redmi e olhar o visual.
 
+### Evidência M1-P4, critérios 6 e 7 (build-qa, 2026-11-29, branch `feature/rb-m1-p4-cpu`)
+- **O que `Performance.TIME_PROCESS` mede.** Probe `game/tests/probe_time_process.gd`, rodado em headless, com 12 quadros por cenário:
+  - (A) `_process` gastando 20 ms: monitor 20,1 ms, quadro real 20,1 ms.
+  - (B) `_process` leve com `max_fps` 10: o monitor **continua em 20,2 ms** com quadros reais de 100 ms. O valor não é do quadro e não inclui a espera da trava.
+  - (C/E) 15 ms num `call_deferred` ou no sinal `process_frame`: aparecem.
+  - (D) 15 ms no `_physics_process`: o `TIME_PHYSICS` continua em 0,1 nos quadros mostrados.
+  - **Conclusão:** o monitor é atualizado em lote. Pelo que sei do `main.cpp` (código não lido nesta sessão), ele publica o **maior** tempo do último segundo, uma vez por segundo, e o probe bate com isso.
+  - Daí o `cpu_ms` de 152–270 ms no menu do Redmi: era o pico de cada segundo (carga, shader, vídeo), não a média por quadro.
+  - Não houve probe no aparelho. A conclusão vem do probe acima e vale para a Godot 4.7.2 em qualquer plataforma.
+- **Medida nova:**
+  - A `Quality` roda primeiro (`process_priority`/`process_physics_priority` = mínimo) e o nó filho `QualityClockEnd` por último (máximo). `Time.get_ticks_usec()` entre os dois dá o tempo de script da thread principal em cada passo.
+  - `cpu_ms` = process + física do quadro, sem espera. `phys_ms` = só a física.
+  - `wait_ms` = `frame_ms − cpu_ms − rcpu_ms`: trava de fps, vsync ou espera da GPU. Só com a medição de render ligada.
+  - O tempo de render na CPU (`rcpu_ms`) e o trabalho dos servidores (física, navegação) fora dos callbacks não entram no `cpu_ms`.
+- **Gancho para o art3d:** `Quality.static_lod_enabled()`. Ordem: override `lod_static` → perfil do nível (`lod_static`) → ligado.
+- **`-SweepPreset lod`:** 4 degraus alternados, `minimo_sem_lod`, `minimo_lod`, `minimo_sem_lod_2` e `minimo_lod_2`, com `lod_static` false/true. Docs atualizados.
+- **Testes:**
+
+| Comando | Resultado |
+|---|---|
+| `bash tools/test.sh quality` | `OK (121 PASS)` |
+| `pwsh tools/tests/android-install.Tests.ps1` | `OK (62 PASS)`; caso 23: preset lod |
+| `bash tools/test.sh` | **`OK (6005 PASS, 0 FALHA(S))`** em 645 s, 0 SCRIPT ERROR |
+
+  - `quality` inclui: nó gastando 8 ms no `_process` → `last_process_ms` 8,01; 6 ms no `_physics_process` → 6,02; sem o nó, cai para 0,01; `cpu_ms` = process + física; gancho `lod_static`.
+- **Pendente de Thiago:** confirmar no aparelho que o `cpu_ms` novo do menu fica abaixo do `frame_ms`.
+
+### Evidência M1-P4 build-qa, rodada 2 (2026-11-29)
+1. **Teste do `cpu_ms` determinístico.** Todas as chamadas de `_sample` no teste passam `physics_s = 0.0`. `bash tools/test.sh quality` rodado 5 vezes seguidas: `OK (125 PASS)` nas 5.
+2. **`lod_static` por perfil:**
+   - `alto`, `medio` e `baixo` com `false`; `minimo` com `true`. Ausente vale false; o override manda.
+   - Testes por nível, incluindo "alto: `static_lod_enabled()` == false".
+   - Mutação com o `alto` em true: `FALHOU (124 PASS, 1)`, justamente nesse teste.
+3. **Nomes honestos** (comentário da `Quality` e `docs/mobile.md`):
+   - `cpu_ms` = script do quadro (`_process` + `_physics_process`). Ficam fora `call_deferred`, fila de mensagens, solver de física, navegação, áudio e render.
+   - **`frame_cpu_ms` novo:** thread principal do início do quadro (primeiro passo de física ou de process) até o `RenderingServer.frame_pre_draw`. Inclui o que o `cpu_ms` deixa de fora, menos áudio e render. Custo: um sinal por quadro.
+   - Em headless o `frame_pre_draw` não chegou a medir nada (valor 0), então o teste só exige `frame_cpu_ms` ≥ `cpu_ms` quando houver medida. O valor real precisa ser conferido no aparelho.
+   - `wait_ms` absorve o resto.
+- **Testes:**
+
+| Comando | Resultado |
+|---|---|
+| `pwsh tools/tests/android-install.Tests.ps1` | `OK (62 PASS)` |
+| `bash tools/test.sh` | **`OK (6009 PASS, 0 FALHA(S))`** em 636 s, 0 SCRIPT ERROR |
+
+### M1-P4 (build-qa) · re-revisão (reviewer): **APROVADO** (2026-11-29)
+- Testes:
+  - `quality` 3 de 3 OK (125 PASS).
+  - `pwsh` 62 PASS.
+  - A mutação `lod_static` no `alto` é pega.
+  - Suíte completa `OK (6009 PASS)`, 0 SCRIPT ERROR.
+- O `TIME_PROCESS` publica o maior tempo do segundo anterior. Isso foi confirmado pelo comportamento.
+- O relógio próprio fica com prioridade `INT_MIN`/`INT_MAX`.
+- O `frame_cpu_ms` vai até `frame_pre_draw`. Ele só vale com o render na thread principal, que é o padrão.
+- **Dívida:** comentar no código que o modelo de thread separada para o render invalida a medida.
+- Integrado em `feature/rb-r1-reorientacao`.
+- **Pendente de Thiago:** confirmar no Redmi que `frame_cpu_ms` fica coerente.
+
 ### Evidência M1-P4 · arte (art3d, 2026-11-29, branch `feature/rb-m1-p4-lod`)
 - **Critério 1, pedaços.** `source_art/environment_v2/wv3_chunks.py` redistribui as mesmas faces do `wv2_static` (antes 8 malhas) em 22 nós:
   - 13 células `c_<i>_<j>` de 20 m. As casas vão inteiras, pela caixa da casa; cada primitiva vai pelo centro da caixa dela; o terreno fino vai por face.
