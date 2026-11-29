@@ -312,6 +312,7 @@ var _touched_shadow := false
 func _on_node_added(n: Node) -> void:
 	if n is Light3D and not n is DirectionalLight3D:
 		_pos_lights.append(n as Light3D)
+
 		# sai da lista ao sair da arvore (vila carregada varias vezes nao acumula luzes mortas)
 		if not n.tree_exiting.is_connected(_on_light_exit):
 			n.tree_exiting.connect(_on_light_exit.bind(n), CONNECT_ONE_SHOT)
@@ -494,7 +495,7 @@ func perf_extra() -> Dictionary:
 func visible_local_lights() -> int:
 	var n := 0
 	for l in _pos_lights:
-		if is_instance_valid(l) and l.is_inside_tree() and l.is_visible_in_tree():
+		if is_instance_valid(l) and l.is_inside_tree() and omni_lit(l):
 			n += 1
 	return n
 
@@ -538,8 +539,10 @@ static func cullable(mi: MeshInstance3D, max_size: float) -> bool:
 	return true
 
 
-## M1-P2 (override max_omni): deixa acesas so as `nmax` OmniLight mais perto da camera; as outras ficam invisiveis
-## (marcadas, voltam quando ficam entre as mais perto). Luz que o jogo apagou por conta propria nao e acesa.
+## M1-P2/M1-P3r2 (max_omni do nivel ou do override): deixa ativas so as `nmax` OmniLight mais perto da camera.
+## NAO mexe em `visible` (canal do jogo: festa, noite, cutscene liga e desliga luzes). A Quality "apaga" zerando o
+## omni_range (luz sem alcance nao toca nenhum objeto) e devolve o alcance original depois. So entram na conta as luzes
+## que o JOGO deixou visiveis; uma luz que o jogo apagou continua apagada, qualquer que seja o nivel.
 func limit_omni(nmax: int) -> void:
 	var cam := get_tree().root.get_camera_3d()
 	var cands: Array[OmniLight3D] = []
@@ -548,23 +551,33 @@ func limit_omni(nmax: int) -> void:
 		if not is_instance_valid(l):
 			continue
 		alive.append(l)
-		var parent := l.get_parent() as Node3D
-		var parent_on := parent == null or parent.is_visible_in_tree()
-		if l is OmniLight3D and l.is_inside_tree() and parent_on and (l.visible or l.has_meta(&"_rb_omni_off")):
+		if l is OmniLight3D and l.is_inside_tree() and l.is_visible_in_tree():
 			cands.append(l as OmniLight3D)
 	_pos_lights = alive
 	var origin := cam.global_position if cam != null else Vector3.ZERO
 	cands.sort_custom(func(a: OmniLight3D, b: OmniLight3D) -> bool:
 		return a.global_position.distance_squared_to(origin) < b.global_position.distance_squared_to(origin))
 	for i in cands.size():
-		var l := cands[i]
-		if i < nmax:
-			if l.has_meta(&"_rb_omni_off"):
-				l.remove_meta(&"_rb_omni_off")
-				l.visible = true
-		elif l.visible:
-			l.visible = false
-			l.set_meta(&"_rb_omni_off", true)
+		_set_omni_active(cands[i], i < nmax)
+	# luz que o jogo apagou: devolve o alcance (fica apagada pelo visible do jogo)
+	for l in alive:
+		if l is OmniLight3D and not l.is_visible_in_tree():
+			_set_omni_active(l as OmniLight3D, true)
+
+
+func _set_omni_active(l: OmniLight3D, on: bool) -> void:
+	if on:
+		if l.has_meta(&"_rb_omni_off"):
+			l.omni_range = float(l.get_meta(&"_rb_omni_off"))
+			l.remove_meta(&"_rb_omni_off")
+	elif not l.has_meta(&"_rb_omni_off"):
+		l.set_meta(&"_rb_omni_off", l.omni_range)
+		l.omni_range = 0.0
+
+
+## Luz local acesa de verdade: visivel pelo jogo e nao cortada pelo max_omni.
+static func omni_lit(l: Light3D) -> bool:
+	return l.is_visible_in_tree() and not l.has_meta(&"_rb_omni_off")
 
 
 ## Estatistica de uma janela de tempos de quadro (s): [fps_medio, fps_minimo, p95_ms].
