@@ -62,6 +62,18 @@ var _acc_n := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# M1-P4: relogio proprio do quadro. A Quality roda PRIMEIRO (_process e _physics_process) e o no QualityClockEnd
+	# por ULTIMO; a diferenca e o tempo de script da thread principal no quadro, sem espera de max_fps/vsync.
+	process_priority = -2147483648
+	process_physics_priority = -2147483648
+	var end := QualityClockEnd.new()
+	end.name = "QualityClockEnd"
+	end.quality = self
+	end.process_mode = Node.PROCESS_MODE_ALWAYS
+	end.process_priority = 2147483647
+	end.process_physics_priority = 2147483647
+	add_child(end)
+	RenderingServer.frame_pre_draw.connect(_on_frame_pre_draw)
 	profiles = load_profiles()
 	var headless := DisplayServer.get_name() == "headless"
 	monitor_enabled = not headless
@@ -110,6 +122,16 @@ func params(lv: String = level) -> Dictionary:
 	if override.has("far"):
 		p["camera_far"] = float(override["far"])
 	return p
+
+
+## M1-P4: gancho do LOD do cenario em pedacos (art3d, feature/rb-m1-p4-lod). Override `lod_static` (true|false)
+## manda; senao o perfil do nivel (`lod_static`: so o minimo liga; alto/medio/baixo false para o alto seguir igual
+## ao visual atual); ausente = desligado. Quem monta o mundo consulta isto.
+func static_lod_enabled() -> bool:
+	if override.has("lod_static"):
+		return bool(override["lod_static"])
+	var v: Variant = params().get("lod_static")
+	return false if v == null else bool(v)
 
 
 func override_path(headless: bool) -> String:
@@ -446,7 +468,7 @@ func info_line() -> String:
 ## Formato da linha (testado): RB_PERF t=<s> fps_avg=<f> fps_min=<f> p95_ms=<f> level=<nivel> scale=<f> scene=<nome>
 ## M1-P2: `extra` acrescenta, nesta ordem, cpu_ms (process), phys_ms, rcpu_ms/rgpu_ms (render do viewport, CPU e GPU;
 ## 0 = o driver nao mediu), draws, prims, objs (medias por quadro), lights (luzes locais visiveis) e fps_cap.
-const PERF_EXTRA_KEYS: Array[String] = ["frame_ms", "cpu_ms", "phys_ms", "rcpu_ms", "rgpu_ms", "draws", "prims", "objs", "lights", "fps_cap"]
+const PERF_EXTRA_KEYS: Array[String] = ["frame_ms", "cpu_ms", "frame_cpu_ms", "wait_ms", "phys_ms", "rcpu_ms", "rgpu_ms", "draws", "prims", "objs", "lights", "fps_cap"]
 
 
 static func format_perf_line(t: float, fps_avg: float, fps_min: float, p95_ms: float, lv: String, scale: float,
@@ -460,20 +482,80 @@ static func format_perf_line(t: float, fps_avg: float, fps_min: float, p95_ms: f
 	return line
 
 
+## M1-P4: Performance.TIME_PROCESS NAO e o tempo do quadro. A Godot (main.cpp) guarda o MAIOR tempo de process do
+## ultimo segundo e so atualiza o monitor uma vez por segundo. Probe (game/tests/probe_time_process.gd, headless):
+## depois de quadros de 20 ms o monitor segue em 20,2 ms com quadros leves de 100 ms (max_fps 10); 15 ms gastos no
+## _physics_process nao aparecem no TIME_PHYSICS na hora. No Redmi, um pico por segundo no menu (carga/shader) virava
+## cpu_ms=258 com frame_ms=35. Agora o tempo vem de Time.get_ticks_usec() entre o primeiro e o ultimo no de cada passo.
+class QualityClockEnd:
+	extends Node
+	var quality: QualityService
+
+	func _process(_d: float) -> void:
+		quality._proc_end()
+
+	func _physics_process(_d: float) -> void:
+		quality._phys_end()
+
+
+var _proc_t0 := 0
+var _phys_t0 := 0
+var _phys_us_acc := 0       # fisica deste quadro (pode haver 0, 1 ou mais passos)
+var last_process_ms := 0.0  # _process de todos os nos no ultimo quadro
+var last_physics_ms := 0.0  # _physics_process de todos os nos no ultimo quadro
+var last_frame_cpu_ms := 0.0  # inicio do quadro ate frame_pre_draw (0 = ainda nao medido)
+var _frame_t0 := 0
+
+
+func _on_frame_pre_draw() -> void:
+	if _frame_t0 > 0:
+		last_frame_cpu_ms = (Time.get_ticks_usec() - _frame_t0) / 1000.0
+	_frame_t0 = 0
+
+
+func _physics_process(_d: float) -> void:
+	_phys_t0 = Time.get_ticks_usec()
+	if _frame_t0 == 0:
+		_frame_t0 = _phys_t0
+
+
+func _phys_end() -> void:
+	_phys_us_acc += Time.get_ticks_usec() - _phys_t0
+
+
+func _proc_end() -> void:
+	last_process_ms = (Time.get_ticks_usec() - _proc_t0) / 1000.0
+	last_physics_ms = _phys_us_acc / 1000.0
+	_phys_us_acc = 0
+
+
 ## M1-P3: media por quadro SEM os quadros de carga. O Redmi mostrava cpu_ms=258 no menu a 28 fps: a janela de 5 s
 ## da abertura somava os quadros de carregamento (segundos de TIME_PROCESS num quadro so). Quadro com delta ou
 ## TIME_PROCESS acima de auto_down.stall_s nao entra em nenhuma media; frame_ms = delta medio dos mesmos quadros.
-func _sample(delta: float, process_s: float = -1.0) -> void:
+## Nomes (M1-P4r2):
+##   cpu_ms       = SCRIPT do quadro: _process + _physics_process de todos os nos (do primeiro ao ultimo no).
+##                  Fica FORA: call_deferred, fila de mensagens, solver de fisica, navegacao, audio e render.
+##   frame_cpu_ms = thread principal do inicio do quadro (primeiro passo de fisica ou de process) ate o
+##                  RenderingServer.frame_pre_draw: inclui o que o cpu_ms deixa de fora, menos audio e render.
+##   wait_ms      = frame_ms - cpu_ms - rcpu_ms: o resto (o que ficou fora do cpu_ms + trava de fps, vsync, GPU).
+##                  So faz sentido com a medicao de render ligada.
+func _sample(delta: float, process_s: float = -1.0, physics_s: float = -1.0) -> void:
 	var stall := float((profiles["auto_down"] as Dictionary)["stall_s"])
 	if process_s < 0.0:
-		process_s = Performance.get_monitor(Performance.TIME_PROCESS)
-	if delta > stall or process_s > stall:
+		process_s = last_process_ms / 1000.0
+	if physics_s < 0.0:
+		physics_s = last_physics_ms / 1000.0
+	if delta > stall or process_s + physics_s > stall:
 		return
 	var rs := RenderingServer
 	var vp := get_tree().root.get_viewport_rid()
-	var s := {"frame_ms": delta * 1000.0, "cpu_ms": process_s * 1000.0,
-		"phys_ms": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
-		"rcpu_ms": (rs.viewport_get_measured_render_time_cpu(vp) + rs.get_frame_setup_time_cpu()) if measure_render else 0.0,
+	var rcpu := (rs.viewport_get_measured_render_time_cpu(vp) + rs.get_frame_setup_time_cpu()) if measure_render else 0.0
+	var cpu := (process_s + physics_s) * 1000.0
+	var s := {"frame_ms": delta * 1000.0, "cpu_ms": cpu,
+		"wait_ms": maxf(0.0, delta * 1000.0 - cpu - rcpu) if measure_render else 0.0,
+		"frame_cpu_ms": last_frame_cpu_ms,
+		"phys_ms": physics_s * 1000.0,
+		"rcpu_ms": rcpu,
 		"rgpu_ms": rs.viewport_get_measured_render_time_gpu(vp) if measure_render else 0.0,
 		"draws": rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"prims": rs.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
@@ -596,6 +678,9 @@ static func frame_stats(frames: PackedFloat32Array) -> Array:
 
 
 func _process(delta: float) -> void:
+	_proc_t0 = Time.get_ticks_usec()
+	if _frame_t0 == 0:
+		_frame_t0 = _proc_t0
 	if _max_omni_cache > 0:
 		_omni_t -= delta
 		if _omni_t <= 0.0:

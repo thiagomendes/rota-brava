@@ -4,25 +4,25 @@
 		"alto": {
 			"scale_3d": null, "scaling_mode": null, "msaa_3d": null, "lod_threshold": null, "max_fps": null,
 			"dir_shadow_size": null, "shadow_filter": null, "dir_shadow_max_distance": null, "dir_shadow_splits": null,
-			"positional_shadows": null, "glow": null, "ssao_ssil": null, "sky_radiance": null, "foliage_range_scale": null, "light_fade_scale": null
+			"positional_shadows": null, "glow": null, "ssao_ssil": null, "sky_radiance": null, "foliage_range_scale": null, "light_fade_scale": null, "lod_static": false
 		},
 		"medio": {
 			"scale_3d": 0.75, "scaling_mode": "fsr", "msaa_3d": 0, "lod_threshold": 2.0, "max_fps": 30,
 			"dir_shadow_size": 2048, "shadow_filter": 0, "dir_shadow_max_distance": 50.0, "dir_shadow_splits": 2,
-			"positional_shadows": false, "glow": true, "ssao_ssil": false, "sky_radiance": 128, "foliage_range_scale": 0.75, "light_fade_scale": 0.75
+			"positional_shadows": false, "glow": true, "ssao_ssil": false, "sky_radiance": 128, "foliage_range_scale": 0.75, "light_fade_scale": 0.75, "lod_static": false
 		},
 		"minimo": {
 			"_doc": "M1-P3: baixo + cortes medidos na varredura do Redmi (GPU no limite): sem sombra do sol, sem grama/flores, sem pos-processamento, 8 OmniLight, folhagem 0,3 (WV2Materials), corte por distancia do cenario fixo desligado (static_cull_m null) ate haver ganho medido.",
 			"scale_3d": 0.5, "scaling_mode": "bilinear", "msaa_3d": 0, "lod_threshold": 8.0, "max_fps": 30,
 			"dir_shadow_size": 1024, "shadow_filter": 0, "dir_shadow_max_distance": 30.0, "dir_shadow_splits": 1,
-			"positional_shadows": false, "glow": false, "ssao_ssil": false, "sky_radiance": 32, "foliage_range_scale": 0.4, "light_fade_scale": 0.4,
+			"positional_shadows": false, "glow": false, "ssao_ssil": false, "sky_radiance": 32, "foliage_range_scale": 0.4, "light_fade_scale": 0.4, "lod_static": true,
 			"sun_shadows": false, "grass": false, "adjustment": false, "max_omni": 8,
 			"static_cull_m": null, "static_cull_max_size": 25.0, "camera_far": null
 		},
 		"baixo": {
 			"scale_3d": 0.5, "scaling_mode": "bilinear", "msaa_3d": 0, "lod_threshold": 4.0, "max_fps": 30,
 			"dir_shadow_size": 1024, "shadow_filter": 0, "dir_shadow_max_distance": 30.0, "dir_shadow_splits": 1,
-			"positional_shadows": false, "glow": false, "ssao_ssil": false, "sky_radiance": 32, "foliage_range_scale": 0.5, "light_fade_scale": 0.5
+			"positional_shadows": false, "glow": false, "ssao_ssil": false, "sky_radiance": 32, "foliage_range_scale": 0.5, "light_fade_scale": 0.5, "lod_static": false
 		}
 	},
 	"detect": {

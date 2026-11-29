@@ -266,6 +266,12 @@ try {
     $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -Perf -PerfSeconds 0 -AdbTimeout 2 -PerfDir '$d/logs'"
     $sw.Stop()
     Check 'adb travado: desiste depois do tempo maximo e segue' ($r.Code -eq 0 -and $r.Out -match 'sem resposta' -and $sw.Elapsed.TotalSeconds -lt 18) $r
+
+    # 23. M1-P4: -SweepPreset lod alterna minimo sem/com lod_static
+    $d = New-Scenario @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'pidof-R52TAB01.txt' = '123' }
+    $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -PerfSweep -SweepPreset lod -SweepWarmup 0 -SweepSeconds 0 -PerfDir '$d/logs'"
+    $pushed = if (Test-Path "$d/pushed.log") { Get-Content "$d/pushed.log" -Raw } else { '' }
+    Check '-SweepPreset lod: 4 degraus minimo alternando lod_static false/true' (([regex]::Matches($pushed, '"level":"minimo"')).Count -eq 4 -and ([regex]::Matches($pushed, '"lod_static":false')).Count -eq 2 -and ([regex]::Matches($pushed, '"lod_static":true')).Count -eq 2 -and $pushed -match '(?s)"label":"minimo_sem_lod".*"label":"minimo_lod"' -and $r.Code -eq 0) $r
 } finally {
     Remove-Item $Tmp -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item Env:RB_STUB_DIR -ErrorAction SilentlyContinue

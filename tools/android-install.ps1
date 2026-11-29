@@ -42,6 +42,7 @@
   pwsh tools/android-install.ps1 -Perf                   # instala, abre e grava as linhas RB_PERF por 5 min
   pwsh tools/android-install.ps1 -Perf -PerfSeconds 600 -All
   pwsh tools/android-install.ps1 -PerfSweep              # instala, roda a escada de cortes na vila e grava a tabela
+  pwsh tools/android-install.ps1 -PerfSweep -SweepPreset lod   # minimo sem e com LOD do cenario (M1-P4)
 #>
 [CmdletBinding()]
 param(
@@ -58,6 +59,7 @@ param(
     [int]$PerfPoll = 5,
     [switch]$PerfSweep,
     [string]$SweepFile = '',
+    [ValidateSet('padrao', 'lod')][string]$SweepPreset = 'padrao',
     [int]$SweepWarmup = 40,
     [int]$SweepSeconds = 60,
     # --- so para testes (tools/tests/android-install.Tests.ps1) ---
@@ -576,6 +578,14 @@ $DefaultSweep = @(
     [ordered]@{ label = 'minimo_far40'; level = 'minimo'; far = 40 },
     [ordered]@{ label = 'minimo_far30'; level = 'minimo'; far = 30 }
 )
+# M1-P4: -SweepPreset lod compara o minimo sem e com o LOD do cenario em pedacos (chave lod_static, lida pela Quality
+# em static_lod_enabled()). Duas rodadas alternadas para ver o ruido entre medidas iguais.
+$LodSweep = @(
+    [ordered]@{ label = 'minimo_sem_lod'; level = 'minimo'; lod_static = $false },
+    [ordered]@{ label = 'minimo_lod'; level = 'minimo'; lod_static = $true },
+    [ordered]@{ label = 'minimo_sem_lod_2'; level = 'minimo'; lod_static = $false },
+    [ordered]@{ label = 'minimo_lod_2'; level = 'minimo'; lod_static = $true }
+)
 function Get-SweepStats([string[]]$rows, [int]$fromT) {
     $use = @($rows | Where-Object { $_ -cmatch '^RB_PERF t=(\d+)' -and [int]$Matches[1] -gt $fromT })
     $val = { param($k) @($use | ForEach-Object { if ($_ -match " $k=([\d.]+)") { [double]$Matches[1] } }) }
@@ -589,7 +599,7 @@ function Get-SweepStats([string[]]$rows, [int]$fromT) {
 function Format-Cell($v, [string]$fmt = '{0:N1}') { if ($null -eq $v) { return '-' }; return ($fmt -f $v) }
 if ($PerfSweep) {
     $okDev = @($summary | Where-Object { $_.Result -like 'ok*' })
-    $configs = if ($SweepFile) { @((Get-Content $SweepFile -Raw | ConvertFrom-Json)) } else { $DefaultSweep }
+    $configs = if ($SweepFile) { @((Get-Content $SweepFile -Raw | ConvertFrom-Json)) } elseif ($SweepPreset -eq 'lod') { $LodSweep } else { $DefaultSweep }
     $logs = if ($PerfDir) { $PerfDir } else { Join-Path $Root 'logs' }; New-Item -ItemType Directory -Force -Path $logs | Out-Null
     $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
     $total = $configs.Count * ($SweepWarmup + $SweepSeconds + 5)
