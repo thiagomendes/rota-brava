@@ -19,7 +19,7 @@ extends Node
 signal level_changed(level: String)
 
 const PROFILES := "res://systems/quality/quality_profiles.json"
-const LEVELS: Array[String] = ["baixo", "medio", "alto"]
+const LEVELS: Array[String] = ["minimo", "baixo", "medio", "alto"]
 const META := &"_rb_quality_orig"
 const SECTION := "video"
 
@@ -54,6 +54,7 @@ static var dev_start := ""
 static var dev_bot := false
 var _pos_lights: Array[Light3D] = []
 var _omni_t := 0.0
+var _max_omni_cache := 0
 ## Acumulado da janela de 5 s para a linha RB_PERF (ms por quadro e contagens do quadro).
 var _acc := {}
 var _acc_n := 0
@@ -106,6 +107,8 @@ func params(lv: String = level) -> Dictionary:
 		p["sun_shadows"] = false
 	if override.has("grass") and not bool(override["grass"]):
 		p["grass"] = false
+	if override.has("far"):
+		p["camera_far"] = float(override["far"])
 	return p
 
 
@@ -239,8 +242,10 @@ func set_level(lv: String, manual: bool = false, save: bool = true) -> void:
 		_save()
 	_apply_global()
 	_apply_tree(get_tree().root)
-	if not override.has("max_omni"):
-		limit_omni(1 << 30)  # sem limite: devolve as luzes que um override anterior apagou
+	if _max_omni_cache <= 0:
+		limit_omni(1 << 30)  # sem limite: devolve as luzes que um nivel/override anterior apagou
+	else:
+		limit_omni(_max_omni_cache)
 	_reset_window()
 	level_changed.emit(level)
 
@@ -281,6 +286,8 @@ func _apply_global() -> void:
 	vp.msaa_3d = int(_pick(p, "msaa_3d", o["msaa_3d"])) as Viewport.MSAA
 	vp.mesh_lod_threshold = float(_pick(p, "lod_threshold", o["lod_threshold"]))
 	Engine.max_fps = int(_pick(p, "max_fps", o["max_fps"]))
+	var mo: Variant = override.get("max_omni", p.get("max_omni"))
+	_max_omni_cache = int(mo) if mo != null else 0
 	_apply_foliage_density()
 	# Sombra direcional: so chama o RenderingServer quando o nivel pede (alto nao toca no atlas).
 	if p.get("dir_shadow_size") != null:
@@ -305,10 +312,11 @@ var _touched_shadow := false
 func _on_node_added(n: Node) -> void:
 	if n is Light3D and not n is DirectionalLight3D:
 		_pos_lights.append(n as Light3D)
+
 		# sai da lista ao sair da arvore (vila carregada varias vezes nao acumula luzes mortas)
 		if not n.tree_exiting.is_connected(_on_light_exit):
 			n.tree_exiting.connect(_on_light_exit.bind(n), CONNECT_ONE_SHOT)
-	if n is WorldEnvironment or n is Light3D or n is MultiMeshInstance3D:
+	if n is WorldEnvironment or n is Light3D or n is MultiMeshInstance3D or n is Camera3D or _is_static_piece(n):
 		_apply_node_deferred.call_deferred(n)
 
 
@@ -371,6 +379,22 @@ func apply_node(n: Node) -> void:
 		# luzes locais com corte por distancia (79 visiveis na vila): o nivel encurta o corte
 		if bool(ol["fade"]):
 			l3.distance_fade_begin = float(ol["begin"]) * float(_pick(p, "light_fade_scale", 1.0))
+	elif n is Camera3D:
+		var c := n as Camera3D
+		if not n.has_meta(META):
+			n.set_meta(META, {"far": c.far})
+		c.far = minf(float(n.get_meta(META)["far"]), float(_pick(p, "camera_far", n.get_meta(META)["far"])))
+	elif n is MeshInstance3D and _is_static_piece(n):
+		var mi := n as MeshInstance3D
+		if not n.has_meta(META):
+			n.set_meta(META, {"end": mi.visibility_range_end})
+		var o_end := float(n.get_meta(META)["end"])
+		var cull: Variant = p.get("static_cull_m")
+		if cull == null or not cullable(mi, float(_pick(p, "static_cull_max_size", 25.0))):
+			mi.visibility_range_end = o_end
+		else:
+			mi.visibility_range_end = float(cull) if o_end <= 0.0 else minf(o_end, float(cull))
+			mi.visibility_range_end_margin = 4.0
 	elif n is MultiMeshInstance3D:
 		var g := n as GeometryInstance3D
 		if not n.has_meta(META):
@@ -422,7 +446,7 @@ func info_line() -> String:
 ## Formato da linha (testado): RB_PERF t=<s> fps_avg=<f> fps_min=<f> p95_ms=<f> level=<nivel> scale=<f> scene=<nome>
 ## M1-P2: `extra` acrescenta, nesta ordem, cpu_ms (process), phys_ms, rcpu_ms/rgpu_ms (render do viewport, CPU e GPU;
 ## 0 = o driver nao mediu), draws, prims, objs (medias por quadro), lights (luzes locais visiveis) e fps_cap.
-const PERF_EXTRA_KEYS: Array[String] = ["cpu_ms", "phys_ms", "rcpu_ms", "rgpu_ms", "draws", "prims", "objs", "lights", "fps_cap"]
+const PERF_EXTRA_KEYS: Array[String] = ["frame_ms", "cpu_ms", "phys_ms", "rcpu_ms", "rgpu_ms", "draws", "prims", "objs", "lights", "fps_cap"]
 
 
 static func format_perf_line(t: float, fps_avg: float, fps_min: float, p95_ms: float, lv: String, scale: float,
@@ -436,10 +460,18 @@ static func format_perf_line(t: float, fps_avg: float, fps_min: float, p95_ms: f
 	return line
 
 
-func _sample() -> void:
+## M1-P3: media por quadro SEM os quadros de carga. O Redmi mostrava cpu_ms=258 no menu a 28 fps: a janela de 5 s
+## da abertura somava os quadros de carregamento (segundos de TIME_PROCESS num quadro so). Quadro com delta ou
+## TIME_PROCESS acima de auto_down.stall_s nao entra em nenhuma media; frame_ms = delta medio dos mesmos quadros.
+func _sample(delta: float, process_s: float = -1.0) -> void:
+	var stall := float((profiles["auto_down"] as Dictionary)["stall_s"])
+	if process_s < 0.0:
+		process_s = Performance.get_monitor(Performance.TIME_PROCESS)
+	if delta > stall or process_s > stall:
+		return
 	var rs := RenderingServer
 	var vp := get_tree().root.get_viewport_rid()
-	var s := {"cpu_ms": Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+	var s := {"frame_ms": delta * 1000.0, "cpu_ms": process_s * 1000.0,
 		"phys_ms": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
 		"rcpu_ms": (rs.viewport_get_measured_render_time_cpu(vp) + rs.get_frame_setup_time_cpu()) if measure_render else 0.0,
 		"rgpu_ms": rs.viewport_get_measured_render_time_gpu(vp) if measure_render else 0.0,
@@ -463,13 +495,54 @@ func perf_extra() -> Dictionary:
 func visible_local_lights() -> int:
 	var n := 0
 	for l in _pos_lights:
-		if is_instance_valid(l) and l.is_inside_tree() and l.is_visible_in_tree():
+		if is_instance_valid(l) and l.is_inside_tree() and omni_lit(l):
 			n += 1
 	return n
 
 
-## M1-P2 (override max_omni): deixa acesas so as `nmax` OmniLight mais perto da camera; as outras ficam invisiveis
-## (marcadas, voltam quando ficam entre as mais perto). Luz que o jogo apagou por conta propria nao e acesa.
+## M1-P3: grupos que NUNCA somem por corte de distancia (objetos e caminhos de missao). Pecas sob um no nesses
+## grupos, ou sob o no "Props" da vila (pecas de missao wv3_*), ficam fora. Ver cullable().
+const KEEP_GROUPS: Array[StringName] = [&"rb_keep_visible", &"ep01_interactables", &"ep01v3_clue"]
+
+
+## Peca do cenario fixo da vila (filho de VillageWorld/Static): candidata ao corte por distancia do nivel.
+static func _is_static_piece(n: Node) -> bool:
+	if not (n is MeshInstance3D):
+		return false
+	var parent := n.get_parent()
+	return parent != null and String(parent.name) == "Static" and parent.get_parent() is VillageWorld
+
+
+## Pode sumir pela distancia: peca pequena (maior lado do AABB < max_size m; chao, ruas, praca, terreno e agua sao
+## grandes e nunca somem), nenhum ancestral em KEEP_GROUPS nem sob "Props", e sem marcador de missao em cima (XZ).
+static func cullable(mi: MeshInstance3D, max_size: float) -> bool:
+	var a := mi.get_aabb()
+	if maxf(a.size.x, maxf(a.size.y, a.size.z)) * mi.global_transform.basis.get_scale().x >= max_size:
+		return false
+	var n: Node = mi
+	while n != null:
+		for g in KEEP_GROUPS:
+			if n.is_in_group(g):
+				return false
+		if String(n.name) == "Props":
+			return false
+		if n is VillageWorld:
+			# peca que cobre (em XZ) um marcador de missao e caminho/lugar jogavel (ex.: farol do M7): nunca some
+			var box := mi.global_transform * mi.get_aabb()
+			var markers := n.get_node_or_null(^"Markers")
+			if markers != null:
+				for mk in markers.get_children():
+					var pos := (mk as Node3D).global_position
+					if box.grow(0.5).has_point(Vector3(pos.x, box.get_center().y, pos.z)):
+						return false
+		n = n.get_parent()
+	return true
+
+
+## M1-P2/M1-P3r2 (max_omni do nivel ou do override): deixa ativas so as `nmax` OmniLight mais perto da camera.
+## NAO mexe em `visible` (canal do jogo: festa, noite, cutscene liga e desliga luzes). A Quality "apaga" zerando o
+## omni_range (luz sem alcance nao toca nenhum objeto) e devolve o alcance original depois. So entram na conta as luzes
+## que o JOGO deixou visiveis; uma luz que o jogo apagou continua apagada, qualquer que seja o nivel.
 func limit_omni(nmax: int) -> void:
 	var cam := get_tree().root.get_camera_3d()
 	var cands: Array[OmniLight3D] = []
@@ -478,23 +551,33 @@ func limit_omni(nmax: int) -> void:
 		if not is_instance_valid(l):
 			continue
 		alive.append(l)
-		var parent := l.get_parent() as Node3D
-		var parent_on := parent == null or parent.is_visible_in_tree()
-		if l is OmniLight3D and l.is_inside_tree() and parent_on and (l.visible or l.has_meta(&"_rb_omni_off")):
+		if l is OmniLight3D and l.is_inside_tree() and l.is_visible_in_tree():
 			cands.append(l as OmniLight3D)
 	_pos_lights = alive
 	var origin := cam.global_position if cam != null else Vector3.ZERO
 	cands.sort_custom(func(a: OmniLight3D, b: OmniLight3D) -> bool:
 		return a.global_position.distance_squared_to(origin) < b.global_position.distance_squared_to(origin))
 	for i in cands.size():
-		var l := cands[i]
-		if i < nmax:
-			if l.has_meta(&"_rb_omni_off"):
-				l.remove_meta(&"_rb_omni_off")
-				l.visible = true
-		elif l.visible:
-			l.visible = false
-			l.set_meta(&"_rb_omni_off", true)
+		_set_omni_active(cands[i], i < nmax)
+	# luz que o jogo apagou: devolve o alcance (fica apagada pelo visible do jogo)
+	for l in alive:
+		if l is OmniLight3D and not l.is_visible_in_tree():
+			_set_omni_active(l as OmniLight3D, true)
+
+
+func _set_omni_active(l: OmniLight3D, on: bool) -> void:
+	if on:
+		if l.has_meta(&"_rb_omni_off"):
+			l.omni_range = float(l.get_meta(&"_rb_omni_off"))
+			l.remove_meta(&"_rb_omni_off")
+	elif not l.has_meta(&"_rb_omni_off"):
+		l.set_meta(&"_rb_omni_off", l.omni_range)
+		l.omni_range = 0.0
+
+
+## Luz local acesa de verdade: visivel pelo jogo e nao cortada pelo max_omni.
+static func omni_lit(l: Light3D) -> bool:
+	return l.is_visible_in_tree() and not l.has_meta(&"_rb_omni_off")
 
 
 ## Estatistica de uma janela de tempos de quadro (s): [fps_medio, fps_minimo, p95_ms].
@@ -513,11 +596,11 @@ static func frame_stats(frames: PackedFloat32Array) -> Array:
 
 
 func _process(delta: float) -> void:
-	if override.has("max_omni"):
+	if _max_omni_cache > 0:
 		_omni_t -= delta
 		if _omni_t <= 0.0:
 			_omni_t = 0.5
-			limit_omni(int(override["max_omni"]))
+			limit_omni(_max_omni_cache)
 	if monitor_enabled:
 		feed(delta)
 
@@ -526,7 +609,7 @@ func _process(delta: float) -> void:
 func feed(delta: float) -> void:
 	_clock += delta
 	_frames.append(delta)
-	_sample()
+	_sample(delta)
 	_log_t += delta
 	if _log_t >= float(profiles["perf_log"]["every_s"]):
 		var s := frame_stats(_frames)

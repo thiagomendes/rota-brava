@@ -28,6 +28,9 @@ func run(runner) -> void:
 	await _test_override_applied()
 	_test_perf_extra()
 	_test_override_expiry()
+	_test_cpu_ms()
+	await _test_minimo()
+	await _test_festa_lights()
 	await _test_lights_list()
 	q.source = saved_source
 	q.set_level(saved_level, false, false)
@@ -41,11 +44,11 @@ func _hw(os_name: String, gpu: String, cores: int = 8, screen := Vector2i(2560, 
 func _test_detect() -> void:
 	var p := q.profiles
 	var cases := [
-		[_hw("Android", "Mali-G57 MC2"), "baixo", "Redmi Pad 2 (Mali-G57 MC2)"],
+		[_hw("Android", "Mali-G57 MC2"), "minimo", "Redmi Pad 2 (Mali-G57 MC2)"],
 		[_hw("Android", "Mali-G57"), "baixo", "Mali-G57 sem contagem"],
-		[_hw("Android", "Mali-G68 MC4"), "baixo", "Mali-G68 MC4"],
+		[_hw("Android", "Mali-G68 MC4"), "baixo", "Mali-G68 MC4 (linha media)"],
 		[_hw("Android", "Mali-G68 MC6"), "medio", "Mali-G68 MC6"],
-		[_hw("Android", "Mali-G52 MC2"), "baixo", "Mali-G52"],
+		[_hw("Android", "Mali-G52 MC2"), "minimo", "Mali-G52 MC2"],
 		[_hw("Android", "PowerVR Rogue GE8320"), "baixo", "PowerVR"],
 		[_hw("Android", "Adreno (TM) 610"), "baixo", "Adreno 610"],
 		[_hw("Android", "Adreno (TM) 506"), "baixo", "Adreno 506"],
@@ -54,12 +57,14 @@ func _test_detect() -> void:
 		[_hw("Android", "Samsung Xclipse 540"), "alto", "Galaxy Tab S10 FE (Xclipse 540)"],
 		[_hw("iOS", "Apple A15 GPU", 6, Vector2i(1170, 2532)), "alto", "iPhone"],
 		[_hw("Android", "Samsung Xclipse 540", 4), "medio", "GPU boa com 4 nucleos desce um"],
-		[_hw("Android", "Mali-G57 MC2", 4), "baixo", "nunca abaixo de baixo"],
+		[_hw("Android", "Mali-G57 MC2", 4), "minimo", "nunca abaixo de minimo"],
 		[_hw("Android", "Adreno (TM) 740", 8, Vector2i(3000, 2000)), "medio", "tela acima de 4,5 Mpx desce um"],
 		[_hw("Android", "Adreno (TM) 642L"), "medio", "Adreno 642L (letra depois do numero)"],
 		[_hw("Android", "PowerVR B-Series BXM-8-256"), "baixo", "PowerVR B-Series"],
 		[_hw("Android", "Mali-G610 MC6"), "medio", "Mali-G610 MC6"],
-		[_hw("Android", "Mali-G615 MC2"), "baixo", "Mali-G615 MC2"],
+		[_hw("Android", "Mali-G615 MC2"), "baixo", "Mali-G615 MC2 (linha media)"],
+		[_hw("Android", "Mali-G52"), "baixo", "Mali-G52 sem contagem"],
+		[_hw("Android", "Mali-G51 MC1"), "minimo", "Mali-G51 MC1"],
 		[_hw("Windows", "Mali-G57 MC2", 2), "alto", "desktop e sempre alto"],
 		[_hw("Linux", "llvmpipe (LLVM 15.0.7, 256 bits)", 4), "alto", "Linux desktop"],
 	]
@@ -98,7 +103,8 @@ func _snap(root: Node) -> Dictionary:
 			var d := n as DirectionalLight3D
 			out[k] = [d.shadow_enabled, d.directional_shadow_max_distance, d.directional_shadow_mode, d.directional_shadow_blend_splits]
 		elif n is Light3D:
-			out[k] = [(n as Light3D).shadow_enabled, (n as Light3D).distance_fade_begin]
+			out[k] = [(n as Light3D).shadow_enabled, (n as Light3D).distance_fade_begin, QualityService.omni_lit(n as Light3D),
+				(n as OmniLight3D).omni_range if n is OmniLight3D else 0.0]
 		elif n is MultiMeshInstance3D:
 			out[k] = [(n as GeometryInstance3D).visibility_range_end]
 	return out
@@ -355,7 +361,7 @@ func _test_override_applied() -> void:
 	# conta em toda a arvore: outra cena de teste ainda viva tambem tem OmniLight (as 8 mais perto podem ser dela)
 	var lit := 0
 	for n in r.tree.root.find_children("*", "OmniLight3D", true, false):
-		lit += int((n as OmniLight3D).is_visible_in_tree())
+		lit += int(QualityService.omni_lit(n as OmniLight3D))
 	r.check(is_equal_approx(vp.scaling_3d_scale, 0.35) and Engine.max_fps == 20, "M1-P2 override: escala 0,35 e max_fps 20")
 	r.check(not sun.shadow_enabled and not grass.visible and not env.glow_enabled and not env.adjustment_enabled,
 		"M1-P2 override: sol sem sombra, grama oculta, sem pos-processamento")
@@ -365,7 +371,7 @@ func _test_override_applied() -> void:
 	q.set_level("baixo", false, false)
 	lit = 0
 	for l in omnis:
-		lit += int(l.visible)
+		lit += int(QualityService.omni_lit(l))
 	r.check(sun.shadow_enabled and grass.visible and env.adjustment_enabled and lit == omnis.size()
 		and is_equal_approx(vp.scaling_3d_scale, 0.5) and Engine.max_fps == 30 and is_equal_approx(WV2Materials.foliage_density, 0.6),
 		"M1-P2 override removido: tudo volta ao baixo (%d omni)" % lit)
@@ -438,3 +444,133 @@ func _test_lights_list() -> void:
 		await r.frames(1)
 	r.check(sizes[0] > base and sizes[0] == sizes[1] and sizes[1] == sizes[2] and q._pos_lights.size() == base,
 		"M1-P2r2 lista de luzes nao cresce ao carregar a vila 3 vezes (%d -> %s -> %d)" % [base, sizes, q._pos_lights.size()])
+
+
+## M1-P3: cpu_ms = media por quadro de TIME_PROCESS (s) x 1000, sem quadros de carga; frame_ms = delta medio.
+func _test_cpu_ms() -> void:
+	q._acc.clear()
+	q._acc_n = 0
+	for i in 10:
+		q._sample(1.0 / 30.0, 0.008)
+	q._sample(2.5, 0.004)   # quadro de carga (delta longo): fora
+	q._sample(1.0 / 30.0, 1.9)  # quadro com 1,9 s de process (carregamento sincrono): fora
+	var e := q.perf_extra()
+	r.check(is_equal_approx(float(e["cpu_ms"]), 8.0) and q._acc_n == 10, "M1-P3 cpu_ms = 8,0 ms (10 quadros de 8 ms; cargas fora): %.2f" % e["cpu_ms"])
+	r.check(absf(float(e["frame_ms"]) - 33.33) < 0.01, "M1-P3 frame_ms = delta medio 33,3 ms: %.2f" % e["frame_ms"])
+	q._acc.clear()
+	q._acc_n = 0
+
+
+func _test_minimo() -> void:
+	var p := q.params("minimo")
+	r.check(p["sun_shadows"] == false and p["grass"] == false and p["glow"] == false and p["adjustment"] == false
+		and int(p["max_omni"]) == 8 and is_equal_approx(q.foliage_density_for("minimo"), 0.3) and is_equal_approx(float(p["scale_3d"]), 0.5),
+		"M1-P3 perfil minimo: sem sombra do sol, sem grama, sem pos, 8 omni, folhagem 0,3, escala 0,5")
+	# descida automatica chega no minimo
+	var old_monitor := q.monitor_enabled
+	q.monitor_enabled = false
+	q.playing_check = func() -> bool: return true
+	q.source = "auto"
+	q.auto_checked = false
+	q._warm_t = 99.0
+	q._scene_t = 99.0
+	q.set_level("baixo", false, false)
+	q.source = "auto"
+	_feed(12.0, 25.0)
+	r.check(q.level == "minimo", "M1-P3 descida automatica baixo -> minimo (%s)" % q.level)
+	q.playing_check = Callable()
+	q.monitor_enabled = old_monitor
+	# corte por distancia na vila sem tocar no que e de missao
+	var world := (load(WORLD) as PackedScene).instantiate() as VillageWorld
+	r.tree.root.add_child(world)
+	var cam := Camera3D.new()
+	cam.far = 4000.0
+	world.add_child(cam)
+	await r.frames(2)
+	var sun := world.get_node(^"Sun") as DirectionalLight3D
+	var grass := world.find_child("grass_tuft", true, false) as MultiMeshInstance3D
+	r.check(not sun.shadow_enabled and not grass.visible, "M1-P3 minimo na vila: sol sem sombra e grama oculta")
+	var culled := 0
+	var big_kept := true
+	for mi: MeshInstance3D in world.get_node(^"Static").find_children("*", "MeshInstance3D", false, false):
+		if mi.visibility_range_end > 0.0:
+			culled += 1
+		var a := mi.get_aabb()
+		if maxf(a.size.x, maxf(a.size.y, a.size.z)) >= 25.0 and mi.visibility_range_end > 0.0:
+			big_kept = false
+	r.check(big_kept, "M1-P3 minimo: chao/ruas/praca (>= 25 m) nunca tem corte (%d pecas reais cortadas)" % culled)
+	var props_ok := true
+	for g: GeometryInstance3D in world.get_node(^"Props").find_children("*", "GeometryInstance3D", true, false):
+		props_ok = props_ok and g.visibility_range_end == 0.0
+	r.check(props_ok, "M1-P3 minimo: pecas de missao (Props) sem corte por distancia")
+	# peca marcada como de missao (grupo) nunca entra no corte, mesmo pequena
+	# peca pequena de cenario sem marcador em cima: entra no corte; com o grupo rb_keep_visible, sai
+	var lv_min: Dictionary = (q.profiles["levels"] as Dictionary)["minimo"]
+	lv_min["static_cull_m"] = 45.0  # desligado no perfil (sem ganho medido); ligado so aqui para provar o mecanismo
+	var small := MeshInstance3D.new()
+	small.mesh = BoxMesh.new()
+	world.get_node(^"Static").add_child(small)
+	small.global_position = Vector3(500, 0, 500)
+	await r.frames(1)
+	r.check(is_equal_approx(small.visibility_range_end, 45.0), "M1-P3 peca pequena de cenario some a 45 m no minimo (%.1f)" % small.visibility_range_end)
+	small.add_to_group(&"rb_keep_visible")
+	q.apply_node(small)
+	r.check(small.visibility_range_end == 0.0, "M1-P3 peca no grupo rb_keep_visible sai do corte")
+	small.free()
+	lv_min["static_cull_m"] = null
+	r.check(q.params("minimo")["static_cull_m"] == null, "M1-P3r2 corte por distancia desligado no perfil minimo")
+	# marcadores de missao: a peca de cenario sob cada um (raio para baixo) nunca e cortada
+	var under_ok := true
+	var checked := 0
+	for mk: Node in world.get_node(^"Markers").get_children():
+		var m3 := mk as Node3D
+		for mi: MeshInstance3D in world.get_node(^"Static").find_children("*", "MeshInstance3D", false, false):
+			var box := mi.global_transform * mi.get_aabb()
+			var pxz := Vector3(m3.global_position.x, box.get_center().y, m3.global_position.z)
+			if box.grow(0.01).has_point(pxz):
+				checked += 1
+				if mi.visibility_range_end > 0.0:
+					under_ok = false
+	r.check(under_ok and checked > 0, "M1-P3 cenario sob os pontos de missao (%d pares marcador x peca) nunca e cortado" % checked)
+	# far da camera por override
+	q.override = {"far": 40.0}
+	q.set_level("minimo", false, false)
+	r.check(is_equal_approx(cam.far, 40.0), "M1-P3 override far=40 encurta a camera")
+	q.override = {}
+	q.set_level("alto", false, false)
+	r.check(is_equal_approx(cam.far, 4000.0) and sun.shadow_enabled and grass.visible, "M1-P3 minimo -> alto devolve far, sombra e grama")
+	var none := true
+	for mi: MeshInstance3D in world.get_node(^"Static").find_children("*", "MeshInstance3D", false, false):
+		none = none and mi.visibility_range_end == 0.0
+	r.check(none, "M1-P3 alto: nenhum corte por distancia no cenario")
+	world.queue_free()
+	await r.frames(1)
+
+
+## M1-P3r2: luz que o jogo apaga (festa acaba) nao volta acesa pela Quality.
+func _test_festa_lights() -> void:
+	var world := (load(WORLD) as PackedScene).instantiate() as VillageWorld
+	r.tree.root.add_child(world)
+	await r.frames(2)
+	r.check(world.festa_lights.size() > 0, "M1-P3r2 vila tem %d luzes de festa" % world.festa_lights.size())
+	q.set_level("minimo", false, false)
+	world.set_festival(true)
+	q.limit_omni(8)
+	var lit_on := 0
+	for l in world.festa_lights:
+		lit_on += int(QualityService.omni_lit(l))
+	r.check(lit_on <= 8, "M1-P3r2 festa ligada no minimo: no maximo 8 omni contando as da festa (%d da festa)" % lit_on)
+	world.set_festival(false)
+	q.limit_omni(8)
+	q.limit_omni(8)
+	var lit := 0
+	for l in world.festa_lights:
+		lit += int(l.is_visible_in_tree())
+	r.check(lit == 0, "M1-P3r2 festa liga, festa desliga, minimo: nenhuma luz da festa acesa (%d)" % lit)
+	q.set_level("alto", false, false)
+	lit = 0
+	for l in world.festa_lights:
+		lit += int(l.is_visible_in_tree())
+	r.check(lit == 0, "M1-P3r2 de volta ao alto, as luzes da festa seguem apagadas como o jogo deixou (%d)" % lit)
+	world.queue_free()
+	await r.frames(1)

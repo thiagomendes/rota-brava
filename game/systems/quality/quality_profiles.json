@@ -11,6 +11,14 @@
 			"dir_shadow_size": 2048, "shadow_filter": 0, "dir_shadow_max_distance": 50.0, "dir_shadow_splits": 2,
 			"positional_shadows": false, "glow": true, "ssao_ssil": false, "sky_radiance": 128, "foliage_range_scale": 0.75, "light_fade_scale": 0.75
 		},
+		"minimo": {
+			"_doc": "M1-P3: baixo + cortes medidos na varredura do Redmi (GPU no limite): sem sombra do sol, sem grama/flores, sem pos-processamento, 8 OmniLight, folhagem 0,3 (WV2Materials), corte por distancia do cenario fixo desligado (static_cull_m null) ate haver ganho medido.",
+			"scale_3d": 0.5, "scaling_mode": "bilinear", "msaa_3d": 0, "lod_threshold": 8.0, "max_fps": 30,
+			"dir_shadow_size": 1024, "shadow_filter": 0, "dir_shadow_max_distance": 30.0, "dir_shadow_splits": 1,
+			"positional_shadows": false, "glow": false, "ssao_ssil": false, "sky_radiance": 32, "foliage_range_scale": 0.4, "light_fade_scale": 0.4,
+			"sun_shadows": false, "grass": false, "adjustment": false, "max_omni": 8,
+			"static_cull_m": null, "static_cull_max_size": 25.0, "camera_far": null
+		},
 		"baixo": {
 			"scale_3d": 0.5, "scaling_mode": "bilinear", "msaa_3d": 0, "lod_threshold": 4.0, "max_fps": 30,
 			"dir_shadow_size": 1024, "shadow_filter": 0, "dir_shadow_max_distance": 30.0, "dir_shadow_splits": 1,
@@ -20,7 +28,8 @@
 	"detect": {
 		"_doc": "Primeira regra que casar (regex no nome da GPU, sem diferenciar maiusculas). Desktop e sempre alto. GPU de celular sem regra = default_mobile. Depois: menos de min_cores nucleos de CPU ou tela com mais de big_screen_px pixels desce um nivel cada (nunca abaixo de baixo).",
 		"rules": [
-			{"match": "Mali-G[5-6][0-9]{1,2}.*MC[1-4](?![0-9])", "level": "baixo", "why": "Mali-G5x/G6x/G6xx com 1 a 4 nucleos"},
+			{"match": "Mali-G5[0-9](?![0-9]).*MC[1-4](?![0-9])", "level": "minimo", "why": "Mali-G5x de entrada (G51/G52/G57) com 1 a 4 nucleos (M1-P3)"},
+			{"match": "Mali-G[5-6][0-9]{1,2}.*MC[1-4](?![0-9])", "level": "baixo", "why": "Mali-G6x/G6xx com 1 a 4 nucleos"},
 			{"match": "Mali-G[5-6][0-9]{1,2}.*MC[0-9]", "level": "medio", "why": "Mali-G5x/G6x/G6xx com mais nucleos"},
 			{"match": "Mali-G[5-6][0-9](?![0-9])", "level": "baixo", "why": "Mali-G5x/G6x sem contagem de nucleos"},
 			{"match": "Mali-G[5-6][0-9]{2}(?![0-9])", "level": "medio", "why": "Mali-G6xx sem contagem de nucleos"},
