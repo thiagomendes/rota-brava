@@ -53,7 +53,7 @@
   - G28b integrado: árvore E (galhos + placas recortadas) no jogo, −33% tris, revisão APROVADO COM RESSALVAS; pendente de Thiago: visual no jogo (copa perto da câmera no trio) e densidade 0,6 no tablet.
   - G29, G30, G31 (+G31b boias), G32 (varal: pontilhado e passagem), G28b (+fix M7) integrados; suíte da integração `OK (5976 PASS)` em `cd011df`. Pendente de Thiago: jogar o APK.
   - G30 (gestos de fala) integrado: `look_far` = "apontar longe" (decisão de Thiago), `explain` sem estalo, re-revisão APROVADO COM RESSALVAS.
-  - M1-I2, M1-P1, P1b, P1c e P2 integrados (níveis de qualidade, `-Perf`, `-PerfSweep` com override de validade). Medição real no Redmi: vila 11–14 fps no `baixo`. Pendente de Thiago: rodar `-PerfSweep` no Redmi (e no Galaxy quando der) e mandar `logs/sweep-*`; depois decidir nível `minimo`.
+  - M1-I2, M1-P1/P1b/P1c/P2/P3 integrados (níveis alto/medio/baixo/minimo; Redmi Pad 2 → minimo; `-Perf`, `-PerfSweep`). Varredura real: GPU-bound, vila 11,5 fps no `baixo`. Suíte `OK (5997 PASS)` em `8d56c73`. Pendente de Thiago: `-PerfSweep` com a escada do `minimo` e julgar o visual. Dívida: dividir malhas do `wv2_static` (art3d) para o corte por distância.
   - G18: varal do M2.
   - G19 e G19b: ações no jogo revisadas e integradas (pausa congela, sem mágica na troca de herói). Lente do M7 na parede da galeria (decisão de Thiago).
   - G21: Lumi aprovado por Thiago. G21i (plano na abertura) revisado e integrado; falas novas pendentes para o lote de 28/11; G23 (pés) revisado e integrado (dívida: build do cabelo do Lumi não determinístico).
