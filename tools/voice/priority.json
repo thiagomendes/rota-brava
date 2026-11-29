@@ -1,6 +1,6 @@
 {
  "_doc": "Ordem de gravacao do gen_v3.py (decisao de Thiago, G25): as chaves listadas aqui saem primeiro, na ordem dos lotes e, dentro de cada lote, na ordem da lista; o resto segue a ordem de jogo (priority() do gen_v3.py). Chave que ja tem take atual nao e gerada de novo.",
- "batch": "2026-11-28T08:20Z",
+ "batch": "2026-11-29T00:00Z",
  "first": [
   {
    "lote": "G21i Lumi",

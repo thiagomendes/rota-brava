@@ -18,16 +18,21 @@ import gemini_tts as g  # noqa: E402
 import gen_v3  # noqa: E402
 from detect_double import analyze  # noqa: E402
 
-OUT = Path("/home/user/rota-brava/captures/d19/prompt_trial")
+OUT = Path(__import__("os").environ.get("RB_TRIAL_OUT", "/home/user/rota-brava/captures/d19/prompt_trial"))
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--formats", default="once,once_t,paren")
     ap.add_argument("--n", type=int, default=10)
+    ap.add_argument("--keys", default="", help="Vozes 5: chaves separadas por virgula em vez das N primeiras")
     a = ap.parse_args(argv)
     cast, dr, tx = g.load_json("cast.json"), g.load_json("direction.json"), gen_v3.texts()
-    items = [i for i in gen_v3.inventory() if i["speaker"] not in gen_v3.EXCEPTIONS][: a.n]
+    items = [i for i in gen_v3.inventory() if i["speaker"] not in gen_v3.EXCEPTIONS]
+    if a.keys:
+        want = a.keys.split(",")
+        items = sorted([i for i in items if i["key"] in want], key=lambda i: want.index(i["key"]))
+    items = items[: a.n]
     rep: dict = {}
     try:
         for fmt in a.formats.split(","):
