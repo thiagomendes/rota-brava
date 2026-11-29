@@ -1860,3 +1860,48 @@ O nome do clipe continua `look_far`, para não quebrar o G29. Esta rodada substi
    - Medir a abertura (`scene_length(game_intro)`) e registrar.
    - Revisor independente.
    - **Pendente de Thiago:** ouvir os takes. Nada aqui foi ouvido.
+
+#### Vozes 5 · evidência (`audio`, branch `feature/rb-r1-vozes-5`, 2026-11-29; nada foi ouvido, aceite perceptual com Thiago)
+- **Diagnóstico da divagação:** o `once_t` manda ~400 caracteres de direção (elenco + emoção + nota + público, com cabeçalhos) no mesmo texto da transcrição e não havia teto de saída: o modelo lia ou continuava as notas até 36-65 s (logs do Vozes 3/4). O detector só reprovava depois da geração completa.
+- **Correção:** `gemini_tts.py` passa `generationConfig.maxOutputTokens` = 25 tokens/s × max(6 s, 2,5 × duração esperada) nos modos `once_t` e `brief_t`. A API aceitou o parâmetro (ensaio sem erro). Também foi criado o modo `brief_t` (direção em 1 linha), mas **não foi adotado**.
+- **Ensaio (5 chamadas, `prompt_trial.py --formats brief_t --keys ...`, `RB_TTS_TRIES=1`):** 1 de 5 aprovada. As outras 4 reprovaram com duas partes (~3 s + ~2 s, 6,2 a 7,2 s), provavelmente porque a instrução "Diga só a frase..." foi lida em voz alta. Isso não foi ouvido. O elenco continua em `once_t`, agora com o teto.
+- **Antes e depois:** no Vozes 4, a maior reprovação teve 39-45 s, e houve uma de 65 s no Vozes 3. No lote de hoje, as 27 reprovações ficaram entre 3,4 e 10,0 s: o teto eliminou os áudios de 40 s. **A taxa de reprovação não caiu.** Foram 27 em 71 chamadas (38%), contra 31 em 78 no Vozes 4. A economia foi de tempo e de tamanho, não de cota.
+- **Lote:** `gen_v3.py --max-calls 95` fez 71 chamadas até o 429 de cota diária. Com as 5 do ensaio, foram 76 no dia, perto das 78 do Vozes 4. **43 takes novos** e 174 no catálogo; ficam **84 pendentes**.
+- **Falas difíceis** (só a direção mudou em `direction.json`; legenda e i18n intactos):
+  - `c1.lumi_go` saiu com 2,56 s;
+  - `bay.pilot.see_buoys` saiu com 2,23 s;
+  - `lighthouse.pilot.aim` reprovou 3 vezes de novo.
+- Também reprovaram 3 vezes: `team.tracker.follow_2` e `team.pilot.cheer_2`, `cheer_3` e `cheer_4`.
+- `festival.captain.wave` passou como bruto e reprovou depois do tratamento (leitura dupla, corte de 0,26 s). O OGG ficou órfão. Os arquivos foram apagados, e o `gen_v3.py` agora apaga os arquivos de um take novo reprovado na checagem final.
+- **Fechamento:**
+  - `detect_double --catalog`: 174 ok, 0 reprovados.
+  - Sem OGG ou visemas órfãos.
+  - `register_v3.py`: 174 linhas no PROVENANCE.
+- **Abertura:** `scene_length(game_intro)` = 48,65 s, sem fallback. Não mudou, porque as falas da abertura já tinham take.
+- **Testes:**
+  - filtrada `voice_v3,audio,cutscene,cutscene_sync,radio_level`: OK (456 PASS);
+  - completa: OK (5997 PASS, 0 FALHA(S)).
+  - Os testes de pendência já seguiam a regra do Vozes 4 e não precisaram de ajuste.
+- **Dívida:** ~38% de reprovação continua. O próximo passo é ensaiar um prompt curto sem instrução falável, por exemplo direção em `systemInstruction` com o teto. São 84 pendentes, cerca de 2 dias de cota.
+
+#### Revisão Vozes 5 (reviewer): **APROVADO COM RESSALVAS** (2026-11-29)
+- **Verificações sem achados:**
+  - Segredos: nenhuma chave ou valor de header no diff.
+  - `.tools` fora do Git.
+  - `detect_double --catalog`: 174 ok, 0 reprovados.
+  - Filtro de voz: 456 PASS. Suíte completa: 5997 PASS, 0 SCRIPT ERROR.
+  - Nenhum órfão. PROVENANCE com 174 linhas; as 43 novas têm modelo, voz e data.
+  - O teto `maxOutputTokens` não corta fala legítima: o take mais perto do próprio teto usa 47% dele.
+- **Medidas dos 43 takes:**
+  - Duração: 1,51–4,52 s.
+  - Palavras por segundo: 1,15–4,00 (mediana 2,17).
+  - Pico: −5,9 a −0,7 dBFS.
+  - Silêncio inicial ≤ 0,22 s.
+  - Fora da faixa: `team.climber.cheer_2` (1,15 palavra/s). Precisa de escuta.
+- **Dívidas no `gen_v3.py`:**
+  - Um take antigo com sha igual que passe a reprovar sai do catálogo e deixa o arquivo órfão.
+  - O `.ogg.import` não é apagado junto.
+  - A divagação segue em 38% das chamadas. Próximo ensaio: direção em `systemInstruction`, junto com o teto.
+- Integrado em `feature/rb-r1-reorientacao`.
+- **Pendente de Thiago:** ouvir os 43 takes, sobretudo `c1.lumi_go`.
+- Faltam 84 falas, cerca de 2 dias de cota.

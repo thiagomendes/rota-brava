@@ -87,8 +87,29 @@ def build_prompt(text: str, style: str) -> str:
     return f"{style.strip()}: {text.strip()}" if style.strip() else text.strip()
 
 
-STYLE_MODES = ("notes", "once", "once_t", "paren", "system", "prefix")
+STYLE_MODES = ("brief_t", "notes", "once", "once_t", "paren", "system", "prefix")
 TEMP_LOW = 0.4
+## Vozes 5: teto de saida em tokens de audio (~25 tokens/s no Gemini). Corta a divagacao (takes de 36-65 s no
+## Vozes 3/4) no proprio pedido: o take truncado ainda reprova no detector, mas nao vira 40 s de audio.
+AUDIO_TOKENS_PER_S = 25
+CAP_FACTOR, CAP_MIN_S = 2.5, 6.0
+## Ensaio Vozes 5 (5 chamadas): brief_t (prompt de 1 linha + "Diga so a frase abaixo...") reprovou 4/5 com duas partes
+## (~3 s + ~2 s: provavel leitura da instrucao); fica disponivel, mas o elenco segue em once_t. O teto vale para os dois.
+CAPPED_MODES = ("brief_t", "once_t")
+
+
+def brief_direction(style: str) -> str:
+    """Vozes 5: direcao compacta, uma linha: quem fala (1a oracao do elenco) + emocao/energia/ritmo + nota.
+    Sem o paragrafo de publico e sem cabecalhos: o prompt longo (~450 caracteres em 3 blocos) era lido ou continuado."""
+    ls = [ln for ln in style.splitlines() if ln.strip()]
+    who = ls[0].split(",")[0].strip().rstrip(".") if ls else ""
+    emo = next((ln.removeprefix("Emocao: ").rstrip(".") for ln in ls if ln.startswith("Emocao:")), "")
+    note = next((ln.removeprefix("Atuacao: ").rstrip(".") for ln in ls if ln.startswith("Atuacao:")), "")
+    return "; ".join(x for x in (who, emo, note) if x)
+
+
+def output_cap_tokens(text: str) -> int:
+    return int(AUDIO_TOKENS_PER_S * max(CAP_MIN_S, CAP_FACTOR * expected_duration(text)))
 
 
 def request_body(text: str, voice: str, style: str, mode: str = "notes") -> dict:
@@ -96,6 +117,9 @@ def request_body(text: str, voice: str, style: str, mode: str = "notes") -> dict
     mode=prefix: "<estilo>: <texto>" (forma dos exemplos do Google; pode ler o estilo em voz alta)."""
     if mode == "prefix":
         spoken = build_prompt(text, style)
+    elif mode == "brief_t" and style.strip():
+        spoken = (f"[{brief_direction(style)}; tom acolhedor para criancas]\n"
+                  f"Diga so a frase abaixo, uma vez, e pare:\n{text.strip()}")
     elif mode == "notes" and style.strip():
         spoken = (f"### NOTAS DE DIRECAO (nao ler em voz alta)\n{style.strip()}\n\n"
                   f"### TRANSCRICAO (ler somente isto, exatamente)\n{text.strip()}")
@@ -117,6 +141,8 @@ def request_body(text: str, voice: str, style: str, mode: str = "notes") -> dict
     }
     if mode.endswith("_t"):
         body["generationConfig"]["temperature"] = TEMP_LOW
+    if mode in CAPPED_MODES:
+        body["generationConfig"]["maxOutputTokens"] = output_cap_tokens(text)
     if mode == "system" and style.strip():
         body["systemInstruction"] = {"parts": [{"text": style.strip()}]}
     return body
