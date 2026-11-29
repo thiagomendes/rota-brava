@@ -2022,7 +2022,7 @@
         "exportador": "glTF 2.0 binario (GLB), +Y up, metros, cor de vertice (COLOR_0 linear), UV em metros, normais ponderadas por area (WeightedNormal), sem texturas embutidas"
       },
       "saida_glb": "game/assets/models/environment_v2/wv2_static.glb",
-      "glb_sha256": "232e5df1e41c97910db4149e5cc5a51be14e55a63fe69e6cbbab71af2aeaa5a0",
+      "glb_sha256": "f7dbff945e87e543d69a1bcac4807cd9340e6b27978afa57ed10b1b5826148e4",
       "glb_bytes": 12053176,
       "triangulos": 206068,
       "materiais": [

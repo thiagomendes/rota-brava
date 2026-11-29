@@ -590,9 +590,10 @@ def build_house_far(mb, pos, ry, rec, seed):
             x0, x1, y0, y1, lit, french, shut, sc = it[1:]
             mw = 0.11
             _quad(mb, xf, x0 - mw, x1 + mw, y0 - 0.02, y1 + 0.16, zf, PLASTER, TRIM, rng)
-            # vidro de longe opaco (sem transparencia): comodo escuro azulado, ou interior aceso (mesma janela da casa de perto)
+            # vidro de longe opaco (sem transparencia): comodo escuro azulado, ou interior aceso (mesma janela da casa de perto);
+            # o aceso e mais escuro que a parede do comodo (~0,65): o de perto e visto atras do vidro escuro a 30%
             _quad(mb, xf, x0, x1, y0, y1, zf * 2, "wv2_interior_lit" if lit else "wv2_interior",
-                  hexc("#F3E3C8") if lit else hexc("#5A6B7A"), rng)
+                  hexc("#A88E70") if lit else hexc("#5A6B7A"), rng)
             # caixilho em cruz (como o de perto: montante no meio e travessa a 62%)
             cx = (x0 + x1) / 2
             _quad(mb, xf, cx - 0.03, cx + 0.03, y0, y1, zf * 3, PAINT, TRIM, rng)
