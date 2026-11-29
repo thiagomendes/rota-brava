@@ -594,3 +594,30 @@ Dados: vila com o bot, aquecimento de 40 s e medição de 60 s por configuraçã
 | `bash tools/test.sh` (suíte completa), 2ª rodada | **`OK (5990 PASS, 0 FALHA(S))`** em 640 s, 0 SCRIPT ERROR |
 
 - **Pendente de Thiago:** nova varredura com `pwsh tools/android-install.ps1 -PerfSweep` no Redmi.
+
+### Evidência M1-P3 rodada 2 (build-qa, 2026-11-29, mesma branch)
+1. **`alto` idêntico agora inclui as luzes.** O snapshot do teste guarda, por luz local, se ela está acesa (`QualityService.omni_lit`: visível pelo jogo e sem corte do `max_omni`) e o `omni_range`. Mutação `"max_omni": 8` no `alto`: `FALHOU (111 PASS, 2)`, com "alto: vila e palco idênticos" e "baixo -> alto restaura" reprovando. Sem a mutação: OK.
+2. **`max_omni` contra as luzes que o jogo apaga.**
+   - O `limit_omni` não mexe mais em `visible`, que é o canal do jogo (festa, noite).
+   - Para "apagar" uma luz, zera o `omni_range` (a luz sem alcance não toca nenhum objeto) e devolve o alcance guardado depois.
+   - Só conta as luzes que o jogo deixou visíveis. Uma luz que o jogo apagou volta a ter o alcance original e continua apagada pelo `visible`.
+   - Teste: festa liga (no máximo 8 omni acesas, 5 delas da festa), festa desliga, `minimo`, e nenhuma das 24 luzes da festa fica acesa; de volta ao `alto`, continuam apagadas.
+   - A primeira tentativa, que observava o `visibility_changed`, reprovou nesse teste (2 e 19 luzes acesas). A causa: o jogo pôr `visible=false` numa luz que a Quality já tinha escondido não dispara o sinal.
+3. **Detecção:**
+   - `minimo` só para Mali-G5x de dois dígitos (G51, G52, G57) com MC1–MC4.
+   - G6x e G6xx com MC1–MC4 → `baixo`: G68 MC4 e G615 MC2 → `baixo`.
+   - `Mali-G52` sem contagem → `baixo`. G51 MC1 → `minimo`. G57 MC2 (Redmi) → `minimo`.
+4. **Corte por distância:**
+   - `static_cull_m: null` em todos os níveis. Sem ele, a Quality não chama `cullable()` nem varre os marcadores no carregamento.
+   - O mecanismo continua testado com uma peça sintética, ligando o corte só dentro do teste.
+   - **Dívida (art3d):** dividir as malhas do `wv2_static` em peças menores, para o corte por distância ter efeito.
+
+**Testes:**
+
+| Comando | Resultado |
+|---|---|
+| `bash tools/test.sh quality` | `OK (113 PASS)` |
+| `pwsh tools/tests/android-install.Tests.ps1` | `OK (61 PASS)` |
+| `bash tools/test.sh`, 1ª rodada | `FALHOU (5996 PASS, 1)`: `test_audio_radio_level`, instável conhecido |
+| `bash tools/test.sh audio_radio_level` sozinho | `OK (7 PASS)` |
+| `bash tools/test.sh`, 2ª rodada | **`OK (5997 PASS, 0 FALHA(S))`** em 647 s, 0 SCRIPT ERROR |
