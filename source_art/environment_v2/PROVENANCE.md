@@ -140,3 +140,30 @@ Mesmas regras de originalidade (tudo por script). Mudancas, todas no mesmo build
   numa malha descartada), entao kit, props e o resto do mundo saem iguais. `wv2_boat.glb` restaurado do Git (o build muda
   so a ordem de 72 bytes de indices de uma primitiva). `village_world.tscn`: so as 2 linhas de metadado entraram na versao
   do Git (o gerador reescreve 3 transformacoes com -0 / 6e-17 em vez de -4e-08).
+
+## M1-P4 · cenario fixo em pedacos com versao de longe (RB-M1, art3d, 2026-11-29) — PROVISORIO
+- **Por que:** o `wv2_static.glb` era feito de 8 malhas enormes; no Redmi Pad 2 (nivel `minimo`) quase todo o cenario era
+  desenhado em todo quadro, e nem o corte por frustum nem o `far` da camera tiravam nada.
+- **Pedacos (`wv3_chunks.py`):** as MESMAS faces, sem mudar nenhuma, redistribuidas em celulas de 20 m (`c_<i>_<j>`; casas
+  inteiras pela caixa da casa, cada primitiva pelo centro da sua caixa, terreno fino da margem e do promontorio por face) e
+  terreno grosso em celulas de 80 m (`t_<i>_<j>`). Celula com menos de 1.500 triangulos e sem casa entra na vizinha.
+  As normais sao as do objeto cheio de antes (WeightedNormal avaliado e gravado como normal propria): sem costura.
+  Prova: `python3 source_art/environment_v2/wv3_chunks_check.py <glb antigo> <glb novo>` compara o multiconjunto de
+  triangulos (posicao, UV, cor, material e normal) do antigo com os pedacos de perto: 0 faltando, 0 sobrando, maior
+  diferenca de normal 0,04 grau.
+- **Versao de longe (`c_<i>_<j>_far`, so nas celulas com casa):** `wv2_houses.build_house_far` refaz cada casa a partir do
+  registro da casa de perto (mesmas medidas, cores, vaos e janelas acesas, sem tocar no sorteio): caixa de paredes com a
+  fachada chapada, vaos em placa (comodo escuro ou interior aceso, opacos) com moldura, venezianas em placa, porta, vitrine
+  com toldo em uma placa, sacada em laje, floreira em faixa, telhado em duas aguas LISAS com a textura de telha (as fiadas de
+  telha modeladas uma a uma saem), cumeeira de 6 lados, oitoes e chamines em caixa. O resto da celula entra igual, menos as
+  primitivas menores que 0,3 m. Geometria 100% por script, como o resto.
+- **Na Godot:** `VillageWorld.apply_static_lod(on)` (gancho `Quality.static_lod_enabled()`: so o `minimo`, ou o override
+  `lod_static`). Ligado, a de longe aparece a partir de 24 m (`STATIC_LOD_M`, centro da caixa da celula, margem 2 m, sem
+  fade) e a de perto a tem como `visibility_parent` (HLOD). Desligado (alto, medio, baixo), a de longe fica oculta e a de perto
+  desenha exatamente as faces de antes. `wv2_static.glb.import` com `generate_lods=false`: o LOD automatico da Godot
+  escolhe o nivel por objeto; com 8 malhas enormes ele so simplificava uma malha inteira quando a camera ficava fora da caixa
+  dela, e com os pedacos passaria a simplificar celula por celula, outra escolha. Sem ele, o `alto` desenha sempre a malha
+  cheia (nunca menos detalhe que antes); o `minimo` usa a versao de longe feita a mao.
+- **Colisao, marcadores, kit, pecas soltas:** sem mudanca (`village_collision.tscn`, `wv2_kit.glb`, `wv3_props.glb` iguais
+  bit a bit). `wv2_boat.glb` e o ruido de float do `village_world.tscn` restaurados do Git, como antes.
+- **Manifesto:** a entrada do mundo e trocada no lugar (antes ia para o fim e embaralhava o diff).

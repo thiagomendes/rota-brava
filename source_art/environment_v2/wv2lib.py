@@ -172,6 +172,16 @@ class MB:
         # E3 (peso, D18): nivel de simplificacao para partes DISTANTES da camera baixa (0 = cheio).
         # 1: chanfro em 1 segmento, esfera subd <= 1; 2: + sem chanfro ate 2 cm, cilindros/tornos/tubos com metade dos lados.
         self.lod = 0
+        # M1-P4 (pedacos com LOD): etiqueta e primitiva de cada face. `group` vale para as faces acrescentadas a seguir
+        # (ex.: ("house", n) durante uma casa, ("terrain", passo) num retalho de terreno); None = cenario comum.
+        self.group = None
+        self.fgrp = []
+        self.fprim = []
+        self._nprim = 0
+
+    def new_prim(self):
+        self._nprim += 1
+        return self._nprim - 1
 
     def mat_index(self, m):
         if m not in self.mats:
@@ -197,10 +207,14 @@ class MB:
         if uv == "cyl":
             rs = [math.hypot(c.x, c.z) for c in loc]
             circ_r = max(1e-3, sum(rs) / len(rs))
+        prim = self._nprim
+        self._nprim += 1
         for f in bm.faces:
             idx = [v.index for v in f.verts]
             self.faces.append([base + i for i in idx])
             self.fmat.append(mi)
+            self.fgrp.append(self.group)
+            self.fprim.append(prim)
             if uv == "world":
                 n = (nmat @ f.normal).normalized()
                 pts = [wpos[i] for i in idx]
@@ -315,9 +329,13 @@ class MB:
         """Copia outro MB (ja montado) transformado por xf (instancia achatada)."""
         base = len(self.verts)
         self.verts.extend([xf @ v for v in other.verts])
+        prim = self._nprim
+        self._nprim += 1
         for f, m, u, c in zip(other.faces, other.fmat, other.cuv, other.ccol):
             self.faces.append([base + i for i in f])
             self.fmat.append(self.mat_index(other.mats[m]))
+            self.fgrp.append(self.group)
+            self.fprim.append(prim)
             self.cuv.append(u)
             self.ccol.append(c)
 

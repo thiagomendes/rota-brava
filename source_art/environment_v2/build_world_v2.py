@@ -34,6 +34,7 @@ import wv2_houses as HS  # noqa: E402
 import wv2_kit as KIT  # noqa: E402
 import wv2_tree_e as TREE_E  # noqa: E402
 import wv2_textures as TX  # noqa: E402
+import wv3_chunks as CH  # noqa: E402
 import wv3_collision as COL  # noqa: E402
 import wv3_glb  # noqa: E402
 import wv3_world as W3  # noqa: E402
@@ -76,9 +77,21 @@ CLOTHESLINE = {}
 houses = []      # (pos, ry, W, D, H) de cada casa: colisao do mundo jogavel (E3)
 
 
+## M1-P4: casas de longe (LOD), todas num MB so; cada face com o grupo ("far", n) da casa n de `houses`.
+FAR = MB("wv2_far")
+
+
 def build_house(m, pos, ry, p, seed, lights_):
-    H = HS.build_house(m, pos, ry, p, seed, lights_)
+    n = len(houses)
+    prev = m.group
+    m.group = ("house", n)
+    rec = []
+    H = HS.build_house(m, pos, ry, p, seed, lights_, rec_out=rec)
+    m.group = prev
     houses.append((tuple(pos), ry, p["W"], p["D"], H))
+    FAR.group = ("far", n)
+    HS.build_house_far(FAR, pos, ry, rec[0], 7000 + seed)
+    FAR.group = None
     return H
 inst = {}        # kit -> lista de [x, y, z, ry, escala]
 
@@ -548,8 +561,10 @@ def terrain_patch(m, x0, x1, z0, z1, step, hf, mask, name_seed=0):
     for f in bm.faces:
         if f.normal.y < 0:
             f.normal_flip()
+    m.group = ("terrain", step)   # M1-P4: o terreno e cortado por face (wv3_chunks)
     m.add_bm(bm, Matrix.Identity(4), "wv2_terrain", (1, 1, 1), "none", "x",
              shade=lambda p, w: 1.0)
+    m.group = None
     # mascaras (R = terra do caminho, G = areia/lama molhada, B = pedra) direto na cor de vertice (sem gama)
     n = sum(1 for _ in range((nx) * (nz)))
     start = len(m.ccol) - n
@@ -588,7 +603,9 @@ def build_terrain():
     bm = bmesh.new()
     vs = [bm.verts.new(v) for v in ((-60, -2.4, -40), (60, -2.4, -40), (60, -2.4, 6), (-60, -2.4, 6))]
     bm.faces.new((vs[0], vs[3], vs[2], vs[1]))
+    m.group = ("terrain", 0)
     m.add_bm(bm, Matrix.Identity(4), "wv2_terrain", (1, 1, 1), "none", "x")
+    m.group = None
     m.ccol[-1] = [(0.0, 1.0, 0.3, 1.0)] * 4
     return m
 
@@ -1233,11 +1250,16 @@ def update_manifest(info):
              triangulos=info["triangulos_estatico"],
              materiais=sorted({m for v in st.values() for m in v["materiais"]}),
              objetos=sorted(st.keys()),
+             pedacos=info.get("pedacos_resumo", {}),
+             nos_glb=sorted(info.get("pedacos", {}).keys()),
              nota="cais de madeira, cais de pedra, ruas e praca calcadas, 20 casas (vaos recuados, venezianas, floreiras, "
                   "sacadas, toldos, telhas modeladas), galpao, chafariz, farol, margem, morros e fundo do porto. E3: farol em "
                   "objeto proprio com 3 patamares + galeria, chafariz em 3 degraus com canaleta e grade, anexo do galpao da "
                   "margem com 2 degraus, galho baixo, placas de fruta nas barracas; peso: LOD por objeto (wv2_back 2, rua e "
-                  "praca 1), micro-simplificacao e cor de vertice em 8 bits (wv3_glb.py); antes 13.902.076 bytes / 273.880 tris"),
+                  "praca 1), micro-simplificacao e cor de vertice em 8 bits (wv3_glb.py); antes 13.902.076 bytes / 273.880 tris. "
+                  "M1-P4: as mesmas faces em pedacos de 20 m (c_*) e terreno grosso de 80 m (t_*), mais a versao de longe das "
+                  "celulas com casa (c_*_far: telhado liso com textura de telha, fachada chapada; so no nivel minimo); "
+                  "objetos = MBs de origem, nos_glb = nos do GLB"),
         dict(id="world_v2_kit", nome="Mundo v2: kit de aderecos e vegetacao (MultiMesh)", processo=proc,
              saida_glb="game/assets/models/environment_v2/wv2_kit.glb",
              glb_sha256=_sha(os.path.join(GLB_DIR, "wv2_kit.glb")), glb_bytes=os.path.getsize(os.path.join(GLB_DIR, "wv2_kit.glb")),
@@ -1281,13 +1303,19 @@ def update_manifest(info):
              colisao=info.get("colisao", {}),
              nota="formas simples; camada 1, mascara 0; beira d'agua por contorno do nivel -0,3 m"),
     ]
-    ids = {e["id"] for e in entries}
-    man["ativos"] = [a for a in man["ativos"] if a.get("id") not in ids]
+    # M1-P4: entrada existente e trocada NO LUGAR (antes ia para o fim: o diff do manifesto mudava a ordem a cada build)
+    pos = {a.get("id"): i for i, a in enumerate(man["ativos"])}
     for e in entries:
         full = {"id": e.pop("id"), "nome": e.pop("nome")}
         full.update(common)
         full.update(e)
-        man["ativos"].append(full)
+        if full["id"] in pos:
+            old = man["ativos"][pos[full["id"]]]
+            keep = {k: v for k, v in old.items() if k not in full}   # notas acrescentadas por outras rodadas ficam
+            full.update(keep)
+            man["ativos"][pos[full["id"]]] = full
+        else:
+            man["ativos"].append(full)
     with open(MANIFEST, "w", encoding="utf-8") as f:
         f.write(json.dumps(man, indent=2, ensure_ascii=False) + "\n")
 
@@ -1375,10 +1403,15 @@ def main():
     g6_fixes()
     info = {"gerado_por": "source_art/environment_v2/build_world_v2.py", "provisorio": True, "texturas": tex_info,
             "estatico": {}, "kit": {}}
-    for mb in (dock, quay, street, plaza, back, lighthouse, bank, terrain):
-        ob = mb.to_object(mats, col_static)
-        statics.append(ob)
+    sources = (dock, quay, street, plaza, back, lighthouse, bank, terrain)
+    for mb in sources:
         info["estatico"][mb.name] = {"triangulos": mb.tris(), "materiais": mb.mats}
+    # M1-P4: as mesmas faces em pedacos de 20 m + versao de longe das celulas com casa (wv3_chunks)
+    statics, far_objs, info["pedacos"] = CH.build(sources, FAR, mats, col_static)
+    info["pedacos_resumo"] = {"perto": len([o for o in statics if o.name.startswith("c_")]),
+                              "terreno": len([o for o in statics if o.name.startswith("t_")]), "longe": len(far_objs),
+                              "triangulos_longe": sum(info["pedacos"][o.name]["triangulos"] for o in far_objs),
+                              "celula_m": CH.CELL, "tiny_m": CH.TINY}
     kit = KIT.build_all()
     kit_objs = []
     xcur = 0.0
@@ -1404,7 +1437,7 @@ def main():
         if ob.parent is None:
             ob.location = (0.0, -5.0, 0.0)   # vitrine do .blend: barco atracado (Ep01Layout.BOAT_DOCKED_POS); GLB ja exportado
             ob.rotation_euler = (0.0, 0.0, math.pi / 2)
-    export_glb(statics, os.path.join(GLB_DIR, "wv2_static.glb"))
+    export_glb(statics + far_objs, os.path.join(GLB_DIR, "wv2_static.glb"))
     export_glb(kit_objs, os.path.join(GLB_DIR, "wv2_kit.glb"))
     props_objs, props_info = build_props(mats, kit)
     export_glb(props_objs, os.path.join(GLB_DIR, "wv3_props.glb"))

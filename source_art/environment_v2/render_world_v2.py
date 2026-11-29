@@ -94,7 +94,7 @@ def render_all(statics, kit_objs, out_dir, boat_objs=()):
             bpy.data.objects.remove(o)
     # 2) rua das casas + cais (estatico) com aramado
     for ob in statics:
-        if ob.name in ("wv2_street", "wv2_dock", "wv2_quay"):
+        if ob.name in ("c_0_n1", "c_n1_n1", "c_1_n1", "c_0_0"):   # M1-P4: celulas da rua das casas e do cais
             ob.hide_render = False
             _wire_copy(ob, 0.004).hide_render = False
     _camera(sc, G(12.0, 9.0, 4.0), G(-2.0, 3.0, -17.0), lens=32)
@@ -130,3 +130,23 @@ def render_all(statics, kit_objs, out_dir, boat_objs=()):
     _camera(sc, G(4.2, 3.0, 3.6), G(0.0, 0.6, -0.4), lens=35)
     sc.render.filepath = os.path.join(out_dir, "malha_barco.png")
     bpy.ops.render.render(write_still=True)
+
+
+def render_lod(near_far, out_dir):
+    """M1-P4: a mesma celula de perto e de longe (wv3_chunks), mesma camera, com aramado: malha_lod_<celula>_{perto,longe}.png."""
+    os.makedirs(out_dir, exist_ok=True)
+    sc = bpy.context.scene
+    _setup(sc, 1800, 1000)
+    for name, cam_loc, cam_tgt in near_far:
+        for kind, nm in (("perto", name), ("longe", name + "_far")):
+            for o in sc.objects:
+                if o.type == "MESH":
+                    o.hide_render = o.name != nm
+            ob = sc.objects[nm]
+            _wire_copy(ob, 0.004).hide_render = False
+            _camera(sc, cam_loc, cam_tgt, lens=32)
+            sc.render.filepath = os.path.join(out_dir, "malha_lod_%s_%s.png" % (name, kind))
+            bpy.ops.render.render(write_still=True)
+            for o in list(sc.objects):
+                if o.name.endswith("_wire"):
+                    bpy.data.objects.remove(o)

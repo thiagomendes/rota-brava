@@ -39,6 +39,8 @@ class House:
         self.p = p
         self.rng = rng
         self.lights = lights
+        # M1-P4: registro do que foi montado (sem tocar no rng) para a versao de longe (build_house_far)
+        self.rec = {"items": [], "chimneys": []}
 
     # -- utilitarios em espaco local --------------------------------------
     def box(self, c, s, mat, col, bevel=0.0, segs=1, rot=None, uv="box", grain="x", **kw):
@@ -71,6 +73,8 @@ class House:
         gh, fh, n = p.get("gh", 3.2), p.get("fh", 2.8), p["floors"]
         H = gh + (n - 1) * fh
         self.H = H
+        self.rec.update(W=W, D=D, H=H, gh=gh, fh=fh, n=n, wall=p["wall"], roof=p.get("roof", "eave"), roof_col=p["roof_col"],
+                        detail=p.get("detail", 2))
         t = 0.3
         wall = p["wall"]
         detail = p.get("detail", 2)
@@ -176,6 +180,8 @@ class House:
         w, h = x1 - x0, y1 - y0
         cx = (x0 + x1) / 2
         lit = self.rng.random() < p.get("lit", 0.22)
+        shut = detail >= 2 and p.get("shutters", True) and not french
+        self.rec["items"].append(("win", x0, x1, y0, y1, lit, french, shut, p.get("shutter", hexc("#3A7BD5"))))
         # vidro recuado (transparente na Godot) + caixilho
         self.box((cx, y0 + h / 2, -0.19), (w, h, 0.012), "wv2_glass", (1, 1, 1))
         self.interior(x0, x1, y0, y1, lit, french)
@@ -209,6 +215,7 @@ class House:
         # floreira
         if detail >= 2 and not french and self.rng.random() < p.get("flowers", 0.55):
             fy = y0 - 0.17
+            self.rec["items"].append(("flowers", x0, x1, fy))
             fc2 = p.get("box_col", hexc("#8B5E3C"))
             self.box((cx, fy, 0.2), (w + 0.12, 0.2, 0.2), PAINT, fc2, 0.015, 1)
             cols = p.get("flower_cols", ["#FF5C8A", "#FFFFFF", "#FFD23F", "#E8442E"])
@@ -269,6 +276,7 @@ class House:
         w, h = x1 - x0, y1 - y0
         cx = (x0 + x1) / 2
         dc = p.get("door_color", hexc("#2F9C95"))
+        self.rec["items"].append(("door", x0, x1, y0, y1, dc))
         self.box((cx, h / 2, -0.27), (w, h, 0.06), PAINT, dc, grain="y")
         for r in range(2):
             for s in (-1, 1):
@@ -294,6 +302,7 @@ class House:
         cx = (x0 + x1) / 2
         sc = p.get("door_color", hexc("#2F7FD8"))
         dw = 0.95
+        self.rec["items"].append(("shop", x0, x1, sc, p.get("awning", hexc("#E8442E")), p.get("sign_col", hexc("#2F4F6F"))))
         # porta da loja (esquerda) e vitrine
         self.box((x0 + dw / 2, 1.15, -0.24), (dw, 2.3, 0.06), PAINT, sc, grain="y")
         self.box((x0 + dw / 2, 1.45, -0.21), (dw * 0.6, 1.1, 0.012), "wv2_glass", (1, 1, 1))
@@ -396,6 +405,7 @@ class House:
 
     def balcony(self, cx, fy):
         bw, bd = 1.9, 0.75
+        self.rec["items"].append(("balcony", cx, fy))
         self.box((cx, fy - 0.07, bd / 2), (bw, 0.14, bd), STONE, (1, 1, 1), 0.03, 2)
         for s in (-1, 1):
             self.prism((cx + s * (bw / 2 - 0.15), fy - 0.14, 0.0), [(0, 0), (0, -0.42), (0.55, 0)], 0.1, STONE, (1, 1, 1),
@@ -460,6 +470,7 @@ class House:
         ridge_h = H + (D / 2) * math.tan(math.radians(pitch)) + 0.05
         col = p["roof_col"]
         width = W + 2 * so
+        self.rec.update(pitch=pitch, ridge_h=ridge_h, run=run, width=width)
         for ry in (0, 180):
             xf_s = self.xf @ T(W / 2, ridge_h, -D / 2) @ R(ry=ry)
             L = self.slope(xf_s, width, run, pitch, col)
@@ -481,6 +492,7 @@ class House:
         col = p["roof_col"]
         width = D + fo + 0.3
         zc = -D / 2 + fo / 2 - 0.15 + 0.15
+        self.rec.update(pitch=pitch, ridge_h=ridge_h, run=run, width=width, zc=zc, oy=H + (ridge_h - H) * 0.42)
         for ry in (90, -90):
             xf_s = self.xf @ T(W / 2, ridge_h, zc) @ R(ry=ry)
             self.slope(xf_s, width, run, pitch, col)
@@ -515,6 +527,7 @@ class House:
                 cz = -D * (0.35 + 0.4 * i)
             top = ridge_h + 0.85
             base = ridge_h - 1.6
+            self.rec["chimneys"].append((cx, cz, top, base))
             self.box((cx, (top + base) / 2, cz), (0.62, top - base, 0.62), PLASTER, p["wall"], 0.02, 1, uv="world")
             self.box((cx, top - 0.18, cz), (0.68, 0.12, 0.68), STONE, (1, 1, 1), 0.02, 1)
             self.box((cx, top + 0.03, cz), (0.74, 0.08, 0.74), STONE, (1, 1, 1), 0.02, 1)
@@ -522,8 +535,140 @@ class House:
                 self.cyl((cx - 0.14 + k * 0.28, top + 0.07, cz), 0.085, 0.26, GLOSSY, TERRA, r1=0.07, seg=10)
 
 
-def build_house(mb, pos, ry, params, seed, lights):
+def build_house(mb, pos, ry, params, seed, lights, rec_out=None):
     rng = random.Random(seed)
     xf = T(*pos) @ R(ry=ry)
     h = House(mb, xf, params, rng, lights)
-    return h.build()
+    H = h.build()
+    if rec_out is not None:
+        rec_out.append(h.rec)
+    return H
+
+
+# ====================================================================== M1-P4: casa de longe (LOD)
+def _quad(mb, xf, x0, x1, y0, y1, z, mat, col, rng):
+    """Retangulo de uma face (2 triangulos) no plano z local da casa, virado para +Z."""
+    import bmesh
+    bm = bmesh.new()
+    vs = [bm.verts.new(c) for c in ((x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z))]
+    bm.faces.new(vs)
+    bm.normal_update()
+    mb.add_bm(bm, xf, mat, col, "box", "x", rng=rng)
+
+
+def build_house_far(mb, pos, ry, rec, seed):
+    """Versao de LONGE da casa (M1-P4), a partir do registro da casa de perto (mesmas medidas, cores e janelas acesas):
+    caixa de paredes com a fachada chapada, vaos como placas (vidro escuro ou interior aceso) com moldura e venezianas
+    em placa, porta, vitrine com toldo em uma placa inclinada, sacada em laje, telhado em DUAS aguas lisas com a textura
+    de telha (sem fiadas modeladas), cumeeira de 6 lados, oitoes e chamines em caixa. Sem interiores, floreiras em faixa.
+    Usa rng proprio (nao mexe no sorteio do resto do mundo). ~250-450 triangulos por casa (a de perto tem 2-6 mil)."""
+    rng = random.Random(seed)
+    xf = T(*pos) @ R(ry=ry)
+    W, D, H = rec["W"], rec["D"], rec["H"]
+    wall = rec["wall"]
+    t = 0.3
+
+    def box(c, sz, mat, col, rot=None, uv="box", grain="x", **kw):
+        r = rot if rot is not None else Matrix.Identity(4)
+        mb.box((0, 0, 0), sz, mat, col, 0.0, 1, rot=xf @ T(*c) @ r, uv=uv, grain=grain, rng=rng, **kw)
+
+    def wbox(x0, x1, y0, y1, z0, z1, mat, col):
+        mb.box((0, 0, 0), (x1 - x0, y1 - y0, z1 - z0), mat, col, 0.0, 1, rot=xf @ T((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
+               uv="world", uvoff=(0, 0))
+
+    # corpo: uma caixa (fachada em z = 0) e o plinto de pedra
+    wbox(0.0, W, 0.0, H, -D, 0.0, PLASTER, wall)
+    wbox(-0.02, W + 0.02, 0.0, 0.5, -D - 0.02, 0.05, STONE, (1, 1, 1))
+    for f in range(1, rec["n"]):
+        fy = rec["gh"] + (f - 1) * rec["fh"]
+        box((W / 2, fy - 0.02, 0.04), (W + 0.04, 0.14, 0.1), PLASTER, TRIM)
+    box((W / 2, H - 0.02, 0.08), (W + 0.16, 0.2, 0.18), PLASTER, TRIM)
+    zf = 0.012
+    for it in rec["items"]:
+        k = it[0]
+        if k == "win":
+            x0, x1, y0, y1, lit, french, shut, sc = it[1:]
+            mw = 0.11
+            _quad(mb, xf, x0 - mw, x1 + mw, y0 - 0.02, y1 + 0.16, zf, PLASTER, TRIM, rng)
+            # vidro de longe opaco (sem transparencia): comodo escuro azulado, ou interior aceso (mesma janela da casa de perto)
+            _quad(mb, xf, x0, x1, y0, y1, zf * 2, "wv2_interior_lit" if lit else "wv2_interior",
+                  hexc("#F3E3C8") if lit else hexc("#5A6B7A"), rng)
+            # caixilho em cruz (como o de perto: montante no meio e travessa a 62%)
+            cx = (x0 + x1) / 2
+            _quad(mb, xf, cx - 0.03, cx + 0.03, y0, y1, zf * 3, PAINT, TRIM, rng)
+            _quad(mb, xf, x0, x1, y0 + (y1 - y0) * 0.62 - 0.025, y0 + (y1 - y0) * 0.62 + 0.025, zf * 3, PAINT, TRIM, rng)
+            if not french:
+                box(((x0 + x1) / 2, y0 - 0.04, 0.06), (x1 - x0 + 0.34, 0.08, 0.16), STONE, (1, 1, 1))
+            if shut:
+                w = x1 - x0
+                for s_ in (-1, 1):
+                    xx = (x0 - mw - w / 4 - 0.02) if s_ < 0 else (x1 + mw + w / 4 + 0.02)
+                    _quad(mb, xf, xx - (w / 2 - 0.02) / 2, xx + (w / 2 - 0.02) / 2, y0, y1, 0.05, SLATS, sc, rng)
+        elif k == "flowers":
+            x0, x1, fy = it[1:]
+            box(((x0 + x1) / 2, fy, 0.2), (x1 - x0 + 0.12, 0.2, 0.2), PAINT, hexc("#8B5E3C"))
+            box(((x0 + x1) / 2, fy + 0.17, 0.2), (x1 - x0 + 0.02, 0.16, 0.18), LEAF, hexc("#58A83F"))
+        elif k == "door":
+            x0, x1, y0, y1, dc = it[1:]
+            _quad(mb, xf, x0 - 0.2, x1 + 0.2, 0.0, y1 + 0.3, zf, STONE, (1, 1, 1), rng)
+            _quad(mb, xf, x0, x1, 0.0, y1, zf * 2, PAINT, dc, rng)
+            box(((x0 + x1) / 2, 0.08, 0.18), (x1 - x0 + 0.5, 0.16, 0.42), STONE, (1, 1, 1))
+        elif k == "shop":
+            x0, x1, sc, ac, bc = it[1:]
+            w = x1 - x0
+            cx = (x0 + x1) / 2
+            _quad(mb, xf, x0 - 0.24, x1 + 0.24, 0.0, 2.6, zf, STONE, (1, 1, 1), rng)
+            _quad(mb, xf, x0, x1, 0.0, 2.55, zf * 2, PAINT, sc, rng)
+            _quad(mb, xf, x0 + 1.0, x1 - 0.05, 0.75, 2.45, zf * 3, "wv2_interior_lit", hexc("#F3E1C4"), rng)
+            _quad(mb, xf, cx - min(w, 2.4) / 2, cx + min(w, 2.4) / 2, 2.74, 3.16, 0.08, PAINT, bc, rng)
+            depth, top, bot = 1.35, 2.72, 2.22
+            ang = math.degrees(math.atan2(top - bot, depth))
+            L = math.hypot(top - bot, depth)
+            box((cx, (top + bot) / 2, depth / 2), (w + 0.5, 0.03, L), CANVAS, ac, rot=R(rx=ang), uvrot=math.pi / 2)
+            box((cx, bot - 0.12, depth), (w + 0.5, 0.24, 0.02), CANVAS, ac)
+        elif k == "balcony":
+            cx, fy = it[1:]
+            box((cx, fy - 0.07, 0.375), (1.9, 0.14, 0.75), STONE, (1, 1, 1))
+            # guarda-corpo: corrimao, travessa de baixo e 6 balaustres (a de perto tem 15 + 8 nas laterais)
+            box((cx, fy + 0.95, 0.71), (1.86, 0.05, 0.06), METAL, IRON)
+            box((cx, fy + 0.12, 0.71), (1.86, 0.03, 0.03), METAL, IRON)
+            for k in range(6):
+                box((cx - 0.9 + k * 0.36, fy + 0.5, 0.71), (0.03, 0.9, 0.03), METAL, IRON)
+    # telhado: duas aguas lisas com a textura de telha (fiadas de 0,25 m na textura de 1 m)
+    pitch, ridge_h, run, width = rec["pitch"], rec["ridge_h"], rec["run"], rec["width"]
+    col = rec["roof_col"]
+    th = math.radians(pitch)
+    L = max(2, int(run / math.cos(th) / 0.25)) * 0.25
+    dn = Vector((0, -math.sin(th), math.cos(th)))
+    nrm = Vector((0, math.cos(th), math.sin(th)))
+    if rec["roof"] == "eave":
+        frames = [T(W / 2, ridge_h, -D / 2) @ R(ry=a) for a in (0, 180)]
+    else:
+        frames = [T(W / 2, ridge_h, rec["zc"]) @ R(ry=a) for a in (90, -90)]
+    for fr in frames:
+        c = dn * (L / 2) + nrm * 0.0
+        mb.box((0, 0, 0), (width, 0.1, L + 0.05), ROOF, col, 0.0, 1, rot=xf @ fr @ T(*c) @ R(rx=pitch), uvrot=math.pi,
+               uvoff=(0.0, 0.0))
+        e = dn * L + Vector((0, -0.08, 0))
+        mb.box((0, 0, 0), (width + 0.02, 0.2, 0.05), PAINT, TRIM, 0.0, 1, rot=xf @ fr @ T(*e), rng=rng)
+    rc = tuple(x * 0.85 for x in col)
+    if rec["roof"] == "eave":
+        mb.cyl((0, 0, 0), 0.11, width + 0.04, ROOF, rc, seg=6, rot=xf @ T(W / 2 - width / 2 - 0.02, ridge_h + 0.05, -D / 2) @ R(rz=-90),
+               rng=rng)
+        tri = [(0.0, H), (D, H), (D / 2, ridge_h)]
+        for x in (0.15, W - 0.15):
+            mb.prism((0, 0, 0), tri, 0.3, PLASTER, wall, rot=xf @ T(x, 0, 0) @ R(ry=90), uv="world", rng=rng)
+    else:
+        zc = rec["zc"]
+        mb.cyl((0, 0, 0), 0.11, width + 0.04, ROOF, rc, seg=6, rot=xf @ T(W / 2, ridge_h + 0.05, zc + width / 2 + 0.02) @ R(rx=-90),
+               rng=rng)
+        tri = [(0.0, H), (W, H), (W / 2, ridge_h)]
+        for z in (-0.15, -D + 0.15):
+            mb.prism((0, 0, 0), tri, 0.3, PLASTER, wall, rot=xf @ T(0, 0, z), uv="world", rng=rng)
+        oy = rec["oy"]
+        mb.cyl((0, 0, 0), 0.42, 0.06, PLASTER, TRIM, seg=8, rot=xf @ T(W / 2, oy, -0.05) @ R(rx=90), rng=rng)
+        mb.cyl((0, 0, 0), 0.3, 0.03, "wv2_interior", hexc("#5A6B7A"), seg=8, rot=xf @ T(W / 2, oy, 0.005) @ R(rx=90), rng=rng)
+    for cx, cz, top, base in rec["chimneys"]:
+        box((cx, (top + base) / 2, cz), (0.62, top - base, 0.62), PLASTER, wall, uv="world")
+        box((cx, top + 0.03, cz), (0.74, 0.08, 0.74), STONE, (1, 1, 1))
+

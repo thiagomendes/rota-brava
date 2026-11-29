@@ -169,11 +169,14 @@ def _cards(m, rng, twigs, l2_ends, c, R, size, mix):
         rank = 0.0 if i < n_struct else 0.02 + 0.97 * (((i - n_struct) * GOLDEN) % 1.0)
         b0 = len(m.verts)
         m.verts.extend(quad)
+        prim = m.new_prim()   # M1-P4: etiqueta e primitiva por face (pedacos do cenario fixo)
         for tri in ((0, 1, 2), (0, 2, 3)):
             m.faces.append([b0 + j for j in tri])
             m.fmat.append(mi)
             m.cuv.append([uvs[j] for j in tri])
             m.ccol.append([col + (rank,)] * 3)
+            m.fgrp.append(m.group)
+            m.fprim.append(prim)
     return len(spots)
 
 
@@ -237,8 +240,11 @@ def cluster_cards(m, center, n, size, seed, out_dir=None):
         col = tuple(x * rng.uniform(0.8, 1.05) for x in g)
         b0 = len(m.verts)
         m.verts.extend(quad)
+        prim = m.new_prim()   # M1-P4: etiqueta e primitiva por face (pedacos do cenario fixo)
         for tri in ((0, 1, 2), (0, 2, 3)):
             m.faces.append([b0 + j for j in tri])
             m.fmat.append(mi)
             m.cuv.append([uvs[j] for j in tri])
             m.ccol.append([col + (0.0,)] * 3)
+            m.fgrp.append(m.group)
+            m.fprim.append(prim)

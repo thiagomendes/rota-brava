@@ -2022,8 +2022,8 @@
         "exportador": "glTF 2.0 binario (GLB), +Y up, metros, cor de vertice (COLOR_0 linear), UV em metros, normais ponderadas por area (WeightedNormal), sem texturas embutidas"
       },
       "saida_glb": "game/assets/models/environment_v2/wv2_static.glb",
-      "glb_sha256": "a4c90f907d1708d0f5c6c53d19a2c3ba972d03b7a89ebd851e23e901616df887",
-      "glb_bytes": 10581072,
+      "glb_sha256": "232e5df1e41c97910db4149e5cc5a51be14e55a63fe69e6cbbab71af2aeaa5a0",
+      "glb_bytes": 12053176,
       "triangulos": 206068,
       "materiais": [
         "wv2_bark",
@@ -2059,7 +2059,39 @@
         "wv2_street",
         "wv2_terrain"
       ],
-      "nota": "cais de madeira, cais de pedra, ruas e praca calcadas, 20 casas (vaos recuados, venezianas, floreiras, sacadas, toldos, telhas modeladas), galpao, chafariz, farol, margem, morros e fundo do porto. E3: farol em objeto proprio com 3 patamares + galeria, chafariz em 3 degraus com canaleta e grade, anexo do galpao da margem com 2 degraus, galho baixo, placas de fruta nas barracas; peso: LOD por objeto (wv2_back 2, rua e praca 1), micro-simplificacao e cor de vertice em 8 bits (wv3_glb.py); antes 13.902.076 bytes / 273.880 tris"
+      "pedacos": {
+        "perto": 13,
+        "terreno": 3,
+        "longe": 6,
+        "triangulos_longe": 26604,
+        "celula_m": 20.0,
+        "tiny_m": 0.3
+      },
+      "nos_glb": [
+        "c_0_0",
+        "c_0_1",
+        "c_0_1_far",
+        "c_0_2",
+        "c_0_n1",
+        "c_0_n1_far",
+        "c_1_0",
+        "c_1_1",
+        "c_1_2",
+        "c_1_n1",
+        "c_1_n1_far",
+        "c_2_n1",
+        "c_n1_0",
+        "c_n1_n1",
+        "c_n1_n1_far",
+        "c_n2_0",
+        "c_n2_0_far",
+        "c_n2_n1",
+        "c_n2_n1_far",
+        "t_0_n1",
+        "t_n1_0",
+        "t_n1_n1"
+      ],
+      "nota": "cais de madeira, cais de pedra, ruas e praca calcadas, 20 casas (vaos recuados, venezianas, floreiras, sacadas, toldos, telhas modeladas), galpao, chafariz, farol, margem, morros e fundo do porto. E3: farol em objeto proprio com 3 patamares + galeria, chafariz em 3 degraus com canaleta e grade, anexo do galpao da margem com 2 degraus, galho baixo, placas de fruta nas barracas; peso: LOD por objeto (wv2_back 2, rua e praca 1), micro-simplificacao e cor de vertice em 8 bits (wv3_glb.py); antes 13.902.076 bytes / 273.880 tris. M1-P4: as mesmas faces em pedacos de 20 m (c_*) e terreno grosso de 80 m (t_*), mais a versao de longe das celulas com casa (c_*_far: telhado liso com textura de telha, fachada chapada; so no nivel minimo); objetos = MBs de origem, nos_glb = nos do GLB"
     },
     {
       "id": "world_v2_kit",
