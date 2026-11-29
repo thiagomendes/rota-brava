@@ -165,7 +165,7 @@ static func set_night(night: bool) -> void:
 ## o dono dos niveis (build-qa, feature/rb-m1-p1-desempenho) chama set_foliage_density(FOLIAGE_DENSITY[nivel]). Placa
 ## com ordem (alpha da cor de vertice) acima da densidade nao rasteriza; as de estrutura da copa (ordem 0) ficam sempre.
 ## Vale para a variante pontilhada ja criada (G24a2). Nao troca o nivel aqui.
-const FOLIAGE_DENSITY := {"alto": 1.0, "medio": 0.6, "baixo": 0.6}
+const FOLIAGE_DENSITY := {"alto": 1.0, "medio": 0.6, "baixo": 0.6, "minimo": 0.3}  # minimo: M1-P3 (build-qa)
 static var foliage_density := 1.0
 
 

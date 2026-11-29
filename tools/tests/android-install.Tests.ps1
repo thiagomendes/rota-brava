@@ -214,20 +214,19 @@ try {
     # 17. -PerfSweep: envia cada override, reinicia, mede e grava a tabela
     $sw = @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x' }
     $mk = { param($fps, $gpu) "RB_PERF_INFO level=baixo`nRB_PERF t=5 fps_avg=5.0 fps_min=3.0 p95_ms=300.0 level=baixo scale=0.50 scene=Ep01 cpu_ms=9.0 rcpu_ms=5.0 rgpu_ms=$gpu draws=400 prims=500000 objs=200 lights=20 fps_cap=30`nRB_PERF t=10 fps_avg=$fps fps_min=$($fps - 2) p95_ms=90.0 level=baixo scale=0.50 scene=Ep01 cpu_ms=9.0 rcpu_ms=5.0 rgpu_ms=$gpu draws=400 prims=500000 objs=200 lights=20 fps_cap=30" }
-    $sw['sweepfile-base_baixo.txt'] = (& $mk 12.0 70.0)
-    $sw['sweepfile-sem_sombra.txt'] = (& $mk 16.0 52.0)
-    $sw['sweepfile-luzes_8.txt'] = (& $mk 14.0 60.0)
-    $sw['sweepfile-sem_grama.txt'] = (& $mk 13.0 66.0)
-    $sw['sweepfile-escala_035.txt'] = (& $mk 18.0 45.0)
-    $sw['sweepfile-tudo_junto.txt'] = (& $mk 27.0 30.0)
+    $sw['sweepfile-minimo.txt'] = (& $mk 12.0 70.0)
+    $sw['sweepfile-minimo_escala042.txt'] = (& $mk 16.0 52.0)
+    $sw['sweepfile-minimo_escala035.txt'] = (& $mk 18.0 45.0)
+    $sw['sweepfile-minimo_far40.txt'] = (& $mk 20.0 44.0)
+    $sw['sweepfile-minimo_far30.txt'] = (& $mk 27.0 30.0)
     $d = New-Scenario $sw
     $r = Invoke-Installer $d "-Apk '$d/local.apk' -All -PerfSweep -SweepWarmup 6 -SweepSeconds 0 -PerfDir '$d/logs'"
     $pushed = if (Test-Path "$d/pushed.log") { Get-Content "$d/pushed.log" -Raw } else { '' }
-    Check '-PerfSweep: envia as 6 configuracoes com start=vila e bot' (([regex]::Matches($pushed, '"start":"vila"')).Count -eq 6 -and $pushed -match '"sun_shadows":false' -and $pushed -match '"max_omni":8' -and $pushed -match '"bot":true') $r
+    Check '-PerfSweep: envia as 5 configuracoes do minimo (M1-P3) com start=vila e bot' (([regex]::Matches($pushed, '"start":"vila"')).Count -eq 5 -and ([regex]::Matches($pushed, '"level":"minimo"')).Count -eq 5 -and $pushed -match '"scale":0.42' -and $pushed -match '"far":30' -and $pushed -match '"bot":true') $r
     Check '-PerfSweep: reinicia o jogo e apaga o override no fim' ($r.Adb -match 'am force-stop com\.thiagomendes\.rotabrava' -and $r.Adb -match 'push .*rb_override\.json' -and $r.Adb -match 'rm -f /sdcard/Android/data/com\.thiagomendes\.rotabrava/files/rb_override\.json') $r
     $md = @(Get-ChildItem (Join-Path $d 'logs') -Filter 'sweep-*.md' -ErrorAction SilentlyContinue)
     $mdText = if ($md.Count -eq 1) { Get-Content $md[0].FullName -Raw } else { '' }
-    Check '-PerfSweep: tabela com uma linha por configuracao, so depois do aquecimento' ($mdText -match '\| base_baixo \| 1 \| 12[.,]0 \| 10[.,]0 \| 90[.,]0 \| 9[.,]0 \| 5[.,]0 \| 70[.,]0 \|' -and $mdText -match '\| tudo_junto \| 1 \| 27[.,]0 ') $r
+    Check '-PerfSweep: tabela com uma linha por configuracao, so depois do aquecimento' ($mdText -match '\| minimo \| 1 \| 12[.,]0 \| 10[.,]0 \| 90[.,]0 \| 9[.,]0 \| 5[.,]0 \| 70[.,]0 \|' -and $mdText -match '\| minimo_far30 \| 1 \| 27[.,]0 ') $r
 
     # 18. M1-P2r2: varredura que quebra no meio ainda apaga o override e desfaz o stayon (try/finally)
     $sw2 = @{ 'devices.txt' = "R52TAB01`tdevice"; 'props-R52TAB01.txt' = $Arm; 'local.apk' = 'x'; 'pidof-R52TAB01.txt' = '123'

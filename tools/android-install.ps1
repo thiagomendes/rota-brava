@@ -568,13 +568,13 @@ if ($Perf) {
 }
 
 # ---------- 7. Varredura (-PerfSweep, M1-P2) ----------
+# M1-P3: escada sobre o nivel minimo (a varredura do M1-P2 mostrou GPU no limite; sombra, grama e escala rendem)
 $DefaultSweep = @(
-    [ordered]@{ label = 'base_baixo'; level = 'baixo' },
-    [ordered]@{ label = 'sem_sombra'; level = 'baixo'; sun_shadows = $false },
-    [ordered]@{ label = 'luzes_8'; level = 'baixo'; max_omni = 8 },
-    [ordered]@{ label = 'sem_grama'; level = 'baixo'; grass = $false },
-    [ordered]@{ label = 'escala_035'; level = 'baixo'; scale = 0.35 },
-    [ordered]@{ label = 'tudo_junto'; level = 'baixo'; sun_shadows = $false; max_omni = 8; grass = $false; scale = 0.35; post = $false; foliage_density = 0.3 }
+    [ordered]@{ label = 'minimo'; level = 'minimo' },
+    [ordered]@{ label = 'minimo_escala042'; level = 'minimo'; scale = 0.42 },
+    [ordered]@{ label = 'minimo_escala035'; level = 'minimo'; scale = 0.35 },
+    [ordered]@{ label = 'minimo_far40'; level = 'minimo'; far = 40 },
+    [ordered]@{ label = 'minimo_far30'; level = 'minimo'; far = 30 }
 )
 function Get-SweepStats([string[]]$rows, [int]$fromT) {
     $use = @($rows | Where-Object { $_ -cmatch '^RB_PERF t=(\d+)' -and [int]$Matches[1] -gt $fromT })
