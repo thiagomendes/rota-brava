@@ -735,3 +735,4 @@ Dados: vila com o bot, aquecimento de 40 s e medição de 60 s por configuraçã
 - **Dívida:** comentar no código que o modelo de thread separada para o render invalida a medida.
 - Integrado em `feature/rb-r1-reorientacao`.
 - **Pendente de Thiago:** confirmar no Redmi que `frame_cpu_ms` fica coerente.
+- **Decisão de Thiago (2026-11-29), M1-P4, efeito colateral no `alto` mobile:** a vila agora vem em pedaços, e cada pedaço recebe as suas até 8 luzes. Antes a malha da rua só recebia 8 das 79. Com isso, as arandelas iluminam as paredes vizinhas e a noite no celular fica mais acesa, mais perto do PC. Thiago: **aceitar**.
