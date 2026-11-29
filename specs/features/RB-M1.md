@@ -677,3 +677,63 @@ Dados: vila com o bot, aquecimento de 40 s e medição de 60 s por configuraçã
 - capturas `alto` e `minimo`, antes e depois;
 - tabela de prims e draws.
 - **Pendente de Thiago:** varredura no Redmi e olhar o visual.
+
+### Evidência M1-P4 · arte (art3d, 2026-11-29, branch `feature/rb-m1-p4-lod`)
+- **Critério 1, pedaços.** `source_art/environment_v2/wv3_chunks.py` redistribui as mesmas faces do `wv2_static` (antes 8 malhas) em 22 nós:
+  - 13 células `c_<i>_<j>` de 20 m. As casas vão inteiras, pela caixa da casa; cada primitiva vai pelo centro da caixa dela; o terreno fino vai por face.
+  - 3 nós de terreno grosso `t_<i>_<j>`, de 80 m.
+  - 6 versões de longe `c_<i>_<j>_far`.
+  - Uma célula com menos de 1.500 triângulos e sem casa entra na vizinha, para não multiplicar draws.
+  - As normais saem do objeto cheio, como antes, e são gravadas como normais próprias. Não há costura no corte do terreno.
+  - **Prova de que as faces de perto são as mesmas:** `python3 source_art/environment_v2/wv3_chunks_check.py <glb antigo> <glb novo>` deu `faltam 0; sobram 0`, 206.068 triângulos, com diferença máxima de normal de 0,040°.
+  - **Colisão e marcadores:** `village_collision.tscn`, `wv2_kit.glb`, `wv3_props.glb` e o layout saíram iguais bit a bit. O barco e o ruído de float do `village_world.tscn` foram restaurados do Git, como nas rodadas anteriores.
+  - **Determinismo:** duas rodadas seguidas do build deram o mesmo sha em todos os GLB e na colisão.
+- **Critério 2, LOD.** `wv2_houses.build_house_far` refaz as 21 casas a partir do registro da casa de perto, sem tocar no sorteio.
+  - Mantém medidas, cores, vãos e as mesmas janelas acesas.
+  - O telhado vira duas águas lisas com a textura de telha. As fiadas modeladas saem.
+  - A fachada fica chapada. Os vãos viram placas opacas com moldura e caixilho em cruz, e as venezianas também viram placas.
+  - A sacada fica com laje e 6 balaústres. A floreira vira uma faixa. Os interiores saem.
+  - O resto da célula entra igual, menos as primitivas menores que 0,3 m.
+  - Peso: 26.604 triângulos nas 6 de longe, contra 154.830 nas 6 de perto correspondentes.
+  - **Importador:** `generate_lods=false` no `wv2_static.glb.import`. Medido com o GLB antigo: o LOD automático entrava, sim, por malha inteira. No `minimo` ele tirava cerca de 23 mil prims na vila; no `alto`, 0,4% (1.222.854 com ele, 1.227.444 sem). Com pedaços, ele passaria a escolher célula por célula e mudaria o `alto`. Desligado, o `alto` desenha sempre a malha cheia.
+- **Critério 3, níveis.** O mundo chama `VillageWorld.apply_static_lod(on)` no `level_changed` da Quality e ao montar a vila.
+  - Ligado, a de longe aparece a partir de 24 m (`visibility_range_begin`, margem 2 m, sem fade) e a de perto a tem como `visibility_parent` (HLOD).
+  - Desligado, a de longe fica oculta e nenhum `visibility_range_end` é usado.
+  - Gancho: `Quality.static_lod_enabled()` é um **stub** em `quality.gd`, com a assinatura combinada: `minimo` ou override `lod_static`. A versão final vem do build-qa e é integrada pelo lead.
+  - O `static_cull_m` continua `null`, porque não foi preciso para a meta.
+- **Critério 4, contagem.** Medido com o probe `game/tests/probe_quality.gd`, xvfb + lavapipe, renderer mobile, 1920×1080:
+
+| vista | `alto` antes | `alto` depois | `minimo` antes | `minimo` depois |
+|---|---|---|---|---|
+| vila 1 (M0) prims | 1.222.854 | 1.033.270 | 250.447 | **129.947** |
+| vila 1 draws | 99 | 108 (+9%) | 53 | 56 (+6%) |
+| vila 2 (varal) prims | 1.101.165 | 1.021.803 | 202.832 | **115.782** |
+| vila 2 draws | 99 | 113 (+14%) | 49 | 55 (+12%) |
+| intro prims | 1.462.500 | 1.183.246 | 313.734 | 199.247 |
+| intro draws | 112 | 119 (+6%) | 70 | 74 (+6%) |
+
+  - Meta ≤ 150 mil prims no `minimo` nas duas vistas: atingida.
+  - Draws: no máximo +14% no renderer mobile.
+  - No Forward+ (PC), que conta por superfície: 778 → 932 (+20%) e 717 → 897 (+25%).
+  - Só o corte em pedaços, sem LOD (`minimo` + override `lod_static=false`): 230.945 / 241.372 / 300.245. O corte sozinho não basta, e a vista 2 até sobe, porque some o LOD automático do importador. O ganho vem da versão de longe.
+  - No `alto` os prims caem cerca de 10–19% sem mudar o desenho: o corte por frustum passa a tirar as células fora da vista.
+  - Vistas baixas da câmera de jogo no `minimo` (`tools/capture_m1p4.gd`), antes → depois:
+
+| vista | antes | depois |
+|---|---|---|
+| rua | 244.535 | 195.541 |
+| praça | 226.202 | 125.526 |
+| farol | 192.570 | 96.526 |
+| margem | 216.625 | 128.787 |
+
+    Na rua, colada às casas, as células ficam de perto e não descem de 150 mil.
+- **Visual.**
+  - Capturas em `captures/m1-p4/{antes,depois}_{alto,minimo}/` e `{antes,depois}_alto_fwd/` (Forward+), fora do Git. Diferenças por pixel em `captures/m1-p4/diff_*`. Imagens da malha de perto e de longe em `captures/m1-p4/blender/`. Abri todas.
+  - **`alto` no Forward+ (PC):** a diferença antes/depois só aparece no que anima (água, grama, folhas, nuvens, reflexo do vidro). Casas, cais e chão saem iguais.
+  - **`alto` no renderer mobile:** igual, a não ser numa coisa. A Godot mobile acende no máximo 8 OmniLight por objeto. A malha enorme da rua recebia só 8 das 79 luzes; com pedaços, cada célula recebe as suas. Com isso, algumas arandelas passam a iluminar a parede ao lado da porta (`captures/m1-p4/crop_porta.png`: antes, depois e uma segunda rodada do depois). O resultado fica mais perto do PC, mas é mudança no tablet `alto`, e à noite a vila fica mais acesa no celular. Não há como reproduzir exatamente a escolha antiga de 8 luzes por malha.
+  - Para calibrar o ruído, comparei duas rodadas iguais do depois no `alto` mobile: 1,9–14,5% dos pixels passam de 8. Antes contra depois dá 6–20%, nas mesmas áreas animadas.
+  - **`minimo`:** a partir de ~24 m as casas ficam chapadas. O telhado continua com a textura de telha, mas sem o degrau das fiadas. As janelas viram placas escuras ou de interior aceso, com caixilho em cruz. Somem floreiras com flores, interiores e cortinas. As casas perto do jogador seguem completas.
+- **Critério 5.**
+  - **Oclusão (G24a2/G32):** o pontilhado só troca peças do kit e de missão. O cenário fixo é estrutura e nunca foi trocado, e a máscara da câmera usa a colisão, que não mudou. Os pedaços não entram no pontilhado, como as 8 malhas antes.
+  - **`prop_overlap`:** lê as malhas visíveis do `Static`. As de longe ficam ocultas fora do `minimo`, e os testes rodam no `alto`.
+  - Rodadas, abaixo: `camera_occlusion`, `g32_tree_occlusion`, `prop_overlap` e `motion_audit`.
