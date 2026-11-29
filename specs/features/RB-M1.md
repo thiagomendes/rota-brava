@@ -767,7 +767,7 @@ Dados: vila com o bot, aquecimento de 40 s e medição de 60 s por configuraçã
 | vila 1 draws | 99 | 108 (+9%) | 53 | 56 (+6%) |
 | vila 2 (varal) prims | 1.101.165 | 1.021.803 | 202.832 | **115.782** |
 | vila 2 draws | 99 | 113 (+14%) | 49 | 55 (+12%) |
-| intro prims | 1.462.500 | 1.183.246 | 313.734 | 199.247 |
+| intro prims | 1.462.500 | 1.183.246 | 313.734 | 199.508 |
 | intro draws | 112 | 119 (+6%) | 70 | 74 (+6%) |
 
   - Meta ≤ 150 mil prims no `minimo` nas duas vistas: atingida.
@@ -779,10 +779,10 @@ Dados: vila com o bot, aquecimento de 40 s e medição de 60 s por configuraçã
 
 | vista | antes | depois |
 |---|---|---|
-| rua | 244.535 | 195.541 |
-| praça | 226.202 | 125.526 |
-| farol | 192.570 | 96.526 |
-| margem | 216.625 | 128.787 |
+| rua | 244.535 | 195.973 |
+| praça | 226.202 | 126.186 |
+| farol | 192.570 | 96.898 |
+| margem | 216.625 | 129.347 |
 
     Na rua, colada às casas, as células ficam de perto e não descem de 150 mil.
 - **Visual.**
@@ -795,3 +795,20 @@ Dados: vila com o bot, aquecimento de 40 s e medição de 60 s por configuraçã
   - **Oclusão (G24a2/G32):** o pontilhado só troca peças do kit e de missão. O cenário fixo é estrutura e nunca foi trocado, e a máscara da câmera usa a colisão, que não mudou. Os pedaços não entram no pontilhado, como as 8 malhas antes.
   - **`prop_overlap`:** lê as malhas visíveis do `Static`. As de longe ficam ocultas fora do `minimo`, e os testes rodam no `alto`.
   - Rodadas, abaixo: `camera_occlusion`, `g32_tree_occlusion`, `prop_overlap` e `motion_audit`.
+- **Gancho:** depois do merge de `origin/feature/rb-r1-reorientacao` (`918cce7`), o stub saiu. O mundo usa o `Quality.static_lod_enabled()` do build-qa (perfil `lod_static`, só o `minimo` liga; override `lod_static`). O `quality.gd` ficou igual ao da integração. Números acima medidos depois do merge.
+- **Testes:**
+
+| Comando | Resultado |
+|---|---|
+| `bash tools/test.sh static_lod,quality,village_world,world_v2,occlusion` | `OK (299 PASS)` |
+| `bash tools/test.sh` antes do merge | `OK (6011 PASS, 0 FALHA(S))` em 622 s |
+| `bash tools/test.sh` depois do merge (`d5dc6bd`) | **`OK (6023 PASS, 0 FALHA(S))`** em 619 s, com `motion_audit`, `prop_overlap`, `camera_occlusion`, `camera_wall` e `g32_tree_occlusion` dentro |
+| `python3 source_art/environment_v2/wv3_chunks_check.py` (GLB antigo × novo) | faltam 0, sobram 0, normal ≤ 0,040° |
+| build duas vezes seguidas | mesmo sha em todos os GLB e na colisão |
+
+- **O que ficou fraco:**
+  - O `wv2_static.glb` passou de 10,58 MB para 12,05 MB (+14%), por causa das versões de longe.
+  - No `minimo`, as casas além de ~24 m ficam visivelmente mais pobres para quem joga com a câmera baixa na praça e no cais. `STATIC_LOD_M` é ajustável e há folga de prims para subir (130 mil na vila 1).
+  - A vista baixa da rua, colada às casas, fica em 196 mil.
+  - As luzes no `alto` do tablet mudam, como descrito acima.
+  - A medida real no aparelho é de Thiago (`-SweepPreset lod`).
