@@ -246,6 +246,11 @@ def main(argv: list[str] | None = None) -> int:
         e["double_check"] = {k: det[k] for k in ("duracao_s", "esperada_s", "razao", "segmentos", "leitura_dupla", "reprova")}
         if not det["reprova"]:
             kept.append(e)
+        elif done.get(e["id"], {}).get("sha256") != e["sha256"]:
+            # Vozes 5: take novo reprovado depois do tratamento (o bruto passou): apaga OGG e visemas, sem orfao
+            for f in (e["file"], e["visemes"]):
+                (ROOT / "game" / f.removeprefix("res://")).unlink(missing_ok=True)
+            suspects.append(e["id"])
     lines = kept
     have = {e["id"] for e in lines}
     pend_keys = [i["key"] for i in items if i["speaker"] not in EXCEPTIONS and i["key"] not in have]
