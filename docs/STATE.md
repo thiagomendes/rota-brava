@@ -50,6 +50,7 @@
   - Suíte: `OK (4542 PASS)` em 455 s.
   - O build 2 do iPhone rodou sem o travamento.
 - **Em andamento:**
+  - **PAUSA pedida por Thiago (2026-11-29 ~18h UTC).** Nada rodando. Tarefa agendada de vozes (dia 4) desligada (`trig_01YGjjY4Dzr91v7UDrT6LFPd`, religar ao retomar). M1-P4 arte r2 em WIP `c6c8868` na `feature/rb-m1-p4-lod` (no origin): troca por grupo de casas a 18 m (22 m não cabe em 150 k prims; decidir com Thiago), casa média no `minimo`, `rb_keep_visible` nos pedaços; falta sonda de decalques, abrir capturas r2, evidência, re-revisão e merge.
   - Vozes 5 integrado (43 takes, catálogo 174, faltam 84; divagação ainda em 38% — próximo lote ensaia direção em `systemInstruction`). Pendente de Thiago: ouvir, sobretudo `c1.lumi_go`.
   - G28b integrado: árvore E (galhos + placas recortadas) no jogo, −33% tris, revisão APROVADO COM RESSALVAS; pendente de Thiago: visual no jogo (copa perto da câmera no trio) e densidade 0,6 no tablet.
   - G29, G30, G31 (+G31b boias), G32 (varal: pontilhado e passagem), G28b (+fix M7) integrados; suíte da integração `OK (5976 PASS)` em `cd011df`. Pendente de Thiago: jogar o APK.
