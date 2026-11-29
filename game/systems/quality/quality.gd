@@ -406,6 +406,15 @@ func apply_node(n: Node) -> void:
 			g.visibility_range_end = end * float(_pick(p, "foliage_range_scale", 1.0))
 
 
+## M1-P4 (STUB do art3d com a assinatura combinada; a versao final e do build-qa, branch feature/rb-m1-p4-cpu): LOD do
+## cenario fixo da vila ligado? Vem do nivel (minimo) ou da chave de override `lod_static` (true|false), que a
+## varredura usa para comparar com e sem LOD. Quem consome: VillageWorld.apply_static_lod (no level_changed).
+func static_lod_enabled() -> bool:
+	if override.has("lod_static"):
+		return bool(override["lod_static"])
+	return level == "minimo"
+
+
 ## M1-P1b: densidade das placas de folhagem das arvores (G28b). Fonte unica: WV2Materials.FOLIAGE_DENSITY (tabela do
 ## dono do material, junto do shader que a usa); aqui so se escolhe a linha pelo nivel. Nivel sem linha = 1,0. O valor
 ## estatico tambem vale para o material criado depois (o mundo carregando em seguida le WV2Materials.foliage_density).

@@ -66,10 +66,64 @@ func build() -> void:
 	st.name = "Static"
 	add_child(st)
 	stats.surfaces = WV2Materials.apply(st)
+	_setup_static_lod(st)
 	_build_kit()
 	_build_lights()
 	_build_props()
 	set_beam(false)
+
+
+# ---------------------------------------------------------------- LOD do cenario fixo (M1-P4)
+
+## Distancia (m, da camera ao centro da caixa da celula de 20 m) a partir da qual, com o LOD ligado, a celula com casas
+## troca para a versao de longe (`c_<i>_<j>_far`: telhado liso com textura de telha, fachada chapada, sem as pecas
+## menores que 0,3 m). Margem = histerese, sem fade (fade usa transparencia, caro no celular).
+const STATIC_LOD_M := 24.0
+const STATIC_LOD_MARGIN := 2.0
+## [perto, longe] de cada celula com casas (wv2_static.glb, gerado por source_art/environment_v2/wv3_chunks.py).
+var static_lod_pairs: Array = []
+var static_lod_on := false
+
+
+func _setup_static_lod(st: Node3D) -> void:
+	static_lod_pairs.clear()
+	for c in st.get_children():
+		var far := c as MeshInstance3D
+		if far == null or not String(far.name).ends_with("_far"):
+			continue
+		var near := st.get_node_or_null(NodePath(String(far.name).trim_suffix("_far"))) as MeshInstance3D
+		if near == null:
+			push_warning("VillageWorld: %s sem a celula de perto" % far.name)
+			continue
+		far.visibility_range_begin = STATIC_LOD_M
+		far.visibility_range_begin_margin = STATIC_LOD_MARGIN
+		far.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		static_lod_pairs.append([near, far])
+	apply_static_lod(false)
+	var q := get_node_or_null(^"/root/Quality")
+	if q != null and q.has_signal(&"level_changed") and not q.is_connected(&"level_changed", _on_quality_level):
+		q.connect(&"level_changed", _on_quality_level)
+	_on_quality_level.call_deferred("")
+
+
+## Gancho da Quality (`Quality.static_lod_enabled()`: nivel minimo ou override `lod_static`).
+func _on_quality_level(_lv: String) -> void:
+	var q := get_node_or_null(^"/root/Quality")
+	apply_static_lod(q != null and q.has_method(&"static_lod_enabled") and bool(q.call(&"static_lod_enabled")))
+
+
+## Ligado: cada celula com casas e desenhada pela versao de longe a partir de STATIC_LOD_M (HLOD da Godot: a de perto
+## tem a de longe como `visibility_parent` e so aparece quando a de longe esta escondida por estar perto demais).
+## Desligado (alto, medio, baixo): so a de perto, exatamente como antes; a de longe fica oculta.
+func apply_static_lod(on: bool) -> void:
+	static_lod_on = on
+	for pair: Array in static_lod_pairs:
+		var near := pair[0] as MeshInstance3D
+		var far := pair[1] as MeshInstance3D
+		if not is_instance_valid(near) or not is_instance_valid(far):
+			continue
+		far.visible = on
+		near.visibility_parent = near.get_path_to(far) if on else NodePath()
 
 
 # ---------------------------------------------------------------- marcadores
