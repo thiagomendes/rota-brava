@@ -633,3 +633,19 @@ Dados: vila com o bot, aquecimento de 40 s e medição de 60 s por configuraçã
   - O corte por distância fica desligado. **Dívida (art3d):** dividir as malhas do `wv2_static`.
 - Integrado em `feature/rb-r1-reorientacao`.
 - **Pendente de Thiago:** APK novo, `-PerfSweep` no Redmi (escada do `minimo`) e julgar o visual do `minimo`.
+
+### M1-P3 · varredura do `minimo` no Redmi Pad 2 (Thiago, 2026-11-29 12:26)
+
+| config | fps médio | p95 | gpu ms | prims |
+|---|---|---|---|---|
+| minimo (escala 0,5) | 15,9 | 81 | 59,6 | 276 k |
+| minimo + escala 0,42 | 18,0 | 78 | 52,1 | 257 k |
+| minimo + escala 0,35 | 20,6 | 78 | 44,6 | 264 k |
+| minimo + far 40 | 16,1 | 87 | 58,3 | 254 k |
+| minimo + far 30 | 16,2 | 87 | 57,9 | 246 k |
+
+**Leitura do lead:**
+- O `minimo` rende cerca de +40% sobre o `baixo` (11,5 → 15,9 fps, com GPU de 84 → 60 ms), mas ainda fica longe de 30.
+- **Diminuir o `far` não tira prims.** O cenário fixo (`wv2_static`) é feito de malhas enormes: basta um pedaço estar perto para a malha inteira ser desenhada. É o mesmo motivo pelo qual o corte por distância não rendeu nada.
+- A GPU tem uma parte presa à quantidade de pixels, cerca de 15 ms entre as escalas 0,5 e 0,35, e outra parte presa à quantidade de geometria e de draws, cerca de 30 ms com ~300 k prims. Para chegar a 33 ms é preciso reduzir as duas.
+- **O `cpu_ms` continua incoerente.** No menu ele marca de 152 a 270 ms com `frame_ms` em torno de 35. Na vila, de 40 a 55 ms com `frame_ms` em torno de 60. Se o valor da vila for real, a CPU também está perto do limite. Precisa de outra investigação: `Performance.TIME_PROCESS` no Android pode ter semântica diferente, ou a janela da média está errada.
