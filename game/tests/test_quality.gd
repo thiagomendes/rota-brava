@@ -453,9 +453,9 @@ func _test_cpu_ms() -> void:
 	q._acc.clear()
 	q._acc_n = 0
 	for i in 10:
-		q._sample(1.0 / 30.0, 0.008)
-	q._sample(2.5, 0.004)   # quadro de carga (delta longo): fora
-	q._sample(1.0 / 30.0, 1.9)  # quadro com 1,9 s de process (carregamento sincrono): fora
+		q._sample(1.0 / 30.0, 0.008, 0.0)
+	q._sample(2.5, 0.004, 0.0)   # quadro de carga (delta longo): fora
+	q._sample(1.0 / 30.0, 1.9, 0.0)  # quadro com 1,9 s de process (carregamento sincrono): fora
 	var e := q.perf_extra()
 	r.check(is_equal_approx(float(e["cpu_ms"]), 8.0) and q._acc_n == 10, "M1-P3 cpu_ms = 8,0 ms (10 quadros de 8 ms; cargas fora): %.2f" % e["cpu_ms"])
 	r.check(absf(float(e["frame_ms"]) - 33.33) < 0.01, "M1-P3 frame_ms = delta medio 33,3 ms: %.2f" % e["frame_ms"])
@@ -611,6 +611,8 @@ func _test_cpu_clock() -> void:
 		await r.frames(1)
 		mx = maxf(mx, q.last_physics_ms)
 	r.check(mx >= 5.5, "M1-P4 no que gasta 6 ms no _physics_process aparece em last_physics_ms (max %.2f)" % mx)
+	r.check(q.last_frame_cpu_ms == 0.0 or q.last_frame_cpu_ms >= q.last_process_ms,
+		"M1-P4 frame_cpu_ms (inicio do quadro ate frame_pre_draw) >= script: %.2f >= %.2f" % [q.last_frame_cpu_ms, q.last_process_ms])
 	b.queue_free()
 	await r.frames(2)
 	r.check(q.last_process_ms < 7.0, "M1-P4 sem o no pesado o process volta a cair (%.2f)" % q.last_process_ms)
@@ -626,7 +628,16 @@ func _test_cpu_clock() -> void:
 
 
 func _test_static_lod_hook() -> void:
-	r.check(q.static_lod_enabled(), "M1-P4 static_lod_enabled: ligado sem override")
+	var saved := q.level
+	q.set_level("alto", false, false)
+	r.check(not q.static_lod_enabled(), "M1-P4 alto: static_lod_enabled() == false (alto igual ao visual atual)")
+	q.set_level("medio", false, false)
+	r.check(not q.static_lod_enabled(), "M1-P4 medio: LOD do cenario desligado")
+	q.set_level("baixo", false, false)
+	r.check(not q.static_lod_enabled(), "M1-P4 baixo: LOD do cenario desligado (ate o art3d medir ganho)")
+	q.set_level("minimo", false, false)
+	r.check(q.static_lod_enabled(), "M1-P4 minimo: LOD do cenario ligado")
+	q.set_level(saved, false, false)
 	q.override = {"lod_static": false}
 	r.check(not q.static_lod_enabled(), "M1-P4 override lod_static=false desliga")
 	q.override = {"lod_static": true}
