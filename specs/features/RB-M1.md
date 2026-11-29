@@ -545,3 +545,52 @@ Dados: vila com o bot, aquecimento de 40 s e medição de 60 s por configuraçã
 - suíte completa;
 - capturas da vila em `baixo` e em `minimo` para ver o visual.
 - **Pendente de Thiago:** nova varredura.
+
+### Evidência M1-P3 (build-qa, 2026-11-29, branch `feature/rb-m1-p3-minimo`)
+- **`cpu_ms`:**
+  - `Performance.TIME_PROCESS` está em segundos. Conferido com `game/tests/probe_time_process.gd`: um `_process` de 20 ms dá `0.02011`.
+  - Os 258 ms no menu vinham dos quadros de carregamento da abertura, que entravam na média da janela.
+  - Agora o quadro com delta ou `TIME_PROCESS` acima de 0,5 s não entra em nenhuma média.
+  - Campo novo `frame_ms` (delta médio dos mesmos quadros).
+  - Teste: 10 quadros de 8 ms mais 2 de carga dão `cpu_ms = 8,0` e `frame_ms = 33,3`.
+- **Nível `minimo`** (`quality_profiles.json`): o `baixo` mais os cortes abaixo.
+  - Sem sombra do sol.
+  - Sem grama e sem flores (`grass_*`/`flowers_*` ocultos).
+  - Sem pós-processamento: glow, ajuste de cor e SSAO/SSIL.
+  - 8 OmniLight, as mais perto da câmera.
+  - Folhagem 0,3: `"minimo": 0.3` acrescentado em `WV2Materials.FOLIAGE_DENSITY`, que continua sendo a fonte única.
+  - Alcance do kit ×0,4, LOD bias 8, peças pequenas do cenário fixo até 45 m. Escala 0,5, 30 fps.
+- **Corte por distância:**
+  - Só em peças do `VillageWorld/Static` com o maior lado do AABB < 25 m.
+  - Nunca corta: o que estiver em `rb_keep_visible`, `ep01_interactables` ou `ep01v3_clue`; o que estiver sob `Props` (peças de missão); peças que tenham um marcador de missão em cima (XZ).
+  - O primeiro teste pegou o `wv2_lighthouse` (M7) sendo cortado; a regra dos marcadores corrigiu isso.
+  - **Na vila de hoje nenhuma peça real entra no corte:** o cenário fixo é feito de poucas malhas grandes (ruas, praça, terreno, casas juntas). O mecanismo fica pronto e testado com uma peça sintética.
+  - `far` da câmera só por override (`far`), sem neblina extra.
+- **Detecção:** Mali-G5x/G6x/G6xx MC1–MC4 → `minimo` (Redmi Pad 2). A descida automática vai de `baixo` para `minimo`.
+- **Varredura:** escada padrão `minimo`, `minimo_escala042`, `minimo_escala035`, `minimo_far40`, `minimo_far30`.
+- **Prims** (probe `probe_quality.gd`, xvfb + lavapipe, renderer mobile, 1280×720; conta prims, não mede tempo):
+
+| vista | `baixo` | `minimo` |
+|---|---|---|
+| vila, vista 1 (M0) | 500.913 | **250.447** |
+| vila, vista 2 (praça) | 432.605 | 202.832 |
+| intro | 640.974 | 313.473 |
+
+  - Meta ≤ 250 k: a vista 2 atinge; a vista 1 passa por 0,2 %.
+  - De onde vêm os prims no `minimo` (vista 1): `Static` ≈ 183 k, Kit (árvores) ≈ 25 k, Props ≈ 15 k. O ganho veio quase todo de tirar a sombra do sol, que redesenhava o cenário no passe de sombra.
+  - `foliage_range_scale` 0,3 não mudou a vista 1; voltei para 0,4.
+- **Capturas** (abertas):
+  - Arquivos: `captures/m1-p3/{baixo,minimo}/game_intro_1_vila.png` e `ep01_opening.png`.
+  - O que some no `minimo`: as sombras (cena chapada), a grama alta e as flores (gramado liso), parte das folhas das copas (folhagem 0,3) e um pouco de saturação (sem ajuste de cor).
+  - Personagens, casas, cais e peças de missão seguem iguais.
+- **Testes:**
+
+| Comando | Resultado |
+|---|---|
+| `bash tools/test.sh quality` | `OK (106 PASS)` |
+| `pwsh tools/tests/android-install.Tests.ps1` | `OK (61 PASS)` |
+| `bash tools/test.sh` (suíte completa), 1ª rodada | `FALHOU (5989 PASS, 1)`: `G19 M2` "nenhum pé entra no degrau", instável |
+| `bash tools/test.sh ep01_v3_g19` sozinho | `OK` duas vezes |
+| `bash tools/test.sh` (suíte completa), 2ª rodada | **`OK (5990 PASS, 0 FALHA(S))`** em 640 s, 0 SCRIPT ERROR |
+
+- **Pendente de Thiago:** nova varredura com `pwsh tools/android-install.ps1 -PerfSweep` no Redmi.
