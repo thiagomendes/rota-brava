@@ -144,26 +144,39 @@ Mesmas regras de originalidade (tudo por script). Mudancas, todas no mesmo build
 ## M1-P4 · cenario fixo em pedacos com versao de longe (RB-M1, art3d, 2026-11-29) — PROVISORIO
 - **Por que:** o `wv2_static.glb` era feito de 8 malhas enormes; no Redmi Pad 2 (nivel `minimo`) quase todo o cenario era
   desenhado em todo quadro, e nem o corte por frustum nem o `far` da camera tiravam nada.
-- **Pedacos (`wv3_chunks.py`):** as MESMAS faces, sem mudar nenhuma, redistribuidas em celulas de 20 m (`c_<i>_<j>`; casas
-  inteiras pela caixa da casa, cada primitiva pelo centro da sua caixa, terreno fino da margem e do promontorio por face) e
-  terreno grosso em celulas de 80 m (`t_<i>_<j>`). Celula com menos de 1.500 triangulos e sem casa entra na vizinha.
+- **Pedacos (`wv3_chunks.py`, forma da r2):** as MESMAS faces, sem mudar nenhuma, redistribuidas em celulas de cenario de
+  20 m (`c_<i>_<j>`; cada primitiva pelo centro da sua caixa, terreno fino da margem e do promontorio por face), grupos de
+  casas de 10 m (`h_<i>_<j>`, casas inteiras pela caixa da casa) e um objeto de terreno grosso (`t_<i>_<j>`).
   As normais sao as do objeto cheio de antes (WeightedNormal avaliado e gravado como normal propria): sem costura.
   Prova: `python3 source_art/environment_v2/wv3_chunks_check.py <glb antigo> <glb novo>` compara o multiconjunto de
   triangulos (posicao, UV, cor, material e normal) do antigo com os pedacos de perto: 0 faltando, 0 sobrando, maior
   diferenca de normal 0,04 grau.
-- **Versao de longe (`c_<i>_<j>_far`, so nas celulas com casa):** `wv2_houses.build_house_far` refaz cada casa a partir do
+- **Versao de longe (`h_<i>_<j>_far`, uma por grupo de casas):** `wv2_houses.build_house_far` refaz cada casa a partir do
   registro da casa de perto (mesmas medidas, cores, vaos e janelas acesas, sem tocar no sorteio): caixa de paredes com a
   fachada chapada, vaos em placa (comodo escuro ou interior aceso, opacos) com moldura, venezianas em placa, porta, vitrine
   com toldo em uma placa, sacada em laje, floreira em faixa, telhado em duas aguas LISAS com a textura de telha (as fiadas de
-  telha modeladas uma a uma saem), cumeeira de 6 lados, oitoes e chamines em caixa. O resto da celula entra igual, menos as
-  primitivas menores que 0,3 m. Geometria 100% por script, como o resto.
+  telha modeladas uma a uma saem), cumeeira de 6 lados, oitoes e chamines em caixa. Geometria 100% por script, como o resto.
 - **Na Godot:** `VillageWorld.apply_static_lod(on)` (gancho `Quality.static_lod_enabled()`: so o `minimo`, ou o override
-  `lod_static`). Ligado, a de longe aparece a partir de 24 m (`STATIC_LOD_M`, centro da caixa da celula, margem 2 m, sem
-  fade) e a de perto a tem como `visibility_parent` (HLOD). Desligado (alto, medio, baixo), a de longe fica oculta e a de perto
-  desenha exatamente as faces de antes. `wv2_static.glb.import` com `generate_lods=false`: o LOD automatico da Godot
+  `lod_static`). Ligado, a casa media aparece de perto e a de longe a partir do inicio do grupo (ver r2 abaixo; margem
+  2 m, sem fade), com a de longe como `visibility_parent` da media (HLOD). Desligado (alto, medio, baixo), media e longe ficam
+  ocultas e a de perto desenha exatamente as faces de antes. `wv2_static.glb.import` com `generate_lods=false`: o LOD automatico da Godot
   escolhe o nivel por objeto; com 8 malhas enormes ele so simplificava uma malha inteira quando a camera ficava fora da caixa
   dela, e com os pedacos passaria a simplificar celula por celula, outra escolha. Sem ele, o `alto` desenha sempre a malha
   cheia (nunca menos detalhe que antes); o `minimo` usa a versao de longe feita a mao.
 - **Colisao, marcadores, kit, pecas soltas:** sem mudanca (`village_collision.tscn`, `wv2_kit.glb`, `wv3_props.glb` iguais
   bit a bit). `wv2_boat.glb` e o ruido de float do `village_world.tscn` restaurados do Git, como antes.
 - **Manifesto:** a entrada do mundo e trocada no lugar (antes ia para o fim e embaralhava o diff).
+- **M1-P4r2 (revisao):** a Godot mede o alcance ate o CENTRO da caixa do objeto, e com celulas de ate 52 m a de longe
+  ligava com casa a 10 m da camera. Agora:
+  - as casas saem das celulas de 20 m para grupos de 10 m (`h_<i>_<j>`), cada um com a propria versao de longe;
+  - o inicio de cada de longe e `STATIC_LOD_HOUSE_M` (18 m) + a maior distancia do centro dela a um canto da caixa da
+    de perto + a margem. Com a de longe ativa, nenhuma casa fica a menos de 18 m da camera (varredura em
+    `game/tests/test_static_lod.gd`);
+  - no `minimo` as casas de perto sao a versao MEDIA (`h_<i>_<j>_mid`): a mesma casa refeita com `MB.lod` 2 (sem
+    chanfro ate 2 cm, cilindros e tornos com metade dos lados) e sem as primitivas menores que 12 cm (flores,
+    macanetas, mercadoria miuda). O sorteio e o mesmo da de perto (o `random` global volta ao estado de antes), entao
+    o resto do mundo sai igual. Com 22 m em vez de 18, a vila 1 do probe fica em ~173 mil prims (acima da meta);
+  - o cenario fica em 7 celulas (as com menos de 3.000 triangulos entram na vizinha) e o terreno grosso num objeto so,
+    para os draws nao passarem de +30%;
+  - todos os pedacos do `Static` entram no grupo `rb_keep_visible`: o `Quality.cullable` nunca os corta.
+  - Peso: `wv2_static.glb` 17,5 MB (as casas medias somam 87 mil triangulos).
