@@ -766,48 +766,20 @@
     "wv2_rock",
     "wv2_rope",
     "wv2_metal",
+    "wv2_canvas",
+    "wv2_paint",
+    "wv2_bark",
+    "wv2_leafcard",
     "wv2_terrain"
    ],
-   "triangulos": 11356
+   "triangulos": 13626
   },
   "c_0_1": {
    "materiais": [
-    "wv2_plaster",
-    "wv2_stone",
-    "wv2_glass",
-    "wv2_interior",
     "wv2_wood",
-    "wv2_canvas",
-    "wv2_metal",
-    "wv2_glossy",
-    "wv2_paint",
-    "wv2_slats",
-    "wv2_leaf",
-    "wv2_lamp",
-    "wv2_roof",
     "wv2_terrain"
    ],
-   "triangulos": 6516
-  },
-  "c_0_1_far": {
-   "materiais": [
-    "wv2_wood",
-    "wv2_terrain",
-    "wv2_plaster",
-    "wv2_stone",
-    "wv2_interior",
-    "wv2_paint",
-    "wv2_slats",
-    "wv2_leaf",
-    "wv2_roof"
-   ],
-   "triangulos": 3880
-  },
-  "c_0_2": {
-   "materiais": [
-    "wv2_terrain"
-   ],
-   "triangulos": 3136
+   "triangulos": 6776
   },
   "c_0_n1": {
    "materiais": [
@@ -815,52 +787,10 @@
     "wv2_cobble",
     "wv2_metal",
     "wv2_rock",
-    "wv2_plaster",
-    "wv2_paint",
-    "wv2_lamp",
-    "wv2_glass",
-    "wv2_interior",
-    "wv2_wood",
-    "wv2_canvas",
-    "wv2_slats",
-    "wv2_leaf",
-    "wv2_glossy",
-    "wv2_interior_lit",
-    "wv2_roof",
-    "wv2_burlap",
-    "wv2_rope"
-   ],
-   "triangulos": 55312
-  },
-  "c_0_n1_far": {
-   "materiais": [
-    "wv2_stone",
-    "wv2_cobble",
-    "wv2_rock",
-    "wv2_metal",
     "wv2_rope",
-    "wv2_canvas",
-    "wv2_plaster",
-    "wv2_paint",
-    "wv2_interior",
-    "wv2_slats",
-    "wv2_leaf",
-    "wv2_interior_lit",
-    "wv2_roof"
+    "wv2_canvas"
    ],
-   "triangulos": 8268
-  },
-  "c_1_0": {
-   "materiais": [
-    "wv2_rope",
-    "wv2_canvas",
-    "wv2_wood",
-    "wv2_paint",
-    "wv2_bark",
-    "wv2_leafcard",
-    "wv2_terrain"
-   ],
-   "triangulos": 2690
+   "triangulos": 5972
   },
   "c_1_1": {
    "materiais": [
@@ -869,53 +799,18 @@
     "wv2_paint",
     "wv2_terrain"
    ],
-   "triangulos": 4012
-  },
-  "c_1_2": {
-   "materiais": [
-    "wv2_terrain"
-   ],
-   "triangulos": 3072
+   "triangulos": 7084
   },
   "c_1_n1": {
    "materiais": [
     "wv2_stone",
     "wv2_metal",
-    "wv2_plaster",
-    "wv2_paint",
-    "wv2_lamp",
-    "wv2_glass",
-    "wv2_interior",
-    "wv2_wood",
-    "wv2_canvas",
-    "wv2_glossy",
-    "wv2_slats",
-    "wv2_interior_lit",
-    "wv2_leaf",
-    "wv2_roof",
-    "wv2_burlap",
     "wv2_rope",
+    "wv2_canvas",
+    "wv2_glass",
     "wv2_terrain"
    ],
-   "triangulos": 32854
-  },
-  "c_1_n1_far": {
-   "materiais": [
-    "wv2_stone",
-    "wv2_rope",
-    "wv2_canvas",
-    "wv2_glass",
-    "wv2_metal",
-    "wv2_terrain",
-    "wv2_plaster",
-    "wv2_paint",
-    "wv2_interior",
-    "wv2_slats",
-    "wv2_interior_lit",
-    "wv2_leaf",
-    "wv2_roof"
-   ],
-   "triangulos": 8472
+   "triangulos": 7340
   },
   "c_2_n1": {
    "materiais": [
@@ -930,28 +825,465 @@
     "wv2_lamp",
     "wv2_terrain"
    ],
-   "triangulos": 8012
+   "triangulos": 8432
   },
   "c_n1_0": {
    "materiais": [
     "wv2_stone",
     "wv2_cobble",
     "wv2_rock",
-    "wv2_rope",
-    "wv2_canvas",
+    "wv2_plaster",
+    "wv2_paint",
+    "wv2_wood",
     "wv2_glossy",
+    "wv2_glass",
+    "wv2_canvas",
+    "wv2_rope",
     "wv2_leaf",
     "wv2_metal",
-    "wv2_wood",
-    "wv2_paint",
     "wv2_terrain"
    ],
-   "triangulos": 8250
+   "triangulos": 11174
   },
-  "c_n1_n1": {
+  "h_0_1": {
    "materiais": [
-    "wv2_stone",
     "wv2_plaster",
+    "wv2_stone",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_metal",
+    "wv2_glossy",
+    "wv2_paint",
+    "wv2_slats",
+    "wv2_leaf",
+    "wv2_lamp",
+    "wv2_roof"
+   ],
+   "triangulos": 2876
+  },
+  "h_0_1_far": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_interior",
+    "wv2_paint",
+    "wv2_slats",
+    "wv2_leaf",
+    "wv2_roof"
+   ],
+   "triangulos": 240
+  },
+  "h_0_1_mid": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_metal",
+    "wv2_glossy",
+    "wv2_paint",
+    "wv2_slats",
+    "wv2_leaf",
+    "wv2_lamp",
+    "wv2_roof"
+   ],
+   "triangulos": 1728
+  },
+  "h_0_n2": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_slats",
+    "wv2_leaf",
+    "wv2_glossy",
+    "wv2_interior_lit",
+    "wv2_roof",
+    "wv2_burlap"
+   ],
+   "triangulos": 17792
+  },
+  "h_0_n2_far": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_interior",
+    "wv2_slats",
+    "wv2_leaf",
+    "wv2_interior_lit",
+    "wv2_metal",
+    "wv2_roof",
+    "wv2_canvas"
+   ],
+   "triangulos": 904
+  },
+  "h_0_n2_mid": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_slats",
+    "wv2_leaf",
+    "wv2_glossy",
+    "wv2_interior_lit",
+    "wv2_roof",
+    "wv2_burlap"
+   ],
+   "triangulos": 9004
+  },
+  "h_0_n3": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_glossy",
+    "wv2_roof",
+    "wv2_interior_lit"
+   ],
+   "triangulos": 6740
+  },
+  "h_0_n3_far": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_interior",
+    "wv2_roof",
+    "wv2_interior_lit"
+   ],
+   "triangulos": 672
+  },
+  "h_0_n3_mid": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_glossy",
+    "wv2_roof",
+    "wv2_interior_lit"
+   ],
+   "triangulos": 6700
+  },
+  "h_1_n2": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_glossy",
+    "wv2_slats",
+    "wv2_interior_lit",
+    "wv2_leaf",
+    "wv2_roof",
+    "wv2_burlap"
+   ],
+   "triangulos": 16966
+  },
+  "h_1_n2_far": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_interior",
+    "wv2_slats",
+    "wv2_interior_lit",
+    "wv2_leaf",
+    "wv2_metal",
+    "wv2_roof",
+    "wv2_canvas"
+   ],
+   "triangulos": 872
+  },
+  "h_1_n2_mid": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_glossy",
+    "wv2_slats",
+    "wv2_interior_lit",
+    "wv2_leaf",
+    "wv2_roof",
+    "wv2_burlap"
+   ],
+   "triangulos": 9416
+  },
+  "h_1_n3": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_interior_lit",
+    "wv2_glossy",
+    "wv2_roof"
+   ],
+   "triangulos": 2664
+  },
+  "h_1_n3_far": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_interior",
+    "wv2_interior_lit",
+    "wv2_roof"
+   ],
+   "triangulos": 272
+  },
+  "h_1_n3_mid": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_interior_lit",
+    "wv2_glossy",
+    "wv2_roof"
+   ],
+   "triangulos": 2644
+  },
+  "h_2_n2": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_roof",
+    "wv2_glossy"
+   ],
+   "triangulos": 2080
+  },
+  "h_2_n2_far": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_interior",
+    "wv2_roof"
+   ],
+   "triangulos": 236
+  },
+  "h_2_n2_mid": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_roof",
+    "wv2_glossy"
+   ],
+   "triangulos": 1468
+  },
+  "h_2_n3": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_glossy",
+    "wv2_interior_lit",
+    "wv2_roof"
+   ],
+   "triangulos": 3804
+  },
+  "h_2_n3_far": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_interior",
+    "wv2_interior_lit",
+    "wv2_roof"
+   ],
+   "triangulos": 344
+  },
+  "h_2_n3_mid": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_glossy",
+    "wv2_interior_lit",
+    "wv2_roof"
+   ],
+   "triangulos": 3784
+  },
+  "h_n1_n2": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_slats",
+    "wv2_leaf",
+    "wv2_glossy",
+    "wv2_interior_lit",
+    "wv2_roof",
+    "wv2_burlap"
+   ],
+   "triangulos": 17200
+  },
+  "h_n1_n2_far": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_interior",
+    "wv2_slats",
+    "wv2_leaf",
+    "wv2_interior_lit",
+    "wv2_metal",
+    "wv2_roof",
+    "wv2_canvas"
+   ],
+   "triangulos": 1000
+  },
+  "h_n1_n2_mid": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_slats",
+    "wv2_leaf",
+    "wv2_interior_lit",
+    "wv2_glossy",
+    "wv2_roof",
+    "wv2_burlap"
+   ],
+   "triangulos": 10164
+  },
+  "h_n1_n3": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_glossy",
+    "wv2_interior_lit",
+    "wv2_roof"
+   ],
+   "triangulos": 7608
+  },
+  "h_n1_n3_far": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_interior",
+    "wv2_interior_lit",
+    "wv2_roof"
+   ],
+   "triangulos": 732
+  },
+  "h_n1_n3_mid": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_glossy",
+    "wv2_interior_lit",
+    "wv2_roof"
+   ],
+   "triangulos": 7568
+  },
+  "h_n2_n2": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
     "wv2_paint",
     "wv2_glass",
     "wv2_interior_lit",
@@ -964,32 +1296,25 @@
     "wv2_canvas",
     "wv2_slats",
     "wv2_leaf",
-    "wv2_roof",
-    "wv2_rope",
-    "wv2_terrain"
+    "wv2_roof"
    ],
-   "triangulos": 24604
+   "triangulos": 6532
   },
-  "c_n1_n1_far": {
+  "h_n2_n2_far": {
    "materiais": [
-    "wv2_stone",
     "wv2_plaster",
+    "wv2_stone",
     "wv2_paint",
-    "wv2_wood",
-    "wv2_glass",
-    "wv2_canvas",
-    "wv2_rope",
-    "wv2_terrain",
     "wv2_interior_lit",
+    "wv2_canvas",
     "wv2_interior",
     "wv2_slats",
     "wv2_leaf",
-    "wv2_roof",
-    "wv2_metal"
+    "wv2_roof"
    ],
-   "triangulos": 4100
+   "triangulos": 308
   },
-  "c_n2_0": {
+  "h_n2_n2_mid": {
    "materiais": [
     "wv2_plaster",
     "wv2_stone",
@@ -1007,26 +1332,55 @@
     "wv2_leaf",
     "wv2_roof"
    ],
-   "triangulos": 25900
+   "triangulos": 4000
   },
-  "c_n2_0_far": {
+  "h_n2_n3": {
    "materiais": [
     "wv2_plaster",
     "wv2_stone",
     "wv2_paint",
-    "wv2_interior_lit",
-    "wv2_canvas",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
     "wv2_interior",
-    "wv2_slats",
-    "wv2_leaf",
-    "wv2_roof",
-    "wv2_metal"
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_interior_lit",
+    "wv2_glossy",
+    "wv2_roof"
    ],
-   "triangulos": 1308
+   "triangulos": 3780
   },
-  "c_n2_n1": {
+  "h_n2_n3_far": {
    "materiais": [
-    "wv2_cobble",
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_interior",
+    "wv2_interior_lit",
+    "wv2_roof"
+   ],
+   "triangulos": 344
+  },
+  "h_n2_n3_mid": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_interior_lit",
+    "wv2_glossy",
+    "wv2_roof"
+   ],
+   "triangulos": 3760
+  },
+  "h_n3_n2": {
+   "materiais": [
     "wv2_plaster",
     "wv2_stone",
     "wv2_paint",
@@ -1042,11 +1396,10 @@
     "wv2_leaf",
     "wv2_roof"
    ],
-   "triangulos": 9644
+   "triangulos": 11380
   },
-  "c_n2_n1_far": {
+  "h_n3_n2_far": {
    "materiais": [
-    "wv2_cobble",
     "wv2_plaster",
     "wv2_stone",
     "wv2_paint",
@@ -1057,34 +1410,155 @@
     "wv2_metal",
     "wv2_roof"
    ],
-   "triangulos": 576
+   "triangulos": 660
   },
-  "t_0_n1": {
+  "h_n3_n2_mid": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_slats",
+    "wv2_interior_lit",
+    "wv2_glossy",
+    "wv2_leaf",
+    "wv2_roof"
+   ],
+   "triangulos": 7080
+  },
+  "h_n4_0": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior_lit",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_glossy",
+    "wv2_slats",
+    "wv2_leaf",
+    "wv2_roof",
+    "wv2_burlap"
+   ],
+   "triangulos": 18872
+  },
+  "h_n4_0_far": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_interior_lit",
+    "wv2_slats",
+    "wv2_interior",
+    "wv2_leaf",
+    "wv2_metal",
+    "wv2_roof",
+    "wv2_canvas"
+   ],
+   "triangulos": 944
+  },
+  "h_n4_0_mid": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior_lit",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_glossy",
+    "wv2_slats",
+    "wv2_leaf",
+    "wv2_roof",
+    "wv2_burlap"
+   ],
+   "triangulos": 9716
+  },
+  "h_n4_n1": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_slats",
+    "wv2_interior_lit",
+    "wv2_glossy",
+    "wv2_leaf",
+    "wv2_roof",
+    "wv2_burlap"
+   ],
+   "triangulos": 16660
+  },
+  "h_n4_n1_far": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_interior",
+    "wv2_slats",
+    "wv2_interior_lit",
+    "wv2_leaf",
+    "wv2_metal",
+    "wv2_roof",
+    "wv2_canvas"
+   ],
+   "triangulos": 928
+  },
+  "h_n4_n1_mid": {
+   "materiais": [
+    "wv2_plaster",
+    "wv2_stone",
+    "wv2_paint",
+    "wv2_metal",
+    "wv2_lamp",
+    "wv2_glass",
+    "wv2_interior",
+    "wv2_wood",
+    "wv2_canvas",
+    "wv2_slats",
+    "wv2_interior_lit",
+    "wv2_glossy",
+    "wv2_leaf",
+    "wv2_roof",
+    "wv2_burlap"
+   ],
+   "triangulos": 10036
+  },
+  "t_0_0": {
    "materiais": [
     "wv2_terrain"
    ],
-   "triangulos": 3202
-  },
-  "t_n1_0": {
-   "materiais": [
-    "wv2_terrain"
-   ],
-   "triangulos": 3268
-  },
-  "t_n1_n1": {
-   "materiais": [
-    "wv2_terrain"
-   ],
-   "triangulos": 4240
+   "triangulos": 10710
   }
  },
  "pedacos_resumo": {
+  "casas": 14,
   "celula_m": 20.0,
-  "longe": 6,
-  "perto": 13,
-  "terreno": 3,
-  "tiny_m": 0.3,
-  "triangulos_longe": 26604
+  "cenario": 7,
+  "grupo_casas_m": 10.0,
+  "longe": 14,
+  "medias": 14,
+  "terreno": 1,
+  "triangulos_casas_perto": 134954,
+  "triangulos_longe": 8456,
+  "triangulos_medias": 87068
  },
  "props": {
   "festa_barcos_lanternas": [

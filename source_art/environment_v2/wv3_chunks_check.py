@@ -6,7 +6,7 @@ Uso: python3 source_art/environment_v2/wv3_chunks_check.py <glb_antigo> <glb_nov
 Compara o multiconjunto de triangulos (vertices arredondados: posicao 0,1 mm, UV 0,1 mm, cor 1/255) do antigo inteiro
 com o dos nos novos que NAO terminam em "_far"; as normais de cada vertice, casadas pelo resto, tem de diferir menos de
 NORMAL_TOL_DEG (a normal gravada como normal propria no pedaco volta com o arredondamento do Blender; medido 0,04 grau).
-Os "_far" (versao de longe) sao contados a parte.
+Os "_far" (versao de longe) e "_mid" (casa media do minimo) sao contados a parte.
 """
 import collections
 import json
@@ -107,13 +107,13 @@ def main():
     old = tris(sys.argv[1])
     new = tris(sys.argv[2])
     a = _merge(old.values())
-    near = _merge(c for n, c in new.items() if not n.endswith("_far"))
-    far = _merge(c for n, c in new.items() if n.endswith("_far"))
+    near = _merge(c for n, c in new.items() if not n.endswith(("_far", "_mid")))
+    far = _merge(c for n, c in new.items() if n.endswith(("_far", "_mid")))
     miss, worst = _diff(a, near)
     extra, _ = _diff(near, a)
     print("antigo: %d nos, %d triangulos" % (len(old), _count(a)))
-    print("novo: %d nos de perto/terreno, %d triangulos; %d nos de longe, %d triangulos" % (
-        len([n for n in new if not n.endswith("_far")]), _count(near), len([n for n in new if n.endswith("_far")]),
+    print("novo: %d nos de perto/terreno, %d triangulos; %d nos de longe/medios, %d triangulos" % (
+        len([n for n in new if not n.endswith(("_far", "_mid"))]), _count(near), len([n for n in new if n.endswith(("_far", "_mid"))]),
         _count(far)))
     print("faltam no novo: %d; sobram no novo: %d; maior diferenca de normal casada: %.3f grau" % (
         sum(miss.values()), sum(extra.values()), worst))

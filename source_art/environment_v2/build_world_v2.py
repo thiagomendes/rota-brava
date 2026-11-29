@@ -79,6 +79,12 @@ houses = []      # (pos, ry, W, D, H) de cada casa: colisao do mundo jogavel (E3
 
 ## M1-P4: casas de longe (LOD), todas num MB so; cada face com o grupo ("far", n) da casa n de `houses`.
 FAR = MB("wv2_far")
+## M1-P4r2: casas "medias" (so no nivel minimo, de perto): a MESMA casa refeita com MB.lod 2 (sem chanfro ate 2 cm,
+## chanfro de 1 segmento, cilindros e tornos com metade dos lados) e sem as primitivas menores que wv3_chunks.MID_TINY
+## (flores, macanetas, mercadoria miuda). Mesmo sorteio da de perto: o `random` global e o rng da casa voltam ao estado
+## de antes, entao janelas acesas, cores e floreiras saem iguais; o resto do mundo nao muda.
+MID = MB("wv2_mid")
+MID.lod = 2
 
 
 def build_house(m, pos, ry, p, seed, lights_):
@@ -86,8 +92,15 @@ def build_house(m, pos, ry, p, seed, lights_):
     prev = m.group
     m.group = ("house", n)
     rec = []
+    st0 = random.getstate()
     H = HS.build_house(m, pos, ry, p, seed, lights_, rec_out=rec)
+    st1 = random.getstate()
     m.group = prev
+    random.setstate(st0)
+    MID.group = ("mid", n)
+    HS.build_house(MID, pos, ry, p, seed, [])
+    MID.group = None
+    random.setstate(st1)
     houses.append((tuple(pos), ry, p["W"], p["D"], H))
     FAR.group = ("far", n)
     HS.build_house_far(FAR, pos, ry, rec[0], 7000 + seed)
@@ -1257,8 +1270,9 @@ def update_manifest(info):
                   "objeto proprio com 3 patamares + galeria, chafariz em 3 degraus com canaleta e grade, anexo do galpao da "
                   "margem com 2 degraus, galho baixo, placas de fruta nas barracas; peso: LOD por objeto (wv2_back 2, rua e "
                   "praca 1), micro-simplificacao e cor de vertice em 8 bits (wv3_glb.py); antes 13.902.076 bytes / 273.880 tris. "
-                  "M1-P4: as mesmas faces em pedacos de 20 m (c_*) e terreno grosso de 80 m (t_*), mais a versao de longe das "
-                  "celulas com casa (c_*_far: telhado liso com textura de telha, fachada chapada; so no nivel minimo); "
+                  "M1-P4: as mesmas faces em celulas de 20 m (c_*), grupos de casas de 10 m (h_*) e um objeto de terreno "
+                  "grosso (t_*); so no nivel minimo: casa media de cada grupo (h_*_mid: a mesma casa com MB.lod 2, sem pecas "
+                  "< 12 cm) de perto e versao de longe (h_*_far: telhado liso com textura de telha, fachada chapada); "
                   "objetos = MBs de origem, nos_glb = nos do GLB"),
         dict(id="world_v2_kit", nome="Mundo v2: kit de aderecos e vegetacao (MultiMesh)", processo=proc,
              saida_glb="game/assets/models/environment_v2/wv2_kit.glb",
@@ -1406,12 +1420,20 @@ def main():
     sources = (dock, quay, street, plaza, back, lighthouse, bank, terrain)
     for mb in sources:
         info["estatico"][mb.name] = {"triangulos": mb.tris(), "materiais": mb.mats}
-    # M1-P4: as mesmas faces em pedacos de 20 m + versao de longe das celulas com casa (wv3_chunks)
-    statics, far_objs, info["pedacos"] = CH.build(sources, FAR, mats, col_static)
-    info["pedacos_resumo"] = {"perto": len([o for o in statics if o.name.startswith("c_")]),
-                              "terreno": len([o for o in statics if o.name.startswith("t_")]), "longe": len(far_objs),
-                              "triangulos_longe": sum(info["pedacos"][o.name]["triangulos"] for o in far_objs),
-                              "celula_m": CH.CELL, "tiny_m": CH.TINY}
+    # M1-P4: as mesmas faces em celulas de 20 m (cenario), grupos de casas de 10 m (com versao de longe) e terreno grosso
+    statics, far_objs, info["pedacos"] = CH.build(sources, FAR, MID, mats, col_static)
+    info["pedacos_resumo"] = {"cenario": len([o for o in statics if o.name.startswith("c_")]),
+                              "casas": len([o for o in statics if o.name.startswith("h_")]),
+                              "terreno": len([o for o in statics if o.name.startswith("t_")]),
+                              "longe": len([o for o in far_objs if o.name.endswith("_far")]),
+                              "triangulos_longe": sum(info["pedacos"][o.name]["triangulos"] for o in far_objs
+                                                      if o.name.endswith("_far")),
+                              "medias": len([o for o in far_objs if o.name.endswith("_mid")]),
+                              "triangulos_medias": sum(info["pedacos"][o.name]["triangulos"] for o in far_objs
+                                                       if o.name.endswith("_mid")),
+                              "triangulos_casas_perto": sum(v["triangulos"] for k, v in info["pedacos"].items()
+                                                            if k.startswith("h_") and k.count("_") == 2),
+                              "celula_m": CH.CELL, "grupo_casas_m": CH.HOUSE_CELL}
     kit = KIT.build_all()
     kit_objs = []
     xcur = 0.0

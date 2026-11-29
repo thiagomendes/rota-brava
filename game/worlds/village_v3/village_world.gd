@@ -75,12 +75,15 @@ func build() -> void:
 
 # ---------------------------------------------------------------- LOD do cenario fixo (M1-P4)
 
-## Distancia (m, da camera ao centro da caixa da celula de 20 m) a partir da qual, com o LOD ligado, a celula com casas
-## troca para a versao de longe (`c_<i>_<j>_far`: telhado liso com textura de telha, fachada chapada, sem as pecas
-## menores que 0,3 m). Margem = histerese, sem fade (fade usa transparencia, caro no celular).
-const STATIC_LOD_M := 24.0
+## M1-P4r2: nenhuma casa troca para a versao de longe a menos de STATIC_LOD_HOUSE_M da camera. A Godot mede o alcance
+## (visibility_range_begin) ate o CENTRO da caixa do objeto, entao cada grupo de casas (`h_<i>_<j>`, 1 a 2 casas, gerado
+## por source_art/environment_v2/wv3_chunks.py) ganha o proprio inicio: STATIC_LOD_HOUSE_M + r + margem, com r = maior
+## distancia do centro da caixa da de longe ate um canto da caixa da de perto (vale para qualquer ponto da casa).
+## Margem = histerese, sem fade (o fade passa o objeto pelo caminho de transparencia durante a troca e desenha os dois;
+## custo nao medido no Mali, e a troca a >= 22 m e pequena na tela).
+const STATIC_LOD_HOUSE_M := 18.0
 const STATIC_LOD_MARGIN := 2.0
-## [perto, longe] de cada celula com casas (wv2_static.glb, gerado por source_art/environment_v2/wv3_chunks.py).
+## [perto, longe, inicio_m, media] de cada grupo de casas (wv2_static.glb); media = `h_<i>_<j>_mid` ou null.
 var static_lod_pairs: Array = []
 var static_lod_on := false
 
@@ -88,22 +91,39 @@ var static_lod_on := false
 func _setup_static_lod(st: Node3D) -> void:
 	static_lod_pairs.clear()
 	for c in st.get_children():
+		# M1-P4r2: pedacos do cenario nunca entram no corte por distancia da Quality (cullable: < 25 m = "peca
+		# pequena"; uma celula de 20 m com casas sumiria inteira se alguem ligasse static_cull_m)
+		c.add_to_group(&"rb_keep_visible")
+	for c in st.get_children():
 		var far := c as MeshInstance3D
 		if far == null or not String(far.name).ends_with("_far"):
 			continue
 		var near := st.get_node_or_null(NodePath(String(far.name).trim_suffix("_far"))) as MeshInstance3D
 		if near == null:
-			push_warning("VillageWorld: %s sem a celula de perto" % far.name)
+			push_warning("VillageWorld: %s sem a de perto" % far.name)
 			continue
-		far.visibility_range_begin = STATIC_LOD_M
+		var mid := st.get_node_or_null(NodePath(String(far.name).trim_suffix("_far") + "_mid")) as MeshInstance3D
+		var begin := static_lod_begin(near, far)
+		far.visibility_range_begin = begin
 		far.visibility_range_begin_margin = STATIC_LOD_MARGIN
 		far.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-		static_lod_pairs.append([near, far])
+		static_lod_pairs.append([near, far, begin, mid])
 	apply_static_lod(false)
 	var q := get_node_or_null(^"/root/Quality")
 	if q != null and q.has_signal(&"level_changed") and not q.is_connected(&"level_changed", _on_quality_level):
 		q.connect(&"level_changed", _on_quality_level)
 	_on_quality_level.call_deferred("")
+
+
+## Inicio do alcance da versao de longe: com ela ativa (camera a >= inicio - margem do centro da caixa dela), todo ponto
+## da caixa da de perto fica a >= STATIC_LOD_HOUSE_M da camera.
+static func static_lod_begin(near: MeshInstance3D, far: MeshInstance3D) -> float:
+	var fc := (far.global_transform * far.get_aabb()).get_center()
+	var nb := near.global_transform * near.get_aabb()
+	var r := 0.0
+	for i in 8:
+		r = maxf(r, fc.distance_to(nb.get_endpoint(i)))
+	return STATIC_LOD_HOUSE_M + r + STATIC_LOD_MARGIN
 
 
 ## Gancho da Quality (`Quality.static_lod_enabled()`: nivel minimo ou override `lod_static`).
@@ -112,9 +132,10 @@ func _on_quality_level(_lv: String) -> void:
 	apply_static_lod(q != null and q.has_method(&"static_lod_enabled") and bool(q.call(&"static_lod_enabled")))
 
 
-## Ligado: cada celula com casas e desenhada pela versao de longe a partir de STATIC_LOD_M (HLOD da Godot: a de perto
-## tem a de longe como `visibility_parent` e so aparece quando a de longe esta escondida por estar perto demais).
-## Desligado (alto, medio, baixo): so a de perto, exatamente como antes; a de longe fica oculta.
+## Ligado (minimo): cada grupo de casas e desenhado pela versao MEDIA (`_mid`: a mesma casa com menos lados e sem as
+## pecas miudas) ate o proprio inicio e pela de LONGE dali em diante (HLOD da Godot: a media tem a de longe como
+## `visibility_parent` e so aparece quando a de longe esta escondida por estar perto demais); a de perto fica oculta.
+## Desligado (alto, medio, baixo): so a de perto, exatamente como antes; media e longe ficam ocultas.
 func apply_static_lod(on: bool) -> void:
 	static_lod_on = on
 	for pair: Array in static_lod_pairs:
@@ -122,8 +143,15 @@ func apply_static_lod(on: bool) -> void:
 		var far := pair[1] as MeshInstance3D
 		if not is_instance_valid(near) or not is_instance_valid(far):
 			continue
+		var mid: MeshInstance3D = pair[3] as MeshInstance3D if pair.size() > 3 else null
 		far.visible = on
-		near.visibility_parent = near.get_path_to(far) if on else NodePath()
+		if mid != null and is_instance_valid(mid):
+			near.visible = not on
+			near.visibility_parent = NodePath()
+			mid.visible = on
+			mid.visibility_parent = mid.get_path_to(far) if on else NodePath()
+		else:
+			near.visibility_parent = near.get_path_to(far) if on else NodePath()
 
 
 # ---------------------------------------------------------------- marcadores

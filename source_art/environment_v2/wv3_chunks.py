@@ -3,12 +3,14 @@
 Antes, o wv2_static.glb tinha 8 malhas enormes (cais, cais de pedra, rua, praca, segunda fileira, farol, margem,
 terreno): bastava um canto perto da camera para a malha inteira ser desenhada, e nem o corte por frustum nem o `far`
 da camera tiravam nada. Aqui as mesmas faces sao redistribuidas, SEM MUDAR NENHUMA, em pedacos:
-  - `c_<i>_<j>`      celula de CELL m (XZ) com tudo o que nao e terreno: casas inteiras (pela caixa da casa) e cada
-                     primitiva (caixa, torno, tubo...) pelo centro da sua caixa; as primitivas nunca sao cortadas;
-  - `c_<i>_<j>_far`  versao de LONGE da mesma celula (so onde ha casa): as casas de longe (wv2_houses.build_house_far:
-                     telhado liso com textura de telha, fachada chapada) + o resto da celula sem as primitivas menores
-                     que TINY m (rebites, flores, macanetas);
-  - terreno fino (margem, ponta do farol) cortado por FACE nas mesmas celulas `c_` (e copiado igual na de longe);
+  - `c_<i>_<j>`      celula de CELL m (XZ) com o cenario que nao e casa nem terreno grosso: cada primitiva (caixa,
+                     torno, tubo...) pelo centro da sua caixa (nunca cortada) e o terreno fino (margem, ponta do farol)
+                     por FACE; sem versao de longe;
+  - `h_<i>_<j>`      grupo de casas de HOUSE_CELL m (pelo centro da caixa da casa; casas inteiras);
+  - `h_<i>_<j>_mid`  versao MEDIA do grupo (so no minimo, de perto): as mesmas casas com MB.lod 2 e sem as primitivas
+                     menores que MID_TINY m;
+  - `h_<i>_<j>_far`  versao de LONGE do grupo (wv2_houses.build_house_far: telhado liso com textura de telha, fachada
+                     chapada);
   - `t_<i>_<j>`      terreno grosso (morros, fundo do porto), por face, em celulas de TERRAIN_CELL m.
 As normais de cada face sao as da malha inteira (modificador WeightedNormal avaliado no objeto cheio e gravadas como
 normais proprias no pedaco): o corte no terreno nao deixa costura de sombreado. A Godot liga a versao de longe so no
@@ -20,9 +22,15 @@ import bpy
 
 CELL = 20.0
 ORIGIN = (-10.0, -10.0)   # celulas em x, z = -10 + 20 k: as fileiras de casas (z -30..-10) ficam numa so linha de celulas
-TERRAIN_CELL = 80.0
-MIN_TRIS = 1500           # celula com menos triangulos que isto (e sem casa) vai para a vizinha
-TINY = 0.3                # primitivas menores que isto (maior lado, m) saem da versao de longe
+TERRAIN_CELL = 400.0   # r2: um objeto so de terreno grosso (morros ao fundo, ~10 mil tris): menos draws
+# celula com menos triangulos que isto vai para a vizinha (r2: cenario 4000, para os draws nao passarem de +30%)
+MIN_TRIS = {"c": 3000, "t": 1500}
+# M1-P4r2: as casas saem das celulas de 20 m e vao para grupos de HOUSE_CELL m (1 a 2 casas), com a propria versao de
+# longe: a troca e medida perto da casa, nao do centro de uma celula de 50 m (a Godot mede o alcance ate o CENTRO da
+# caixa do objeto). Origem em z -5: a 1a fileira (centro z ~ -20) e a 2a (z ~ -27) ficam em grupos diferentes.
+HOUSE_CELL = 10.0
+MID_TINY = 0.12           # primitivas menores que isto (maior lado, m) saem da casa media (flores, macanetas, mercadoria)
+HOUSE_ORIGIN = (0.0, -5.0)
 SMOOTH_ANGLE = 50.0
 
 
@@ -118,10 +126,10 @@ def _make(name, parts, mats, col):
     return ob
 
 
-def build(sources, far_mb, mats, col):
-    """sources: MBs do cenario fixo (com fgrp/fprim); far_mb: MB com as casas de longe (grupo ("far", n)).
-    Devolve (objetos_perto_e_terreno, objetos_longe, info)."""
-    # caixa XZ de cada casa (pelas faces da casa de perto)
+def build(sources, far_mb, mid_mb, mats, col):
+    """sources: MBs do cenario fixo (com fgrp/fprim); far_mb: casas de longe (grupo ("far", n)); mid_mb: casas medias
+    (grupo ("mid", n)). Devolve (objetos_perto_e_terreno, objetos_longe_e_medios, info)."""
+    # caixa XZ de cada casa (pelas faces da casa de perto) -> grupo de casas de HOUSE_CELL m
     hbox = {}
     for mb in sources:
         for fi, g in enumerate(mb.fgrp):
@@ -131,11 +139,11 @@ def build(sources, far_mb, mats, col):
             for vi in mb.faces[fi]:
                 v = mb.verts[vi]
                 b[0] = min(b[0], v.x); b[1] = min(b[1], v.z); b[2] = max(b[2], v.x); b[3] = max(b[3], v.z)
-    hcell = {n: _cell((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) for n, b in hbox.items()}
-    house_cells = set(hcell.values())
+    hcell = {n: _cell((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, HOUSE_CELL, HOUSE_ORIGIN[0], HOUSE_ORIGIN[1])
+             for n, b in hbox.items()}
     data = {}
-    rows = []    # (mb, fi, tipo "c"/"t"/"far", celula, vai para a versao de longe)
-    for mb in list(sources) + [far_mb]:
+    rows = []    # (mb, fi, tipo "c"/"t"/"h"/"far", celula)
+    for mb in list(sources) + [far_mb, mid_mb]:
         cn, starts = _eval_normals(mb, mats, col)
         data[mb.name] = (cn, starts)
         pbox = _prim_boxes(mb)
@@ -143,49 +151,49 @@ def build(sources, far_mb, mats, col):
         for fi, f in enumerate(mb.faces):
             g = mb.fgrp[fi] if fi < len(mb.fgrp) else None
             if g is not None and g[0] == "far":
-                rows.append((mb, fi, "far", hcell[g[1]], False))
+                rows.append((mb, fi, "far", hcell[g[1]]))
+            elif g is not None and g[0] == "mid":
+                b = pbox[mb.fprim[fi]]
+                if max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) >= MID_TINY:
+                    rows.append((mb, fi, "mid", hcell[g[1]]))
+            elif g is not None and g[0] == "house":
+                rows.append((mb, fi, "h", hcell[g[1]]))
             elif g is not None and g[0] == "terrain":
                 xs = [mb.verts[vi].x for vi in f]
                 zs = [mb.verts[vi].z for vi in f]
                 cx, cz = sum(xs) / len(xs), sum(zs) / len(zs)
                 if g[1] >= 1.0 or g[1] == 0:
                     # terreno grosso (passo >= 1 m: morros, fundo do porto) em celulas de 80 m (poucos objetos ao fundo)
-                    rows.append((mb, fi, "t", _cell(cx, cz, TERRAIN_CELL, 0.0, 0.0), False))
+                    rows.append((mb, fi, "t", _cell(cx, cz, TERRAIN_CELL, -TERRAIN_CELL / 2, -TERRAIN_CELL / 2)))
                 else:
                     # terreno fino (margem 0,5 m, ponta do farol 0,75 m): por face, na mesma celula de 20 m do resto
-                    rows.append((mb, fi, "c", _cell(cx, cz), True))
-            elif g is not None and g[0] == "house":
-                rows.append((mb, fi, "c", hcell[g[1]], False))
+                    rows.append((mb, fi, "c", _cell(cx, cz)))
             else:
-                b = pbox[mb.fprim[fi]]
-                rows.append((mb, fi, "c", pcell[mb.fprim[fi]], max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) >= TINY))
-    # celulas pequenas (< MIN_TRIS triangulos, sem casa) entram na vizinha maior mais perto: menos objetos (draws)
+                rows.append((mb, fi, "c", pcell[mb.fprim[fi]]))
+    # celulas pequenas (< MIN_TRIS triangulos) de cenario/terreno entram na vizinha maior mais perto: menos draws
     tris = {}
-    for mb, fi, kind, c, _ in rows:
-        if kind != "far":
+    for mb, fi, kind, c in rows:
+        if kind in ("c", "t"):
             tris[(kind, c)] = tris.get((kind, c), 0) + len(mb.faces[fi]) - 2
     remap = {}
     for key in sorted(tris):
         kind, c = key
-        if tris[key] >= MIN_TRIS or (kind == "c" and c in house_cells):
+        if tris[key] >= MIN_TRIS[kind]:
             continue
-        big = [k for k in sorted(tris) if k[0] == kind and (tris[k] >= MIN_TRIS or (kind == "c" and k[1] in house_cells))]
+        big = [k for k in sorted(tris) if k[0] == kind and tris[k] >= MIN_TRIS[kind]]
         if big:
             remap[key] = min(big, key=lambda k: (k[1][0] - c[0]) ** 2 + (k[1][1] - c[1]) ** 2)
     near = {}    # nome -> {nome do MB: [faces]}
     far = {}
-    for mb, fi, kind, c, keep_far in rows:
-        if kind == "far":
-            far.setdefault("c_%s_%s_far" % (_tag(c[0]), _tag(c[1])), {}).setdefault(mb.name, []).append(fi)
+    for mb, fi, kind, c in rows:
+        if kind in ("far", "mid"):
+            far.setdefault("h_%s_%s_%s" % (_tag(c[0]), _tag(c[1]), kind), {}).setdefault(mb.name, []).append(fi)
             continue
         kind, c = remap.get((kind, c), (kind, c))
         nm = "%s_%s_%s" % (kind, _tag(c[0]), _tag(c[1]))
         near.setdefault(nm, {}).setdefault(mb.name, []).append(fi)
-        is_house = mb.fgrp[fi] is not None and mb.fgrp[fi][0] == "house"
-        if kind == "c" and c in house_cells and keep_far and not is_house:
-            far.setdefault(nm + "_far", {}).setdefault(mb.name, []).append(fi)
-    by_name = {mb.name: mb for mb in list(sources) + [far_mb]}
-    order = [mb.name for mb in list(sources) + [far_mb]]
+    by_name = {mb.name: mb for mb in list(sources) + [far_mb, mid_mb]}
+    order = [mb.name for mb in list(sources) + [far_mb, mid_mb]]
 
     def parts(d):
         return [(by_name[k], d[k], data[k][0], data[k][1]) for k in order if k in d]
