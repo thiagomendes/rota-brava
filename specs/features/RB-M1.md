@@ -494,3 +494,54 @@ O GitHub só mostra o "Run workflow" quando o arquivo do workflow existe na bran
   - A detecção de tela bloqueada não foi conferida no Android 16 da Xiaomi.
 - Integrado em `feature/rb-r1-reorientacao`.
 - **Pendente de Thiago:** gerar o APK e rodar `-PerfSweep` no Redmi.
+
+### M1-P2 · varredura real no Redmi Pad 2 (Thiago, 2026-11-28 20:57)
+Dados: vila com o bot, aquecimento de 40 s e medição de 60 s por configuração. Arquivos `logs/sweep-Xiaomi_25040RP0AL-20261128-2057.{md,txt}` (na máquina de Thiago; cópia no chat).
+
+| config | fps médio | p95 | gpu ms | draws | prims | luzes |
+|---|---|---|---|---|---|---|
+| base_baixo (escala 0,5) | 11,5 | 122 | 84,0 | 150 | 528 k | 81 |
+| sem_sombra | 13,0 | 122 | 74,4 | 100 | 260 k | 81 |
+| luzes_8 | 11,3 | 128 | 85,4 | 147 | 489 k | 8 |
+| sem_grama | 12,7 | 115 | 75,5 | 138 | 475 k | 81 |
+| escala_035 | 14,8 | 92 | 63,7 | 141 | 468 k | 81 |
+| tudo_junto | 20,6 | 67 | 44,3 | 93 | 248 k | 8 |
+
+**Leitura do lead:**
+- **O gargalo é a GPU.** O `rgpu_ms` acompanha o tempo de quadro em todas as configurações: com 84 ms de GPU dá ~11,5 fps (87 ms), e com 44 ms dá ~20,6 fps (48 ms). O render na CPU fica em 2–3 ms.
+- **A coluna `cpu_ms` não é confiável.** No menu ela marca 258 ms com 28 fps, o que é impossível por quadro, então a unidade ou a janela estão erradas. A suspeita é que inclua carga ou espera. Precisa de correção antes de concluir algo sobre a CPU. `phys_ms` dá ~9–12 ms.
+- **O custo vem da geometria e dos pixels juntos, não das luzes:**
+  - limitar a 8 luzes não muda nada;
+  - tirar a sombra economiza ~10 ms, porque elimina o passe de sombra (prims −50%);
+  - tirar a grama economiza ~9 ms;
+  - cortar a escala pela metade dos pixels (0,5 → 0,35) economiza só ~20 ms.
+
+  Os ~600 k prims da vila pesam muito numa Mali-G57 MC2.
+- **Para 30 fps, o orçamento de GPU é ≤ 33 ms.** O `tudo_junto` está em 44 ms e ainda faltam ~25%.
+- Escala 0,35 numa tela de 11" fica muito borrada. É melhor ganhar cortando geometria e manter 0,5 se der.
+
+### M1-P3 · nível `minimo` cortando geometria (ticket)
+**Objetivo:** 30 fps na vila do Redmi, com o p95 perto de 40 ms, sem descer a escala abaixo de 0,5 se der.
+
+**Critérios:**
+1. **Consertar o `cpu_ms`.** Tem de ser a média por quadro, em ms, do tempo de process: `Performance.TIME_PROCESS` em segundos × 1000, média dos quadros da janela, sem os quadros de carga. Adicionar `frame_ms` (delta médio) para conferir. Teste com valor conhecido.
+2. **Nível `minimo`** em `quality_profiles.json`, com os cortes que a varredura mostrou que rendem:
+   - sem sombra do sol;
+   - sem grama, ou grama só até ~8 m;
+   - folhagem 0,3;
+   - sem pós-processamento;
+   - `max_omni` 8.
+3. **Corte de geometria por distância no `minimo` e no `baixo`, aplicado pela `Quality` em tempo de execução:**
+   - `visibility_range_end`, com fade se for barato, nos MultiMesh do kit (árvores, adereços, barris, flores) e nas casas e peças do cenário fixo além de N m;
+   - `lod_threshold`/`mesh_lod_threshold` mais agressivo;
+   - `far` da câmera menor, com neblina simples ou cor do céu para esconder o corte, se o renderer mobile permitir sem custo.
+   - Meta: ≤ 250 k prims na vila com escala 0,5.
+   - Os caminhos e objetos de missão nunca podem sumir. Exigir distância mínima para o que é jogável, ou excluir esses objetos do corte por grupo.
+4. **Detecção.** Mali-G5x/G6x com até 4 núcleos vai para `minimo`, e a descida automática passa a ir de `baixo` para `minimo`.
+5. **Varredura.** Atualizar a escada padrão do `-PerfSweep` para: `minimo`, `minimo + escala 0,42`, `minimo + escala 0,35`, `minimo + far 40`, `minimo + far 30`. Assim Thiago roda uma vez e a gente escolhe.
+
+**Prova:**
+- headless: perfis, corte por distância respeitando os grupos de missão, `cpu_ms` correto;
+- suíte completa;
+- capturas da vila em `baixo` e em `minimo` para ver o visual.
+- **Pendente de Thiago:** nova varredura.
