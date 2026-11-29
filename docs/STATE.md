@@ -50,6 +50,7 @@
   - Suíte: `OK (4542 PASS)` em 455 s.
   - O build 2 do iPhone rodou sem o travamento.
 - **Em andamento:**
+  - Vozes 5 integrado (43 takes, catálogo 174, faltam 84; divagação ainda em 38% — próximo lote ensaia direção em `systemInstruction`). Pendente de Thiago: ouvir, sobretudo `c1.lumi_go`.
   - G28b integrado: árvore E (galhos + placas recortadas) no jogo, −33% tris, revisão APROVADO COM RESSALVAS; pendente de Thiago: visual no jogo (copa perto da câmera no trio) e densidade 0,6 no tablet.
   - G29, G30, G31 (+G31b boias), G32 (varal: pontilhado e passagem), G28b (+fix M7) integrados; suíte da integração `OK (5976 PASS)` em `cd011df`. Pendente de Thiago: jogar o APK.
   - G30 (gestos de fala) integrado: `look_far` = "apontar longe" (decisão de Thiago), `explain` sem estalo, re-revisão APROVADO COM RESSALVAS.
